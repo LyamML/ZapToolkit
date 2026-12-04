@@ -1,8 +1,13 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { lazy } from 'react';
 
+import { Catalog } from './catalog/Catalog';
+import { FavoritesStore } from './favorites/FavoritesStore';
+import { FileHandoff } from './handoff/FileHandoff';
 import { navigate } from './router/router';
 import { ToolRegistry } from './registry/ToolRegistry';
+import { ThemePreference } from './theme/ThemePreference';
 import { App } from './App';
 
 function FakeTool({ alias }: { alias: { title: string } }): React.JSX.Element {
@@ -26,40 +31,83 @@ const registry = new ToolRegistry([
   },
 ]);
 
+const catalog = new Catalog([
+  {
+    id: 'pdf',
+    name: 'PDF',
+    icon: 'file',
+    tint: 'coral',
+    shownOnHome: 2,
+    tools: [
+      {
+        id: 'fake',
+        name: 'Outil de test',
+        icon: 'organize',
+        aliases: ['fake'],
+        path: '/test/outil',
+      },
+      { id: 'pdf-stamp', name: 'Tamponner un PDF', icon: 'stamp', aliases: ['pdf-watermark'] },
+      { id: 'pdf-sign', name: 'Signer un PDF', icon: 'file', aliases: ['pdf-sign'] },
+    ],
+  },
+]);
+
+function renderApp(
+  options: { favorites?: FavoritesStore; handoff?: FileHandoff } = {},
+): FavoritesStore {
+  const favorites = options.favorites ?? new FavoritesStore(window.localStorage);
+  render(
+    <App
+      registry={registry}
+      catalog={catalog}
+      favorites={favorites}
+      theme={new ThemePreference(window.localStorage, { matches: false })}
+      handoff={options.handoff ?? new FileHandoff()}
+    />,
+  );
+  return favorites;
+}
+
 describe('App', () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    delete document.documentElement.dataset['theme'];
     window.history.replaceState(null, '', '/');
   });
 
-  it('shows the site name as the page heading', () => {
-    render(<App registry={registry} />);
+  it('asks what to do with a file, as the page heading', () => {
+    renderApp();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'zap' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Qu’est-ce qu’on fait de ce fichier ?' }),
+    ).toBeInTheDocument();
   });
 
-  it('says once, in plain words, that files stay on the device', () => {
-    render(<App registry={registry} />);
+  it('has a header, a main landmark and a footer', () => {
+    renderApp();
 
-    expect(screen.getAllByText(/restent sur ton appareil/i)).toHaveLength(1);
-  });
-
-  it('has a main landmark for screen readers', () => {
-    render(<App registry={registry} />);
-
+    expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
-  it('links to every entry point of the tools', () => {
-    render(<App registry={registry} />);
+  it('links the logo to the home page', () => {
+    renderApp();
 
-    expect(screen.getByRole('link', { name: /Outil de test/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'zap, accueil' })).toHaveAttribute('href', '/');
+  });
+
+  it('links each tile to its tool', () => {
+    renderApp();
+
+    expect(screen.getByRole('link', { name: 'Outil de test' })).toHaveAttribute(
       'href',
       '/test/outil',
     );
   });
 
   it('opens a tool page from its address and names the browser tab after it', async () => {
-    render(<App registry={registry} />);
+    renderApp();
 
     act(() => {
       navigate('/test/outil');
@@ -72,20 +120,144 @@ describe('App', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it('dates a favourite tool from its last visit', async () => {
+    const favorites = new FavoritesStore(window.localStorage);
+    favorites.add('fake', new Date('2020-01-01T09:00:00'));
+    renderApp({ favorites });
+
+    act(() => {
+      navigate('/test/outil');
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Outil de test' });
+
+    expect(favorites.list()[0]?.date.getFullYear()).toBeGreaterThan(2020);
+  });
+
   it('says when an address leads nowhere', () => {
     window.history.replaceState(null, '', '/nulle-part');
 
-    render(<App registry={registry} />);
+    renderApp();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument();
   });
 
-  it('uses the real tool registry by default', () => {
-    render(<App />);
+  it('searches every tool with the header search, hidden ones and aliases included', async () => {
+    const user = userEvent.setup();
+    renderApp();
 
-    expect(screen.getByRole('link', { name: /Fusionner des PDF/ })).toHaveAttribute(
-      'href',
-      '/pdf/fusionner',
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher un outil' }), 'sign');
+
+    expect(screen.getByText('Signer un PDF')).toBeInTheDocument();
+    expect(screen.queryByText('Tamponner un PDF')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Outil de test' })).not.toBeInTheDocument();
+  });
+
+  it('shows every tool of a family from its pill, then all families again', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const families = screen.getByRole('navigation', { name: 'Familles' });
+    expect(screen.queryByText('Signer un PDF')).not.toBeInTheDocument();
+
+    await user.click(within(families).getByRole('link', { name: 'PDF' }));
+
+    expect(window.location.search).toBe('?famille=pdf');
+    expect(screen.getByText('Signer un PDF')).toBeInTheDocument();
+    expect(within(families).getByRole('link', { name: 'PDF' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
+    expect(screen.getByRole('heading', { level: 2, name: 'Tous les outils' })).toHaveFocus();
+
+    await user.click(within(families).getByRole('link', { name: 'Tout' }));
+    expect(screen.queryByText('Signer un PDF')).not.toBeInTheDocument();
+  });
+
+  it('adds a tool to the favourites from its tile', async () => {
+    const user = userEvent.setup();
+    const favorites = renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter Outil de test aux favoris' }));
+
+    expect(favorites.has('fake')).toBe(true);
+    const panel = screen.getByRole('complementary', { name: 'Tes favoris' });
+    expect(within(panel).getByRole('link', { name: /Outil de test/ })).toBeInTheDocument();
+  });
+
+  it('credits its author and lists the keyboard shortcuts', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const footer = screen.getByRole('contentinfo');
+
+    expect(footer).toHaveTextContent('Zap, une boîte à outils faite par LyamML.');
+    expect(within(footer).getByRole('link', { name: 'LyamML' })).toHaveAttribute(
+      'href',
+      'https://lyamml.fr',
+    );
+
+    await user.click(within(footer).getByRole('link', { name: 'Raccourcis clavier' }));
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Raccourcis clavier' }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe('Raccourcis clavier – zap');
+  });
+
+  it('goes back home to show the results when searching from a tool page', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/nulle-part');
+    renderApp();
+    const search = screen.getByRole('searchbox', { name: 'Chercher un outil' });
+
+    await user.type(search, 'tam');
+
+    expect(window.location.pathname).toBe('/');
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('tam');
+  });
+
+  it('focuses the search with Ctrl K', () => {
+    renderApp();
+
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+
+    expect(screen.getByRole('searchbox', { name: 'Chercher un outil' })).toHaveFocus();
+  });
+
+  it('switches to the dark theme and remembers it', async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Passer en mode sombre' }));
+
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Passer en mode clair' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('zap.theme')).toBe('dark');
+  });
+
+  it('hands dropped PDF files to the PDF organiser', async () => {
+    const user = userEvent.setup();
+    const handoff = new FileHandoff();
+    renderApp({ handoff });
+    const pdf = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' });
+
+    await user.upload(screen.getByTestId('hero-file-input'), pdf);
+
+    expect(window.location.pathname).toBe('/pdf/organiser');
+    expect(handoff.take()).toEqual([pdf]);
+  });
+
+  it('says plainly when no tool opens the file yet', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    renderApp();
+
+    await user.upload(
+      screen.getByTestId('hero-file-input'),
+      new File(['x'], 'photo.jpg', { type: 'image/jpeg' }),
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Pour l’instant, seuls les PDF s’ouvrent depuis ici.',
+    );
+    expect(window.location.pathname).toBe('/');
   });
 });

@@ -1,20 +1,46 @@
-/* Zap design tokens. Every text/background pair was checked at WCAG AA (4.5:1 or more). */
+/*
+ * Zap design tokens. Every text/background pair was checked at WCAG AA (4.5:1 or more).
+ * Each token holds its light and dark value: `light-dark()` picks one from `color-scheme`,
+ * which follows the system setting, or the choice saved with the theme button (data-theme).
+ */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --zap-font-display: 'Syne', system-ui, sans-serif;
   --zap-font-body: 'Inter', system-ui, sans-serif;
 
-  --zap-ink: #1c1a14;
-  --zap-muted: #5e5a4e;
-  --zap-accent: #ffd500;
-  --zap-on-accent: #1c1a14;
-  --zap-accent-text: #7a5a00;
-  --zap-tint: #fff5c7;
-  --zap-line: #e7e3d6;
-  --zap-bg: #faf8f1;
-  --zap-surface: #ffffff;
-  --zap-focus: #1c1a14;
+  --zap-ink: light-dark(#1c1a14, #f2f1ea);
+  --zap-muted: light-dark(#5e5a4e, #a0a3ad);
+  --zap-accent: light-dark(#ffd500, #ffe14a);
+  --zap-on-accent: light-dark(#1c1a14, #16140f);
+  --zap-accent-text: light-dark(#7a5a00, #ffe14a);
+  --zap-tint: light-dark(#fff5c7, #2a2710);
+  --zap-line: light-dark(#e7e3d6, #2a2d36);
+  --zap-bg: light-dark(#faf8f1, #0e0f13);
+  --zap-surface: light-dark(#ffffff, #181a20);
+  --zap-focus: light-dark(#1c1a14, #f2f1ea);
+  /* Text on an ink surface (the selected family pill). */
+  --zap-on-ink: light-dark(#ffffff, #16140f);
+
+  /* Family tints: icon squares and the "see all" tile of each category. */
+  --zap-tint-coral: light-dark(#ffdcd2, #3a231d);
+  --zap-tint-blue: light-dark(#d6e8ff, #1b2a3d);
+  --zap-tint-green: light-dark(#d3f2e0, #18301f);
+  --zap-tint-violet: light-dark(#e6deff, #2a2442);
+  --zap-tint-yellow: var(--zap-tint);
+
+  /* Site header: dark in both themes. */
+  --zap-header-bg: light-dark(#1c1a14, #181a20);
+  --zap-header-ink: #f2f1ea;
+  --zap-header-muted: #a0a3ad;
+  --zap-header-field: #25272e;
+  --zap-header-line: #3a3e49;
+  --zap-header-accent: #ffe14a;
+  --zap-header-on-accent: #16140f;
+
+  /* Shadows: a lifted tile, a sheet of paper in the drop zone. */
+  --zap-shadow-lift: 0 10px 24px light-dark(rgb(28 26 20 / 12%), rgb(0 0 0 / 45%));
+  --zap-shadow-paper: 0 8px 20px rgb(28 26 20 / 18%);
 
   --zap-radius-sm: 12px;
   --zap-radius-md: 16px;
@@ -22,16 +48,11 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --zap-ink: #f2f1ea;
-    --zap-muted: #a0a3ad;
-    --zap-accent: #ffe14a;
-    --zap-on-accent: #16140f;
-    --zap-accent-text: #ffe14a;
-    --zap-tint: #2a2710;
-    --zap-line: #2a2d36;
-    --zap-bg: #0e0f13;
-    --zap-surface: #181a20;
-    --zap-focus: #f2f1ea;
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
   }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }

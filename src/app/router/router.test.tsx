@@ -2,10 +2,14 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Link } from './Link';
-import { navigate, usePathname } from './router';
+import { navigate, usePathname, useSearchParam } from './router';
 
 function CurrentPath(): React.JSX.Element {
   return <output>{usePathname()}</output>;
+}
+
+function Family(): React.JSX.Element {
+  return <output>{useSearchParam('famille') ?? 'aucune'}</output>;
 }
 
 describe('router', () => {
@@ -80,5 +84,16 @@ describe('router', () => {
     });
 
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('reads a parameter of the address, and follows its changes', () => {
+    render(<Family />);
+    expect(screen.getByRole('status')).toHaveTextContent('aucune');
+
+    act(() => {
+      navigate('/?famille=pdf');
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('pdf');
   });
 });

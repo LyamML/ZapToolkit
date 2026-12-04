@@ -1,18 +1,17 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, MouseEvent } from 'react';
 
 import { navigate } from './router';
 
-interface LinkProps {
+interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   readonly to: string;
-  readonly children: ReactNode;
-  readonly className?: string;
 }
 
 /** A real link (open in a new tab works), handled without reloading on a plain click. */
-export function Link({ to, children, className }: LinkProps): React.JSX.Element {
+export function Link({ to, onClick, children, ...rest }: LinkProps): React.JSX.Element {
   function handleClick(event: MouseEvent<HTMLAnchorElement>): void {
+    onClick?.(event);
     const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-    if (event.button !== 0 || modified) {
+    if (event.defaultPrevented || event.button !== 0 || modified) {
       return;
     }
     event.preventDefault();
@@ -20,7 +19,7 @@ export function Link({ to, children, className }: LinkProps): React.JSX.Element 
   }
 
   return (
-    <a href={to} className={className} onClick={handleClick}>
+    <a href={to} {...rest} onClick={handleClick}>
       {children}
     </a>
   );
