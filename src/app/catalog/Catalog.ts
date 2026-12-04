@@ -1,0 +1,80 @@
+import type { IconName } from '../../ui/icons';
+
+/** Background tint of a family: its icon squares and its "see all" tile. */
+export type Tint = 'coral' | 'blue' | 'green' | 'violet' | 'yellow';
+
+export interface CatalogTool {
+  /** Same id as in the tool registry once the tool is built (e.g. `pdf-organizer`). */
+  readonly id: string;
+  /** French name. Names marked provisional in catalogData.ts await the owner's review. */
+  readonly name: string;
+  readonly icon: IconName;
+  /** Other names of the tool: the Jellykit pages it absorbs (D-025), found by the search. */
+  readonly aliases: readonly string[];
+  /** Public address, in French (D-030). Only built tools have one. */
+  readonly path?: string;
+}
+
+export interface CatalogCategory {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: IconName;
+  readonly tint: Tint;
+  /** How many of the first tools the home page shows; the others hide behind "+N". */
+  readonly shownOnHome: number;
+  /** Every tool of the family, those shown on the home page first. */
+  readonly tools: readonly CatalogTool[];
+}
+
+export interface CatalogEntry {
+  readonly tool: CatalogTool;
+  readonly category: CatalogCategory;
+}
+
+/** The 145 tools of phase 1 (D-025), by family (D-031). */
+export class Catalog {
+  private readonly byId = new Map<string, CatalogEntry>();
+  private readonly categoriesById = new Map<string, CatalogCategory>();
+
+  constructor(readonly categories: readonly CatalogCategory[]) {
+    for (const category of categories) {
+      if (category.shownOnHome > category.tools.length) {
+        throw new Error(`Category ${category.id} shows more tools than it has`);
+      }
+      this.categoriesById.set(category.id, category);
+      for (const tool of category.tools) {
+        if (this.byId.has(tool.id)) {
+          throw new Error(`Tool ${tool.id} is listed twice`);
+        }
+        this.byId.set(tool.id, { tool, category });
+      }
+    }
+  }
+
+  /** The tools of the family that the home page shows, in order. */
+  static shown(category: CatalogCategory): readonly CatalogTool[] {
+    return category.tools.slice(0, category.shownOnHome);
+  }
+
+  /** Tools of the family that the home page does not show: the "+N" of its last tile. */
+  static hiddenCount(category: CatalogCategory): number {
+    return category.tools.length - category.shownOnHome;
+  }
+
+  /** A built tool has an address; the others are announced as coming soon. */
+  static isAvailable(tool: CatalogTool): tool is CatalogTool & { readonly path: string } {
+    return tool.path !== undefined;
+  }
+
+  get toolCount(): number {
+    return this.byId.size;
+  }
+
+  findTool(id: string): CatalogEntry | undefined {
+    return this.byId.get(id);
+  }
+
+  findCategory(id: string): CatalogCategory | undefined {
+    return this.categoriesById.get(id);
+  }
+}
