@@ -1,11 +1,30 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
+
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+
+/**
+ * The Content-Security-Policy of the production Caddyfile, so `vite preview` (and the
+ * Playwright tests running on it) enforce the same rules as the deployed site.
+ * `upgrade-insecure-requests` is dropped: the preview is served over plain HTTP.
+ */
+function productionCsp(): string {
+  const caddyfile = readFileSync(new URL('./Caddyfile', import.meta.url), 'utf8');
+  const match = /Content-Security-Policy "([^"]+)"/.exec(caddyfile);
+  if (match?.[1] === undefined) {
+    throw new Error('No Content-Security-Policy found in the Caddyfile');
+  }
+  return match[1].replace(/;\s*upgrade-insecure-requests/, '');
+}
 
 export default defineConfig({
   plugins: [react()],
   build: {
     sourcemap: true,
+  },
+  preview: {
+    headers: { 'Content-Security-Policy': productionCsp() },
   },
   test: {
     globals: true,
