@@ -1,0 +1,37 @@
+/* Zap design tokens. Every text/background pair was checked at WCAG AA (4.5:1 or more). */
+:root {
+  color-scheme: light dark;
+
+  --zap-font-display: 'Syne', system-ui, sans-serif;
+  --zap-font-body: 'Inter', system-ui, sans-serif;
+
+  --zap-ink: #1c1a14;
+  --zap-muted: #5e5a4e;
+  --zap-accent: #ffd500;
+  --zap-on-accent: #1c1a14;
+  --zap-accent-text: #7a5a00;
+  --zap-tint: #fff5c7;
+  --zap-line: #e7e3d6;
+  --zap-bg: #faf8f1;
+  --zap-surface: #ffffff;
+  --zap-focus: #1c1a14;
+
+  --zap-radius-sm: 12px;
+  --zap-radius-md: 16px;
+  --zap-radius-lg: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --zap-ink: #f2f1ea;
+    --zap-muted: #a0a3ad;
+    --zap-accent: #ffe14a;
+    --zap-on-accent: #16140f;
+    --zap-accent-text: #ffe14a;
+    --zap-tint: #2a2710;
+    --zap-line: #2a2d36;
+    --zap-bg: #0e0f13;
+    --zap-surface: #181a20;
+    --zap-focus: #f2f1ea;
+  }
+}

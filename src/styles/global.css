@@ -1,0 +1,81 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font-family: var(--zap-font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--zap-font-display);
+  line-height: 1.1;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  padding: 1rem clamp(1rem, 4vw, 3rem);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.brand-name {
+  font-family: var(--zap-font-display);
+  font-weight: 800;
+  font-size: 1.75rem;
+  letter-spacing: -0.04em;
+}
+
+.home {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 8vw, 6rem) clamp(1rem, 4vw, 3rem);
+}
+
+.home-title {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(3rem, 10vw, 6rem);
+  letter-spacing: -0.04em;
+}
+
+.home-lead {
+  max-width: 36rem;
+  margin: 1rem 0 0;
+  color: var(--zap-muted);
+  font-size: 1.25rem;
+}
