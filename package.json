@@ -30,8 +30,11 @@
     "*.{css,html,json,md,yml,yaml}": "prettier --write"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/syne": "^5.3.0",
+    "fflate": "^0.8.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
