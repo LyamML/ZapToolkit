@@ -6,6 +6,7 @@ import '@fontsource/syne/700.css';
 import '@fontsource/syne/800.css';
 import './styles/tokens.css';
 import './styles/global.css';
+import './styles/components.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
