@@ -11,7 +11,7 @@ describe('messageFor', () => {
   it('names the file between French quotation marks', () => {
     const error = new PdfError('not-a-pdf', 'x', { fileName: 'photo.pdf' });
 
-    expect(messageFor(error, limits)).toBe(`«${NBSP}photo.pdf${NBSP}» n'est pas un PDF.`);
+    expect(messageFor(error, limits)).toBe(`«${NBSP}photo.pdf${NBSP}» n’est pas un PDF.`);
   });
 
   it('gives the limit in plain French numbers', () => {
@@ -41,7 +41,7 @@ describe('messageFor', () => {
 
   it('explains why a page range is invalid', () => {
     expect(messageFor(new InvalidRangeError('out-of-bounds', '40', 12), limits)).toBe(
-      `«${NBSP}40${NBSP}» : le document n'a que 12 pages.`,
+      `«${NBSP}40${NBSP}» : le document n’a que 12 pages.`,
     );
     expect(messageFor(new InvalidRangeError('empty', '', 12), limits)).toMatch(/au moins une page/);
     expect(messageFor(new InvalidRangeError('syntax', 'abc', 12), limits)).toMatch(/abc/);

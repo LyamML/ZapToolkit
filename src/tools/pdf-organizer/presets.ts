@@ -27,7 +27,7 @@ export const PRESETS: Readonly<Record<string, OrganizerPreset>> = {
     splitFirst: false,
     steps: [
       'Dépose les PDF à réunir.',
-      "Range les fichiers dans l'ordre voulu, ou déplace des pages une à une.",
+      'Range les fichiers dans l’ordre voulu, ou déplace des pages une à une.',
       'Télécharge le PDF fusionné.',
     ],
   },
@@ -38,7 +38,7 @@ export const PRESETS: Readonly<Record<string, OrganizerPreset>> = {
     steps: [
       'Dépose le PDF à découper.',
       'Choisis comment le découper : par plages, toutes les N pages ou page par page.',
-      "Télécharge les parties : un PDF s'il n'y en a qu'une, un ZIP sinon.",
+      'Télécharge les parties : un PDF s’il n’y en a qu’une, un ZIP sinon.',
     ],
   },
   extract: {

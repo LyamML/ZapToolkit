@@ -39,43 +39,19 @@ a {
   }
 }
 
-.site-header {
-  display: flex;
-  align-items: center;
-  padding: 1rem clamp(1rem, 4vw, 3rem);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  text-decoration: none;
-}
-
-.brand-name {
-  font-family: var(--zap-font-display);
-  font-weight: 800;
-  font-size: 1.75rem;
-  letter-spacing: -0.04em;
-}
-
-.home {
+.not-found {
   max-width: 64rem;
   margin: 0 auto;
   padding: clamp(2rem, 8vw, 6rem) clamp(1rem, 4vw, 3rem);
 }
 
-.home-title {
-  margin: 0;
-  font-weight: 800;
-  font-size: clamp(3rem, 10vw, 6rem);
-  letter-spacing: -0.04em;
+/* Header, page, footer: the footer stays at the bottom of short pages. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 
-.home-lead {
-  max-width: 36rem;
-  margin: 1rem 0 0;
-  color: var(--zap-muted);
-  font-size: 1.25rem;
+#contenu {
+  flex: 1;
 }

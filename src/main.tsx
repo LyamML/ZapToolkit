@@ -7,16 +7,22 @@ import '@fontsource/syne/800.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/components.css';
+import './styles/shell.css';
+import './styles/home.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
+import { ThemePreference } from './app/theme/ThemePreference';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
   throw new Error('Missing #root element in index.html');
 }
+
+// Before the first paint, so a saved dark theme does not flash light.
+ThemePreference.forBrowser().apply(document.documentElement);
 
 createRoot(rootElement).render(
   <StrictMode>

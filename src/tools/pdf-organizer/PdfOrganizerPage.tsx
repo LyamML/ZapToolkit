@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { PdfLimits } from '../../engines/pdf/PdfLimits';
+import { fileHandoff } from '../../app/handoff/FileHandoff';
 import type { ToolPageProps } from '../../app/registry/ToolRegistry';
 import { PdfWorkerClient } from '../../workers/PdfWorkerClient';
 import { PdfOrganizer } from './PdfOrganizer';
@@ -26,6 +27,7 @@ export default function PdfOrganizerPage({ alias }: ToolPageProps): React.JSX.El
       session: new PdfOrganizerSession(gateway),
       thumbnails: new PdfJsThumbnails(),
       limits: PdfLimits.standard(),
+      initialFiles: fileHandoff.take(),
     };
   });
 
@@ -43,6 +45,7 @@ export default function PdfOrganizerPage({ alias }: ToolPageProps): React.JSX.El
       thumbnails={wiring.thumbnails}
       limits={wiring.limits}
       loadExample={loadExample}
+      initialFiles={wiring.initialFiles}
     />
   );
 }

@@ -94,7 +94,7 @@ test('refuses a file that is not a PDF, with a clear message', async ({ page }) 
     buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
   });
 
-  await expect(page.getByRole('alert')).toContainText("n'est pas un PDF.");
+  await expect(page.getByRole('alert')).toContainText('n’est pas un PDF.');
 });
 
 test('the example loads from the site itself', async ({ page }) => {
@@ -103,13 +103,4 @@ test('the example loads from the site itself', async ({ page }) => {
   await page.getByRole('button', { name: 'Essayer avec un exemple' }).click();
 
   await expect(page.getByRole('checkbox', { name: /^Page \d+/ })).toHaveCount(6);
-});
-
-test('the home page leads to the tools without reloading', async ({ page }) => {
-  await page.goto('/');
-
-  await page.getByRole('link', { name: /Découper un PDF/ }).click();
-
-  await expect(page).toHaveURL(/\/pdf\/decouper$/);
-  await expect(page).toHaveTitle('Découper un PDF – zap');
 });

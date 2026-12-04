@@ -16,13 +16,13 @@ function rangeMessage(error: InvalidRangeError): string {
     case 'empty':
       return 'Indique au moins une page, par exemple 1-3, 7.';
     case 'syntax':
-      return `${quoted(error.token)} n'est pas un numéro de page.`;
+      return `${quoted(error.token)} n’est pas un numéro de page.`;
     case 'zero':
       return 'Les pages commencent à 1.';
     case 'reversed':
       return `${quoted(error.token)} : le début doit précéder la fin.`;
     case 'out-of-bounds':
-      return `${quoted(error.token)} : le document n'a que ${numbers.format(error.pageCount)} pages.`;
+      return `${quoted(error.token)} : le document n’a que ${numbers.format(error.pageCount)} pages.`;
   }
 }
 
@@ -32,12 +32,12 @@ export function messageFor(error: unknown, limits: PdfLimits): string {
     return rangeMessage(error);
   }
   if (!(error instanceof PdfError)) {
-    return "Quelque chose s'est mal passé. Réessaie.";
+    return 'Quelque chose s’est mal passé. Réessaie.';
   }
   const file = quoted(error.fileName ?? 'Ce fichier');
   switch (error.code) {
     case 'not-a-pdf':
-      return `${file} n'est pas un PDF.`;
+      return `${file} n’est pas un PDF.`;
     case 'file-too-large':
       return `${file} dépasse ${numbers.format(limits.maxFileBytes / MB)} Mo.`;
     case 'encrypted':
@@ -45,16 +45,16 @@ export function messageFor(error: unknown, limits: PdfLimits): string {
     case 'unreadable':
       return `${file} est abîmé ou illisible.`;
     case 'too-many-files':
-      return `${file} n'a pas été ajouté : ${numbers.format(limits.maxFiles)} fichiers au maximum.`;
+      return `${file} n’a pas été ajouté : ${numbers.format(limits.maxFiles)} fichiers au maximum.`;
     case 'total-too-large':
-      return `${file} n'a pas été ajouté : ${numbers.format(limits.maxTotalBytes / MB)} Mo au total au maximum.`;
+      return `${file} n’a pas été ajouté : ${numbers.format(limits.maxTotalBytes / MB)} Mo au total au maximum.`;
     case 'too-many-pages':
-      return `${file} n'a pas été ajouté : ${numbers.format(limits.maxTotalPages)} pages au total au maximum.`;
+      return `${file} n’a pas été ajouté : ${numbers.format(limits.maxTotalPages)} pages au total au maximum.`;
     case 'invalid-range':
       return 'Ces pages ne sont pas valides.';
     case 'empty-sequence':
-      return "Il n'y a aucune page à enregistrer.";
+      return 'Il n’y a aucune page à enregistrer.';
     case 'write-failed':
-      return "Le PDF n'a pas pu être créé.";
+      return 'Le PDF n’a pas pu être créé.';
   }
 }
