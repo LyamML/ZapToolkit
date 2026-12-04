@@ -8,5 +8,3 @@ test-results
 .env
 .env.*
 docs
-CLAUDE.md
-.claude

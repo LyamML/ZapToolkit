@@ -19,8 +19,3 @@ test-results/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Local-only project notes and agent instructions (kept out of the public repo)
-CLAUDE.md
-.claude/
-docs/

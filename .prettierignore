@@ -4,5 +4,3 @@ playwright-report
 test-results
 package-lock.json
 docs
-CLAUDE.md
-.claude
