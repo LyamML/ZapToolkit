@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 
+import { FavoritesContext } from '../../app/favorites/favoritesContext';
+import { FavoritesStore } from '../../app/favorites/FavoritesStore';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { PdfError } from '../../engines/pdf/PdfError';
 import { PdfLimits } from '../../engines/pdf/PdfLimits';
@@ -113,13 +116,52 @@ describe('PdfOrganizer', () => {
     expect(screen.getByRole('checkbox', { name: 'Page 3 : page 1 de b.pdf' })).toBeInTheDocument();
   });
 
+  it('offers a star next to the title to add the organiser to the favourites', async () => {
+    window.localStorage.clear();
+    const favorites = new FavoritesStore(window.localStorage);
+    render(
+      <FavoritesContext value={favorites}>
+        <PdfOrganizer
+          alias={aliasFor('merge')}
+          session={new PdfOrganizerSession(new FakeGateway())}
+          thumbnails={thumbnails}
+          limits={PdfLimits.standard()}
+          loadExample={() => Promise.resolve(pdf('exemple.pdf', 1))}
+        />
+      </FavoritesContext>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter aux favoris' }));
+
+    expect(favorites.has(pdfOrganizer.id)).toBe(true);
+  });
+
+  it('opens at once the files dropped on the home page, only once', async () => {
+    const session = new PdfOrganizerSession(new FakeGateway());
+    const ui = (
+      <PdfOrganizer
+        alias={aliasFor('organize')}
+        session={session}
+        thumbnails={thumbnails}
+        limits={PdfLimits.standard()}
+        loadExample={() => Promise.resolve(pdf('exemple.pdf', 1))}
+        initialFiles={[pdf('a.pdf', 2)]}
+      />
+    );
+    const { rerender } = render(<StrictMode>{ui}</StrictMode>);
+
+    expect(await screen.findByText('1 fichier ajouté.')).toBeInTheDocument();
+    rerender(<StrictMode>{ui}</StrictMode>);
+    expect(pageBoxes()).toHaveLength(2);
+  });
+
   it('explains why a file was refused and keeps the others (E1)', async () => {
     const { user } = setup();
 
     await drop(user, new File(['hello'], 'photo.pdf'), pdf('a.pdf', 1));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('photo.pdf');
-    expect(screen.getByRole('alert')).toHaveTextContent("n'est pas un PDF.");
+    expect(screen.getByRole('alert')).toHaveTextContent('n’est pas un PDF.');
     expect(pageBoxes()).toHaveLength(1);
   });
 
@@ -162,7 +204,7 @@ describe('PdfOrganizer', () => {
     await user.type(field, '9');
     await user.click(screen.getByRole('button', { name: 'Sélectionner' }));
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(field).toHaveAccessibleDescription(/le document n'a que 5 pages/);
+    expect(field).toHaveAccessibleDescription(/le document n’a que 5 pages/);
 
     await user.clear(field);
     await user.type(field, '2-3{Enter}');
@@ -179,7 +221,7 @@ describe('PdfOrganizer', () => {
     await user.click(screen.getByRole('button', { name: 'Déplacer après' }));
     expect(session.getState().sequence.pages.map((p) => p.pageIndex)).toEqual([1, 0, 2]);
     await user.click(screen.getByRole('button', { name: 'Déplacer avant' }));
-    await user.click(screen.getByRole('button', { name: "Inverser l'ordre" }));
+    await user.click(screen.getByRole('button', { name: 'Inverser l’ordre' }));
     expect(session.getState().sequence.pages.map((p) => p.pageIndex)).toEqual([2, 1, 0]);
     await user.click(screen.getByRole('button', { name: 'Garder les pages impaires' }));
     expect(pageBoxes()).toHaveLength(2);
@@ -299,7 +341,7 @@ describe('PdfOrganizer', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Télécharger le PDF' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Le PDF n'a pas pu être créé.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le PDF n’a pas pu être créé.');
     expect(saveFile).not.toHaveBeenCalled();
   });
 
@@ -327,6 +369,6 @@ describe('PdfOrganizer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Essayer avec un exemple' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("L'exemple n'a pas pu être chargé.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('L’exemple n’a pas pu être chargé.');
   });
 });

@@ -9,6 +9,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 
+import { FavoriteToggle } from '../../app/favorites/FavoriteToggle';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { InvalidRangeError } from '../../engines/pdf/PageRangeParser';
 import type { PdfLimits } from '../../engines/pdf/PdfLimits';
@@ -27,7 +28,12 @@ interface PdfOrganizerProps {
   readonly thumbnails: ThumbnailRenderer;
   readonly limits: PdfLimits;
   readonly loadExample: () => Promise<File>;
+  /** Files dropped on the home page, opened as soon as the organiser shows. */
+  readonly initialFiles?: readonly File[];
 }
+
+/** Id of the organiser in the registry and the catalogue: its favourite is shared by all aliases. */
+const PDF_ORGANIZER_ID = 'pdf-organizer';
 
 const numbers = new Intl.NumberFormat('fr-FR');
 const MB = 1024 * 1024;
@@ -47,6 +53,7 @@ export function PdfOrganizer({
   thumbnails,
   limits,
   loadExample,
+  initialFiles = [],
 }: PdfOrganizerProps): React.JSX.Element {
   const subscribe = useCallback((listener: () => void) => session.subscribe(listener), [session]);
   const state = useSyncExternalStore(subscribe, () => session.getState());
@@ -103,6 +110,15 @@ export function PdfOrganizer({
     },
     [session, limits],
   );
+
+  // Opened once, even when React runs effects twice in development.
+  const initialOpened = useRef(false);
+  useEffect(() => {
+    if (!initialOpened.current && initialFiles.length > 0) {
+      initialOpened.current = true;
+      void addFiles([...initialFiles]);
+    }
+  }, [initialFiles, addFiles]);
 
   /** `handleError` returns true when it has shown the error itself. */
   async function download(
@@ -272,7 +288,10 @@ export function PdfOrganizer({
   return (
     <div className="tool-page organizer">
       <header className="tool-header">
-        <h1>{alias.title}</h1>
+        <div className="tool-title-row">
+          <h1>{alias.title}</h1>
+          <FavoriteToggle toolId={PDF_ORGANIZER_ID} toolName={alias.title} variant="page" />
+        </div>
         <p className="tool-lead">{alias.description}</p>
       </header>
 
@@ -492,7 +511,7 @@ export function PdfOrganizer({
                   session.reverse();
                 }}
               >
-                Inverser l&apos;ordre
+                Inverser l’ordre
               </button>
               <button
                 type="button"
@@ -655,7 +674,7 @@ export function PdfOrganizer({
               void loadExample()
                 .then((file) => addFiles([file]))
                 .catch(() => {
-                  setErrors(["L'exemple n'a pas pu être chargé."]);
+                  setErrors(['L’exemple n’a pas pu être chargé.']);
                 });
             }}
           >

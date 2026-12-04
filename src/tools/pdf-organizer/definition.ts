@@ -16,7 +16,7 @@ export const pdfOrganizer: ToolDefinition = {
       slug: 'pdf-merge',
       path: '/pdf/fusionner',
       title: 'Fusionner des PDF',
-      description: "Réunis plusieurs PDF en un seul, dans l'ordre que tu choisis.",
+      description: 'Réunis plusieurs PDF en un seul, dans l’ordre que tu choisis.',
       preset: 'merge',
     },
     {
@@ -38,7 +38,7 @@ export const pdfOrganizer: ToolDefinition = {
       slug: 'pdf-delete-pages',
       path: '/pdf/supprimer-des-pages',
       title: 'Supprimer des pages',
-      description: "Retire les pages en trop d'un PDF.",
+      description: 'Retire les pages en trop d’un PDF.',
       preset: 'delete',
     },
   ],
