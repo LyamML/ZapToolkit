@@ -4,18 +4,30 @@ import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-/**
- * The Content-Security-Policy of the production Caddyfile, so `vite preview` (and the
- * Playwright tests running on it) enforce the same rules as the deployed site.
- * `upgrade-insecure-requests` is dropped: the preview is served over plain HTTP.
- */
-function productionCsp(): string {
-  const caddyfile = readFileSync(new URL('./Caddyfile', import.meta.url), 'utf8');
-  const match = /Content-Security-Policy "([^"]+)"/.exec(caddyfile);
+const caddyfile = readFileSync(new URL('./Caddyfile', import.meta.url), 'utf8');
+
+/** A header of the production Caddyfile. */
+function productionHeader(name: string): string {
+  const match = new RegExp(`${name} "([^"]+)"`).exec(caddyfile);
   if (match?.[1] === undefined) {
-    throw new Error('No Content-Security-Policy found in the Caddyfile');
+    throw new Error(`No ${name} found in the Caddyfile`);
   }
-  return match[1].replace(/;\s*upgrade-insecure-requests/, '');
+  return match[1];
+}
+
+/**
+ * The Content-Security-Policy and Permissions-Policy of the production Caddyfile, so
+ * `vite preview` (and the Playwright tests running on it) enforce the same rules as the
+ * deployed site. `upgrade-insecure-requests` is dropped: the preview is served over plain HTTP.
+ */
+function productionHeaders(): Record<string, string> {
+  return {
+    'Content-Security-Policy': productionHeader('Content-Security-Policy').replace(
+      /;\s*upgrade-insecure-requests/,
+      '',
+    ),
+    'Permissions-Policy': productionHeader('Permissions-Policy'),
+  };
 }
 
 export default defineConfig({
@@ -24,7 +36,7 @@ export default defineConfig({
     sourcemap: true,
   },
   preview: {
-    headers: { 'Content-Security-Policy': productionCsp() },
+    headers: productionHeaders(),
   },
   test: {
     globals: true,
