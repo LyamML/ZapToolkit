@@ -12,6 +12,7 @@ import './styles/home.css';
 import './styles/settings.css';
 import './styles/organizer.css';
 import './styles/qr-codes.css';
+import './styles/image-optimizer.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

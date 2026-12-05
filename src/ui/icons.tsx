@@ -340,6 +340,9 @@ const ICONS = {
       <path d="M13.5 7.5l3 3" />
     </>
   ),
+  // Image optimizer
+  arrows: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
+  chain: <path d="M9 7H7.5a4.5 4.5 0 0 0 0 9H9M15 7h1.5a4.5 4.5 0 0 1 0 9H15M8.5 11.5h7" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

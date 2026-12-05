@@ -48,6 +48,21 @@ const registry = new ToolRegistry([
     keywords: [],
     page: lazy(() => Promise.resolve({ default: FakeTool })),
   },
+  {
+    // Where dropped images go (FileHandoff, D-050 § 3).
+    id: 'image-optimizer',
+    aliases: [
+      {
+        slug: 'image-compress',
+        path: '/images/optimize',
+        title: { en: 'Test images', fr: 'Images de test' },
+        description: { en: 'Takes the dropped images.', fr: 'Reçoit les images déposées.' },
+        preset: 'x',
+      },
+    ],
+    keywords: [],
+    page: lazy(() => Promise.resolve({ default: FakeTool })),
+  },
 ]);
 
 const catalog = new Catalog([
@@ -403,16 +418,31 @@ describe('App', () => {
     expect(history.files.list().map((file) => file.name)).toEqual(['a.pdf']);
   });
 
+  it('opens images dropped on the home page in the image tool (D-050 § 3)', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const handoff = new FileHandoff();
+    const { history } = renderApp({ handoff });
+    const photo = new File(['x'], 'plage.jpg', { type: 'image/jpeg' });
+
+    await user.upload(screen.getByTestId('hero-file-input'), photo);
+
+    expect(window.location.pathname).toBe('/images/optimize');
+    expect(handoff.take()).toEqual([photo]);
+    expect(history.files.list().map((file) => file.name)).toEqual(['plage.jpg']);
+  });
+
   it('says plainly when no tool opens the file yet', async () => {
     const user = userEvent.setup({ applyAccept: false });
     const { history } = renderApp();
 
     await user.upload(
       screen.getByTestId('hero-file-input'),
-      new File(['x'], 'photo.jpg', { type: 'image/jpeg' }),
+      new File(['x'], 'data.csv', { type: 'text/csv' }),
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('For now, only PDF files open from here.');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'For now, only PDF files and images open from here.',
+    );
     expect(window.location.pathname).toBe('/');
     expect(history.files.list()).toEqual([]);
   });

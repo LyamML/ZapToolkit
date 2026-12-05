@@ -24,10 +24,23 @@ function looksLikePdf(file: File): boolean {
   return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 }
 
+const IMAGE_EXTENSION = /\.(jpe?g|png|webp|avif|gif|bmp|svg|heic|heif)$/i;
+
+/** HEIC goes too: the tool says clearly why it refuses it (E8). */
+function looksLikeImage(file: File): boolean {
+  return file.type.startsWith('image/') || IMAGE_EXTENSION.test(file.name);
+}
+
 /** The tool that opens these files, when there is one yet. */
 export function toolPathFor(files: readonly File[]): string | undefined {
-  if (files.length > 0 && files.every(looksLikePdf)) {
+  if (files.length === 0) {
+    return undefined;
+  }
+  if (files.every(looksLikePdf)) {
     return '/pdf/organize';
+  }
+  if (files.every(looksLikeImage)) {
+    return '/images/optimize';
   }
   return undefined;
 }

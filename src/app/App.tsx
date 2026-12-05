@@ -32,7 +32,7 @@ const SITE_NAME = 'zap';
 const messages = defineMessages({
   en: {
     home: 'Home',
-    noToolYet: 'For now, only PDF files open from here.',
+    noToolYet: 'For now, only PDF files and images open from here.',
     notFound: 'Page not found',
     notFoundText: 'This address leads to no tool.',
     backHome: 'Back to the home page',
@@ -41,7 +41,7 @@ const messages = defineMessages({
   },
   fr: {
     home: 'Accueil',
-    noToolYet: 'Pour l’instant, seuls les PDF s’ouvrent depuis ici.',
+    noToolYet: 'Pour l’instant, seuls les PDF et les images s’ouvrent depuis ici.',
     notFound: 'Page introuvable',
     notFoundText: 'Cette adresse ne mène à aucun outil.',
     backHome: 'Retour à l’accueil',

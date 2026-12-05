@@ -29,7 +29,7 @@ import type {
 import { presetFor } from './presets';
 import { DEFAULT_SPLIT, splitModeOf, type SplitSettings } from './splitSettings';
 import type { ThumbnailRenderer } from './thumbnails';
-import { useFileDrop } from './useFileDrop';
+import { useFileDrop } from '../../ui/useFileDrop';
 
 interface PdfOrganizerProps {
   readonly alias: ToolAlias;
