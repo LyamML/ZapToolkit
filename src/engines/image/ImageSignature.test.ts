@@ -141,7 +141,7 @@ describe('ImageSignature.detect', () => {
     ['an empty file', bytes()],
     ['a PDF', bytes(...ascii('%PDF-1.7'))],
     ['an SVG, which may carry code', bytes(...ascii('<svg xmlns="http://www.w3.org/2000/svg">'))],
-    ['a HEIC photo', bytes(0, 0, 0, 0x18, ...ascii('ftypheic'))],
+    ['a HEIC photo, refused on its own (isHeic)', bytes(0, 0, 0, 0x18, ...ascii('ftypheic'))],
     ['a truncated PNG signature', bytes(0x89, 0x50, 0x4e)],
     ['a RIFF file that is not WebP', bytes(...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WAVE'))],
   ])('refuses %s', (_, file) => {
@@ -248,5 +248,72 @@ describe('ImageSignature.inspect', () => {
       format: undefined,
       size: undefined,
     });
+  });
+});
+
+/** An ISO-BMFF box: its size, its type, its body. */
+function box(type: string, body: number[]): number[] {
+  return [...uint32be(8 + body.length), ...ascii(type), ...body];
+}
+
+/** The start of an AVIF or HEIC file: the `ftyp` box, then a `meta` box with `ispe` sizes. */
+function isoImage(major: string, compatible: string[], sizes: [number, number][] = []): Uint8Array {
+  const ispe = sizes.flatMap(([width, height]) =>
+    box('ispe', [0, 0, 0, 0, ...uint32be(width), ...uint32be(height)]),
+  );
+  return bytes(
+    ...box('ftyp', [...ascii(major), 0, 0, 0, 0, ...compatible.flatMap((brand) => ascii(brand))]),
+    ...box('meta', [0, 0, 0, 0, ...box('iprp', box('ipco', ispe))]),
+  );
+}
+
+describe('ImageSignature, AVIF and HEIC', () => {
+  it.each([
+    ['avif as the major brand', isoImage('avif', ['mif1', 'miaf'])],
+    ['an AVIF sequence', isoImage('avis', ['avif'])],
+    ['avif among the compatible brands', isoImage('mif1', ['avif', 'miaf'])],
+  ])('recognises an AVIF with %s', (_, file) => {
+    expect(ImageSignature.detect(file)).toBe('avif');
+    expect(ImageSignature.isHeic(file)).toBe(false);
+  });
+
+  it.each([
+    ['heic', isoImage('heic', ['mif1'])],
+    ['heix', isoImage('heix', ['mif1'])],
+    ['mif1 with heic', isoImage('mif1', ['heic'])],
+    ['hevc', isoImage('hevc', [])],
+  ])('recognises a HEIC photo (%s) so it can be refused by name', (_, file) => {
+    expect(ImageSignature.detect(file)).toBeUndefined();
+    expect(ImageSignature.isHeic(file)).toBe(true);
+  });
+
+  it('does not take an MP4 video for an image', () => {
+    const video = isoImage('isom', ['mp41']);
+
+    expect(ImageSignature.detect(video)).toBeUndefined();
+    expect(ImageSignature.isHeic(video)).toBe(false);
+  });
+
+  it('reads the size of an AVIF from its ispe box, the largest one when there are several', () => {
+    const file = isoImage(
+      'avif',
+      [],
+      [
+        [320, 240],
+        [4000, 3000],
+      ],
+    );
+
+    expect(ImageSignature.dimensions(file)).toEqual({ width: 4000, height: 3000 });
+  });
+
+  it('gives no size for an AVIF without an ispe box, or with a truncated one', () => {
+    expect(ImageSignature.dimensions(isoImage('avif', []))).toBeUndefined();
+    const cut = isoImage('avif', [], [[10, 10]]);
+    expect(ImageSignature.dimensions(cut.slice(0, cut.length - 6))).toBeUndefined();
+  });
+
+  it('ignores a ftyp box too short to hold brands', () => {
+    expect(ImageSignature.isHeic(bytes(0, 0, 0, 8, ...ascii('ftyp')))).toBe(false);
   });
 });

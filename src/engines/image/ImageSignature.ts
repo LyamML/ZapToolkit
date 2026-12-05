@@ -1,5 +1,8 @@
-/** Raster formats a browser decodes everywhere. SVG is left out on purpose: it can hold code. */
-export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp';
+/**
+ * Raster formats the browser decodes itself (AVIF: every current browser). SVG is left out on
+ * purpose: it is text that can hold code, read apart by `SvgSignature`.
+ */
+export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp' | 'avif';
 
 export interface ImageSize {
   readonly width: number;
@@ -33,6 +36,13 @@ const GIF89 = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
 const BMP = [0x42, 0x4d];
 const RIFF = [0x52, 0x49, 0x46, 0x46];
 const WEBP = [0x57, 0x45, 0x42, 0x50];
+
+/** ISO-BMFF brands (the `ftyp` box) of an AVIF image or sequence. */
+const AVIF_BRANDS = new Set(['avif', 'avis']);
+/** Brands of a HEIC / HEIF photo (iPhone), which only Safari decodes: refused by name. */
+const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis']);
+/** Generic HEIF brands: a HEIC when no AVIF brand is there. */
+const HEIF_BRANDS = new Set(['mif1', 'msf1']);
 
 /** JPEG start-of-frame markers: C0 to CF, except DHT (C4), JPG (C8) and DAC (CC). */
 const NOT_FRAMES = new Set([0xc4, 0xc8, 0xcc]);
@@ -134,6 +144,39 @@ async function jpegSizeIn(source: ByteSource, head: Uint8Array): Promise<ImageSi
   return undefined;
 }
 
+/** The brands of an ISO-BMFF file (AVIF, HEIC, MP4…): major first, then compatible ones. */
+function ftypBrands(bytes: Uint8Array): string[] {
+  const read = new Reader(bytes);
+  const boxSize = read.uint32be(0) ?? 0;
+  if (!startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4) || boxSize < 16) {
+    return [];
+  }
+  const end = Math.min(boxSize, bytes.length);
+  const brands = [String.fromCharCode(...bytes.slice(8, 12))];
+  for (let offset = 16; offset + 4 <= end; offset += 4) {
+    brands.push(String.fromCharCode(...bytes.slice(offset, offset + 4)));
+  }
+  return brands;
+}
+
+/**
+ * The size of an AVIF, from its `ispe` (image spatial extent) properties. A file may hold
+ * several (thumbnail, alpha plane): the largest one counts, so a bomb cannot hide behind a
+ * small thumbnail.
+ */
+function avifSize(bytes: Uint8Array, read: Reader): ImageSize | undefined {
+  let largest: ImageSize | undefined;
+  for (let offset = 4; offset + 16 <= bytes.length; offset += 1) {
+    if (startsWith(bytes, [0x69, 0x73, 0x70, 0x65], offset)) {
+      const found = size(read.uint32be(offset + 8), read.uint32be(offset + 12));
+      if (found && (!largest || found.width * found.height > largest.width * largest.height)) {
+        largest = found;
+      }
+    }
+  }
+  return largest;
+}
+
 function webpSize(bytes: Uint8Array, read: Reader): ImageSize | undefined {
   const chunk = String.fromCharCode(...bytes.slice(12, 16));
   switch (chunk) {
@@ -183,7 +226,19 @@ export const ImageSignature = {
     if (startsWith(bytes, BMP) && bytes.length >= 26) {
       return 'bmp';
     }
+    if (ftypBrands(bytes).some((brand) => AVIF_BRANDS.has(brand))) {
+      return 'avif';
+    }
     return undefined;
+  },
+
+  /** A HEIC / HEIF photo: not decoded by Zap (D-050), recognised to be refused clearly. */
+  isHeic(bytes: Uint8Array): boolean {
+    const brands = ftypBrands(bytes);
+    if (brands.some((brand) => AVIF_BRANDS.has(brand))) {
+      return false;
+    }
+    return brands.some((brand) => HEIC_BRANDS.has(brand) || HEIF_BRANDS.has(brand));
   },
 
   /** Width and height announced by the header, or `undefined` when it cannot be read. */
@@ -202,6 +257,8 @@ export const ImageSignature = {
       }
       case 'webp':
         return webpSize(bytes, read);
+      case 'avif':
+        return avifSize(bytes, read);
       case undefined:
         return undefined;
     }
