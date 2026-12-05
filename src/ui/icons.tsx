@@ -73,6 +73,17 @@ const ICONS = {
   home: <path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" />,
   panel: <path d="M4 5h16v14H4zM9.5 5v14" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  tiles: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  bulb: (
+    <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" />
+  ),
   sliders: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />,
   'no-upload': <path d="M4 4l16 16M7 7H5v12h14v-2M10 5h9v9" />,
   'no-account': (

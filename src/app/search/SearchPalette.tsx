@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '../../ui/icons';
+import { keepFocusInside } from '../../ui/keepFocusInside';
 import { Catalog } from '../catalog/Catalog';
 import { ToolSearch } from '../catalog/ToolSearch';
 import { useLocale } from '../i18n/LocaleContext';
@@ -115,27 +116,6 @@ export function SearchPalette({
       />
     </dialog>
   );
-}
-
-/**
- * Tab from the last control goes back to the first, Shift Tab from the first to the last.
- * A modal dialog makes the page inert, but Chrome still lets Tab leave for its own toolbar.
- */
-function keepFocusInside(this: HTMLDialogElement, event: KeyboardEvent): void {
-  if (event.key !== 'Tab') {
-    return;
-  }
-  const controls = this.querySelectorAll<HTMLElement>('input, button');
-  const first = controls[0];
-  const last = controls[controls.length - 1];
-  if (first === undefined || last === undefined) {
-    return;
-  }
-  const edge = event.shiftKey ? first : last;
-  if (document.activeElement === edge) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
 }
 
 function PaletteContent({

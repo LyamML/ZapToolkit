@@ -23,7 +23,9 @@ import { SearchPalette } from './search/SearchPalette';
 import { KeyboardShortcutsPage } from './shell/KeyboardShortcutsPage';
 import { FAVORITES_PATH, RECENTS_PATH, SETTINGS_PATH, SHORTCUTS_PATH } from './shell/paths';
 import { Sidebar } from './shell/Sidebar';
-import { isNarrowScreen, sidebarFolding } from './shell/sidebarFolding';
+import { MobileNav } from './shell/MobileNav';
+import { sidebarFolding } from './shell/sidebarFolding';
+import { ToolsSheet } from './shell/ToolsSheet';
 import { TopBar, type Crumb } from './shell/TopBar';
 import { ThemePreference } from './theme/ThemePreference';
 
@@ -117,9 +119,11 @@ export function App({
     useCallback((listener: () => void) => folding.subscribe(listener), [folding]),
     () => folding.get(),
   );
-  // The drawer (phone) remembers the page it was opened on: it closes on navigation.
-  const [drawerPath, setDrawerPath] = useState<string | null>(null);
-  const drawerOpen = drawerPath === pathname;
+  // The sheet of families (phone) remembers the page it was opened on: it closes on
+  // navigation. The focus goes back where it was, unless a family was chosen.
+  const [sheetPath, setSheetPath] = useState<string | null>(null);
+  const sheetOpen = sheetPath === pathname;
+  const beforeSheet = useRef<Element | null>(null);
   const [theme, setTheme] = useState(() => preference.current());
   const [search, setSearch] = useState<{ open: boolean; initialQuery: string }>({
     open: false,
@@ -163,14 +167,12 @@ export function App({
     setSearch({ open: true, initialQuery });
   }, []);
 
-  // Ctrl K (⌘ K on a Mac) opens the search from anywhere; Escape closes the drawer.
+  // Ctrl K (⌘ K on a Mac) opens the search from anywhere.
   useEffect(() => {
     function handleKey(event: KeyboardEvent): void {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         openSearch('');
-      } else if (event.key === 'Escape') {
-        setDrawerPath(null);
       }
     }
     document.addEventListener('keydown', handleKey);
@@ -191,6 +193,33 @@ export function App({
       target.focus();
     }
   }, [search.open]);
+
+  // Same for the sheet of families.
+  useEffect(() => {
+    if (sheetOpen || beforeSheet.current === null) {
+      return;
+    }
+    const target = beforeSheet.current;
+    beforeSheet.current = null;
+    if (target instanceof HTMLElement && target.isConnected) {
+      target.focus();
+    }
+  }, [sheetOpen]);
+
+  function openSheet(): void {
+    beforeSheet.current = document.activeElement ?? document.body;
+    setSheetPath(pathname);
+  }
+
+  const closeSheet = useCallback((): void => {
+    setSheetPath(null);
+  }, []);
+
+  const leaveSheet = useCallback((): void => {
+    // The family's page takes the focus: nothing to give back.
+    beforeSheet.current = null;
+    setSheetPath(null);
+  }, []);
 
   function closeSearch(): void {
     setSearch({ open: false, initialQuery: '' });
@@ -213,20 +242,8 @@ export function App({
     languages.apply(document.documentElement);
   }
 
-  function openSidebar(): void {
-    if (isNarrowScreen()) {
-      setDrawerPath(pathname);
-    } else {
-      folding.set(false);
-    }
-  }
-
-  function closeSidebar(): void {
-    if (isNarrowScreen()) {
-      setDrawerPath(null);
-    } else {
-      folding.set(true);
-    }
+  function toggleSidebar(): void {
+    folding.set(!folded);
   }
 
   function openFiles(files: File[]): string | undefined {
@@ -296,7 +313,9 @@ export function App({
     content = <NotFound t={t} />;
   }
 
-  const shellClass = ['shell', folded && 'is-folded', drawerOpen && 'is-drawer-open']
+  // Tool pages keep their own bottom bar on a phone (D-049).
+  const isToolPage = match !== undefined;
+  const shellClass = ['shell', folded && 'is-folded', !isToolPage && 'has-mobile-nav']
     .filter(Boolean)
     .join(' ');
   return (
@@ -311,30 +330,33 @@ export function App({
             pathname={pathname}
             currentFamily={currentFamily}
             onOpenSearch={openSearch}
-            onCollapse={closeSidebar}
+            folded={folded}
+            onToggle={toggleSidebar}
           />
-          {drawerOpen && (
-            <div
-              className="shell-scrim"
-              aria-hidden="true"
-              onClick={() => {
-                setDrawerPath(null);
-              }}
-            />
-          )}
           <div className="shell-main">
             <TopBar
               trail={trail}
               theme={theme}
               onToggleTheme={toggleTheme}
               onChangeLocale={changeLocale}
-              onOpenSidebar={openSidebar}
+              onBrowseTools={isToolPage ? openSheet : undefined}
             />
             <main id="content" ref={main} tabIndex={-1}>
               {content}
             </main>
           </div>
+          {!isToolPage && (
+            <MobileNav
+              pathname={pathname}
+              toolsOpen={sheetOpen}
+              onOpenTools={openSheet}
+              onOpenSearch={() => {
+                openSearch('');
+              }}
+            />
+          )}
         </div>
+        <ToolsSheet catalog={catalog} open={sheetOpen} onClose={closeSheet} onLeave={leaveSheet} />
         <SearchPalette
           catalog={catalog}
           open={search.open}

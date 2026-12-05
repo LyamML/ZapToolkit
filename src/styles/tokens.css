@@ -56,6 +56,11 @@
   /* A light button on the yellow drop zone. */
   --zap-on-accent-soft: rgb(255 255 255 / 55%);
 
+  /* Tooltips of the collapsed sidebar, colours inverted (text 6:1 or more, D-049). */
+  --zap-tip-bg: light-dark(#1c1a14, #f2f1ea);
+  --zap-tip-ink: light-dark(#f2f1ea, #16140f);
+  --zap-tip-muted: light-dark(#c9c6bc, #5e5a4e);
+
   /* Outline of secondary buttons, a step darker than the lines. */
   --zap-line-strong: light-dark(#cfc9b6, #3a3e49);
   /* A page of a PDF: white paper in both themes. */

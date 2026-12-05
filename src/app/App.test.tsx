@@ -155,7 +155,7 @@ describe('App', () => {
   it('links the logo to the home page', () => {
     renderApp();
 
-    expect(screen.getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
+    expect(within(sidebar()).getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
   });
 
   it('opens a tool page from its address and names the browser tab after it', async () => {
@@ -246,17 +246,41 @@ describe('App', () => {
     expect(within(sidebar()).queryByRole('link', { name: 'Test tool' })).not.toBeInTheDocument();
   });
 
-  it('folds the sidebar and remembers it in this browser', async () => {
+  it('collapses the sidebar into a rail and remembers it in this browser (D-049)', async () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(screen.getByRole('button', { name: 'Hide the sidebar' }));
+    await user.click(screen.getByRole('button', { name: 'Collapse the sidebar' }));
 
+    expect(sidebar()).toHaveClass('is-rail');
+    expect(screen.getByRole('button', { name: 'Expand the sidebar' })).toHaveFocus();
     expect(window.localStorage.getItem('zap.sidebar')).toBe('"folded"');
 
-    await user.click(screen.getByRole('button', { name: 'Show the sidebar' }));
+    await user.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
 
+    expect(sidebar()).not.toHaveClass('is-rail');
     expect(window.localStorage.getItem('zap.sidebar')).toBe('"open"');
+  });
+
+  it('starts with the rail when it was left collapsed, and widens the page', () => {
+    window.localStorage.setItem('zap.sidebar', '"folded"');
+    renderApp();
+
+    expect(sidebar()).toHaveClass('is-rail');
+    expect(sidebar().parentElement).toHaveClass('is-folded');
+  });
+
+  it('forgets the collapsed rail with the other local data', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('zap.sidebar', '"folded"');
+    window.history.replaceState(null, '', '/settings');
+    renderApp();
+
+    await user.click(screen.getByRole('button', { name: 'Erase everything' }));
+    await user.click(screen.getByRole('button', { name: 'Yes, erase everything' }));
+
+    expect(sidebar()).not.toHaveClass('is-rail');
+    expect(window.localStorage.getItem('zap.sidebar')).toBeNull();
   });
 
   it('adds a tool to the favourites from its tile, and lists it on the home page', async () => {
@@ -415,6 +439,128 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent('For now, only PDF files open from here.');
     expect(window.location.pathname).toBe('/');
     expect(history.files.list()).toEqual([]);
+  });
+
+  describe('bottom bar of a phone (D-049)', () => {
+    function bottomBar(): HTMLElement {
+      return screen.getByRole('navigation', { name: 'Quick access' });
+    }
+
+    it('gives Home, Tools, Search, Recent and Settings, in that order', () => {
+      renderApp();
+
+      const items = [...bottomBar().querySelectorAll('a, button')];
+      const names = items.map((item) => item.getAttribute('aria-label') ?? item.textContent);
+      expect(names).toEqual(['Home', 'Tools', 'Search for a tool', 'Recent', 'Settings']);
+      expect(within(bottomBar()).getByRole('link', { name: 'Home' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
+
+    it('opens the search palette from its middle button', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      const search = within(bottomBar()).getByRole('button', { name: 'Search for a tool' });
+
+      await user.click(search);
+
+      expect(screen.getByRole('dialog', { name: 'Search for a tool' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(search).toHaveFocus();
+    });
+
+    it('opens the families in a sheet that Escape closes, focus back on Tools', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      const tools = within(bottomBar()).getByRole('button', { name: 'Tools' });
+      expect(tools).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(tools).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(tools);
+
+      const sheet = screen.getByRole('dialog', { name: 'Tools' });
+      expect(tools).toHaveAttribute('aria-expanded', 'true');
+      expect(within(sheet).getByRole('link', { name: /PDF/ })).toHaveAttribute('href', '/pdf');
+
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(tools).toHaveFocus();
+    });
+
+    it('closes the sheet with its close button too', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      const tools = within(bottomBar()).getByRole('button', { name: 'Tools' });
+      await user.click(tools);
+
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Tools' })).getByRole('button', {
+          name: 'Close',
+        }),
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(tools).toHaveFocus();
+    });
+
+    it('keeps Tab inside the sheet', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(within(bottomBar()).getByRole('button', { name: 'Tools' }));
+      const sheet = screen.getByRole('dialog', { name: 'Tools' });
+      const close = within(sheet).getByRole('button', { name: 'Close' });
+      const last = within(sheet).getAllByRole('link').at(-1);
+
+      expect(close).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(last).toHaveFocus();
+      await user.tab();
+      expect(close).toHaveFocus();
+    });
+
+    it('leads to a family and closes the sheet', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(within(bottomBar()).getByRole('button', { name: 'Tools' }));
+
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Tools' })).getByRole('link', { name: /PDF/ }),
+      );
+
+      expect(window.location.pathname).toBe('/pdf');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
+
+    it('leaves tool pages their own bottom bar, with the families still one tap away', async () => {
+      const user = userEvent.setup();
+      window.history.replaceState(null, '', '/test/tool');
+      renderApp();
+      await screen.findByRole('heading', { level: 1, name: 'Test tool' });
+
+      expect(screen.queryByRole('navigation', { name: 'Quick access' })).not.toBeInTheDocument();
+      const banner = screen.getByRole('banner');
+      expect(within(banner).getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
+
+      const tools = within(banner).getByRole('button', { name: 'Tools' });
+      await user.click(tools);
+      expect(screen.getByRole('dialog', { name: 'Tools' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(tools).toHaveFocus();
+    });
+
+    it('speaks French', () => {
+      renderApp({ languages: ['fr-FR'] });
+
+      const nav = screen.getByRole('navigation', { name: 'Accès rapide' });
+      expect(within(nav).getByRole('link', { name: 'Accueil' })).toBeInTheDocument();
+      expect(within(nav).getByRole('button', { name: 'Outils' })).toBeInTheDocument();
+      expect(within(nav).getByRole('button', { name: 'Chercher un outil' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Récents' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Paramètres' })).toBeInTheDocument();
+    });
   });
 
   describe('language (D-042)', () => {

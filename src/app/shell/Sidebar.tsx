@@ -1,59 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Icon, type IconName } from '../../ui/icons';
 import { ZapIcon } from '../../ui/ZapIcon';
 import { Catalog, type CatalogCategory } from '../catalog/Catalog';
 import { ToolIcon } from '../home/ToolIcon';
 import { useLocale } from '../i18n/LocaleContext';
-import { defineMessages, useMessages } from '../i18n/translations';
+import { useMessages } from '../i18n/translations';
 import { Link } from '../router/Link';
 import { FAVORITES_PATH, RECENTS_PATH, SETTINGS_PATH, SHORTCUTS_PATH } from './paths';
 import { RELEASE, REPOSITORY, releaseDate } from './release';
-
-const messages = defineMessages({
-  en: {
-    fold: (family: string) => `Fold ${family}`,
-    unfold: (family: string) => `Unfold ${family}`,
-    soon: ' (coming soon)',
-    allTools: (count: number, family: string) => `All ${String(count)} ${family} tools →`,
-    sidebar: 'Sidebar',
-    brand: 'zap, home',
-    collapse: 'Hide the sidebar',
-    search: 'Search for a tool',
-    main: 'Main',
-    home: 'Home',
-    recent: 'Recent',
-    favorites: 'Favorites',
-    tools: 'Tools',
-    missingTool: 'Missing a tool?',
-    suggestTool: 'Suggest a tool',
-    settings: 'Settings',
-    about: 'About',
-    shortcuts: 'Shortcuts',
-    sourceCode: 'Source code',
-  },
-  fr: {
-    fold: (family: string) => `Replier ${family}`,
-    unfold: (family: string) => `Déplier ${family}`,
-    soon: ' (bientôt)',
-    allTools: (count: number, family: string) => `Les ${String(count)} outils ${family} →`,
-    sidebar: 'Barre latérale',
-    brand: 'zap, accueil',
-    collapse: 'Replier la barre latérale',
-    search: 'Chercher un outil',
-    main: 'Principal',
-    home: 'Accueil',
-    recent: 'Récents',
-    favorites: 'Favoris',
-    tools: 'Outils',
-    missingTool: 'Il te manque un outil ?',
-    suggestTool: 'Proposer un outil',
-    settings: 'Paramètres',
-    about: 'À propos',
-    shortcuts: 'Raccourcis',
-    sourceCode: 'Code source',
-  },
-});
+import { sidebarMessages as messages } from './sidebarMessages';
+import { SidebarRail } from './SidebarRail';
 
 /** How many tools an unfolded family lists before its "all tools" link. */
 const TOOLS_UNFOLDED = 4;
@@ -65,7 +22,10 @@ interface SidebarProps {
   readonly currentFamily: string | undefined;
   /** Opens the search palette, with the character typed on the button if any. */
   readonly onOpenSearch: (initialQuery: string) => void;
-  readonly onCollapse: () => void;
+  /** Collapsed into a rail of icons (D-049), on a computer screen. */
+  readonly folded: boolean;
+  /** Collapses or expands the sidebar. */
+  readonly onToggle: () => void;
 }
 
 function NavItem({
@@ -160,22 +120,54 @@ function FamilyItem({
 /**
  * The light sidebar of every page (new track): search, main pages, every family with its
  * first tools, a call to suggest a tool, settings and links. It stays on screen; only the
- * list of families scrolls (D-037).
+ * list of families scrolls (D-037). Collapsed, it becomes a rail of icons (D-049); below
+ * 900 px it gives way to the bottom bar (shell.css).
  */
 export function Sidebar({
   catalog,
   pathname,
   currentFamily,
   onOpenSearch,
-  onCollapse,
+  folded,
+  onToggle,
 }: SidebarProps): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
   /** Families the user folded or unfolded; the others follow the page shown. */
   const [folding, setFolding] = useState<ReadonlyMap<string, boolean>>(new Map());
+  /** The collapse or expand button: it moves, so the focus follows it after a click. */
+  const toggle = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+
+  useEffect(() => {
+    if (toggled.current) {
+      toggled.current = false;
+      toggle.current?.focus();
+    }
+  }, [folded]);
+
+  function handleToggle(): void {
+    toggled.current = true;
+    onToggle();
+  }
 
   function isOpen(id: string): boolean {
     return folding.get(id) ?? id === currentFamily;
+  }
+
+  if (folded) {
+    return (
+      <aside id="sidebar" className="sidebar is-rail" aria-label={t.sidebar}>
+        <SidebarRail
+          catalog={catalog}
+          pathname={pathname}
+          currentFamily={currentFamily}
+          onOpenSearch={onOpenSearch}
+          onExpand={handleToggle}
+          toggleRef={toggle}
+        />
+      </aside>
+    );
   }
 
   return (
@@ -186,10 +178,13 @@ export function Sidebar({
           <span className="brand-name">zap</span>
         </Link>
         <button
+          ref={toggle}
           type="button"
           className="icon-button sidebar-collapse"
           aria-label={t.collapse}
-          onClick={onCollapse}
+          aria-expanded={true}
+          aria-controls="sidebar"
+          onClick={handleToggle}
         >
           <Icon name="panel" size={18} />
         </button>

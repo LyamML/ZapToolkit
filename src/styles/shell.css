@@ -158,11 +158,7 @@
 }
 
 .shell.is-folded {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.shell.is-folded .sidebar {
-  display: none;
+  grid-template-columns: 64px minmax(0, 1fr);
 }
 
 .shell-main {
@@ -427,6 +423,129 @@ a.sidebar-tool:hover,
   color: var(--zap-ink);
 }
 
+/* Sidebar collapsed into a rail of icons (D-049): 64 px, centred, no animation. */
+.sidebar.is-rail {
+  align-items: center;
+  gap: 6px;
+  padding: 14px 0;
+}
+
+.rail-slot {
+  display: flex;
+  flex: none;
+}
+
+.rail-brand,
+.rail-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--zap-ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rail-item:not(.rail-family, .rail-ask):hover {
+  background: var(--zap-bg);
+}
+
+.rail-item[aria-current='page']:not(.rail-family) {
+  background: var(--zap-tint);
+}
+
+.rail-toggle,
+.rail-search {
+  color: var(--zap-muted);
+}
+
+.rail-search {
+  border: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+}
+
+.rail-sep {
+  flex: none;
+  width: 32px;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.rail-group,
+.rail-families ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Only the families scroll; their tooltips are drawn outside (position: fixed). */
+.rail-families {
+  flex: 1;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail-families ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Families keep their tint at all times (retouch of D-049); the tint class comes from
+   home.css. The family shown gets an ink ring, so the colour is not the only sign. */
+.rail-family:hover,
+.rail-ask:hover {
+  filter: brightness(0.94);
+}
+
+.rail-family[aria-current] {
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.rail-ask {
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+/* Tooltip of a rail icon: on its right, colours inverted, on hover and on focus. */
+.rail-tip {
+  position: fixed;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--zap-tip-bg);
+  color: var(--zap-tip-ink);
+  box-shadow: var(--zap-shadow-lift);
+  font: 600 13px/1.2 var(--zap-font-body);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+/* A bridge over the gap, so the pointer can move onto the tooltip (WCAG 1.4.13). */
+.rail-tip::before {
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 10px;
+  content: '';
+}
+
+.rail-tip .kbd {
+  color: var(--zap-tip-muted);
+  opacity: 1;
+}
+
 /* Top bar */
 .topbar {
   display: flex;
@@ -437,13 +556,14 @@ a.sidebar-tool:hover,
   border-bottom: 1px solid var(--zap-line);
 }
 
-/* Shown only once the sidebar is folded (computer) or hidden (phone). */
-.topbar .topbar-menu {
+/* Phones only: the logo (the sidebar is gone) and, on tool pages, the families button. */
+.topbar .topbar-menu,
+.topbar .topbar-brand {
   display: none;
 }
 
-.shell.is-folded .topbar .topbar-menu {
-  display: inline-flex;
+.topbar-brand .brand-name {
+  font-size: 24px;
 }
 
 .topbar-trail {
@@ -551,51 +671,196 @@ a.sidebar-tool:hover,
   }
 }
 
-/* Below 900 px the sidebar becomes a drawer over the page, opened from the top bar. */
+/* Bottom bar of a phone (D-049), in place of the sidebar; hidden on a computer. */
+.mobile-nav {
+  display: none;
+}
+
+/* Below 900 px: no sidebar nor rail, the bottom bar instead, except on tool pages. */
 @media (max-width: 899px) {
   .shell,
   .shell.is-folded {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sidebar,
-  .shell.is-folded .sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 20;
-    display: flex;
-    width: min(300px, 86vw);
-    box-shadow: var(--zap-shadow-dialog);
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition:
-      transform 0.2s,
-      visibility 0.2s;
+  .sidebar {
+    display: none;
   }
 
-  .shell.is-drawer-open .sidebar {
-    transform: none;
-    visibility: visible;
-  }
-
-  .shell-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 19;
-    background: var(--zap-backdrop);
+  .topbar {
+    gap: 8px;
+    padding: 8px 16px;
   }
 
   .topbar .topbar-menu {
     display: inline-flex;
   }
 
-  .topbar {
-    padding: 8px 16px;
+  .topbar .topbar-brand {
+    display: flex;
+  }
+
+  .topbar .topbar-trail {
+    display: none;
   }
 
   .page {
     padding: 24px 16px 48px;
   }
+
+  .mobile-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--zap-line);
+    background: var(--zap-surface);
+  }
+
+  .shell.has-mobile-nav .shell-main {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+.mobile-nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zap-muted);
+  font: 600 12px/1 var(--zap-font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mobile-nav-item:hover,
+.mobile-nav-item:is([aria-current='page'], [aria-expanded='true']) {
+  color: var(--zap-ink);
+}
+
+.mobile-nav-item:is([aria-current='page'], [aria-expanded='true']) svg {
+  stroke-width: 2.25;
+}
+
+/* The page shown: a short ink bar on top, so colour is not the only sign. */
+.mobile-nav-item[aria-current='page']::before {
+  position: absolute;
+  top: -7px;
+  width: 40px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--zap-ink);
+  content: '';
+}
+
+.mobile-nav-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  cursor: pointer;
+}
+
+.mobile-nav-search:hover {
+  filter: brightness(0.94);
+}
+
+/* Sheet of families (D-049): a modal window rising from the bottom of a phone. */
+.tools-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: 0;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  box-shadow: var(--zap-shadow-dialog);
+}
+
+.tools-sheet::backdrop {
+  background: var(--zap-backdrop);
+}
+
+.tools-sheet-handle {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 6px;
+  border-radius: 2px;
+  background: var(--zap-line-strong);
+}
+
+.tools-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.tools-sheet-head h2 {
+  font-size: 22px;
+}
+
+.tools-sheet-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tools-sheet-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--zap-line);
+  border-radius: 14px;
+  color: var(--zap-ink);
+  text-decoration: none;
+}
+
+.tools-sheet-card:hover {
+  background: var(--zap-bg);
+}
+
+.tools-sheet-card .tool-icon {
+  grid-row: span 2;
+}
+
+.tools-sheet-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tools-sheet-count {
+  color: var(--zap-muted);
+  font-size: 12px;
 }
 
 @media (max-width: 520px) {
