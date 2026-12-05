@@ -1,12 +1,7 @@
 import { PdfError } from '../engines/pdf/PdfError';
+import type { NamedSequence, OpenedSource, PdfGateway } from '../engines/pdf/PdfGateway';
 import type { PageSequence } from '../engines/pdf/PageSequence';
-import type {
-  NamedSequence,
-  OpenedSource,
-  PdfGateway,
-  PdfRequestBody,
-  PdfResponse,
-} from './pdfProtocol';
+import type { PdfRequestBody, PdfResponse } from './pdfProtocol';
 
 /** The part of a `Worker` the client uses; a fake can stand in for it in tests. */
 export interface WorkerPort {

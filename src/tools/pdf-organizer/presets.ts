@@ -10,7 +10,7 @@ export interface OrganizerPreset {
 
 const DOWNLOAD = 'Télécharger le PDF';
 
-export const PRESETS: Readonly<Record<string, OrganizerPreset>> = {
+export const PRESETS = {
   organize: {
     suffix: 'organise',
     downloadLabel: DOWNLOAD,
@@ -61,8 +61,19 @@ export const PRESETS: Readonly<Record<string, OrganizerPreset>> = {
       'Clique sur « Retirer la sélection », puis télécharge.',
     ],
   },
-};
+} as const satisfies Readonly<Record<string, OrganizerPreset>>;
 
+/** The entry points of the organiser; the tool definition can only name one of these. */
+export type OrganizerPresetName = keyof typeof PRESETS;
+
+export function isPresetName(name: string): name is OrganizerPresetName {
+  return Object.hasOwn(PRESETS, name);
+}
+
+/** The preset of an alias. An unknown name is a bug in the tool definition: fail loudly. */
 export function presetFor(name: string): OrganizerPreset {
-  return PRESETS[name] ?? (PRESETS['organize'] as OrganizerPreset);
+  if (!isPresetName(name)) {
+    throw new RangeError(`Unknown PDF organiser preset "${name}"`);
+  }
+  return PRESETS[name];
 }

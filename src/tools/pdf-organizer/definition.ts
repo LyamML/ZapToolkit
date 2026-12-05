@@ -1,6 +1,10 @@
 import { lazy } from 'react';
 
-import type { ToolDefinition } from '../../app/registry/ToolRegistry';
+import type { ToolAlias, ToolDefinition } from '../../app/registry/ToolRegistry';
+import type { OrganizerPresetName } from './presets';
+
+/** An alias whose preset is checked by the compiler: a typo does not build. */
+type OrganizerAlias = ToolAlias & { readonly preset: OrganizerPresetName };
 
 export const pdfOrganizer: ToolDefinition = {
   id: 'pdf-organizer',
@@ -41,7 +45,7 @@ export const pdfOrganizer: ToolDefinition = {
       description: 'Retire les pages en trop d’un PDF.',
       preset: 'delete',
     },
-  ],
+  ] satisfies readonly OrganizerAlias[],
   keywords: ['pdf-reorder', 'pdf-rotate', 'pdf-reverse', 'pdf-extract-odd-even'],
   page: lazy(() => import('./PdfOrganizerPage')),
 };
