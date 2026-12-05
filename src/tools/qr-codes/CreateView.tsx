@@ -110,7 +110,7 @@ export function CreateView({
             }}
           >
             <Icon name="sliders" size={18} />
-            {t.edit}
+            <span className="qr-bottom-label">{t.edit}</span>
           </button>
           <button
             type="button"
@@ -119,7 +119,7 @@ export function CreateView({
             onClick={() => void exports.png()}
           >
             <Icon name="download" size={18} />
-            {t.png}
+            <span className="qr-bottom-label">{t.png}</span>
           </button>
           <MoreExports exports={exports} />
         </div>

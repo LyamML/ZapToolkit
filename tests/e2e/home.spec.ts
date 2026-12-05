@@ -12,15 +12,28 @@ async function openHome(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
-/** The sidebar, shown first when it is a drawer (phone). */
+/** The sidebar of a computer screen; phones have the bottom bar instead (D-049). */
 async function sidebar(page: Page): Promise<Locator> {
-  const menu = page.getByRole('button', { name: 'Show the sidebar' });
-  if (await menu.isVisible()) {
-    await menu.click();
-  }
   const bar = page.getByRole('complementary', { name: 'Sidebar' });
   await expect(bar).toBeVisible();
   return bar;
+}
+
+/** The bottom bar of a phone (D-049). */
+function bottomBar(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Quick access' });
+}
+
+/** The way home: the breadcrumb on a computer, the bottom bar on a phone (D-049). */
+function homeLink(page: Page, isMobile: boolean): Locator {
+  const place = isMobile ? bottomBar(page) : page.getByRole('navigation', { name: 'Breadcrumb' });
+  return place.getByRole('link', { name: 'Home' });
+}
+
+/** The search button: in the sidebar on a computer, in the bottom bar on a phone. */
+async function searchButton(page: Page, isMobile: boolean): Promise<Locator> {
+  const place = isMobile ? bottomBar(page) : await sidebar(page);
+  return place.getByRole('button', { name: /Search for a tool/ });
 }
 
 test('home page asks what to do with a file', async ({ page }) => {
@@ -151,7 +164,7 @@ test('a family card opens the page of the family', async ({ page }) => {
   await expect(page).toHaveTitle('PDF – zap');
 });
 
-test('a family page opens from its address, with a trail back home', async ({ page }) => {
+test('a family page opens from its address, with a way back home', async ({ page, isMobile }) => {
   await page.goto('/data');
 
   await expect(page.getByRole('heading', { level: 1, name: 'Data tools' })).toBeVisible();
@@ -160,14 +173,12 @@ test('a family page opens from its address, with a trail back home', async ({ pa
     'Filter 6 tools',
   );
   await expect(page).toHaveTitle('Data – zap');
-  await page
-    .getByRole('navigation', { name: 'Breadcrumb' })
-    .getByRole('link', { name: 'Home' })
-    .click();
+  await homeLink(page, isMobile).click();
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('the sidebar leads to a family and unfolds its first tools', async ({ page }) => {
+test('the sidebar leads to a family and unfolds its first tools', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Phones have the bottom bar instead of the sidebar (D-049).');
   await openHome(page);
   const bar = await sidebar(page);
 
@@ -182,32 +193,148 @@ test('the sidebar leads to a family and unfolds its first tools', async ({ page 
   await expect(reopened.getByRole('link', { name: 'All 22 Images tools →' })).toBeVisible();
 });
 
-test('on a phone, the sidebar is a drawer that closes once a page is chosen', async ({
+test('the sidebar collapses into a rail that stays after a reload (D-049)', async ({
   page,
   isMobile,
 }) => {
-  test.skip(!isMobile, 'The drawer only exists on narrow screens.');
+  test.skip(isMobile, 'On a phone there is no sidebar, only the bottom bar.');
   await openHome(page);
+  const content = page.getByRole('main');
+  const wide = (await content.boundingBox())?.width ?? 0;
+
+  await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+
   const bar = page.getByRole('complementary', { name: 'Sidebar' });
-  await expect(bar).toBeHidden();
+  const expand = bar.getByRole('button', { name: 'Expand the sidebar' });
+  await expect(expand).toBeFocused();
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  expect((await bar.boundingBox())?.width).toBe(64);
+  expect((await content.boundingBox())?.width).toBe(wide + 220);
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Tools' })).toHaveCount(0);
 
-  await (await sidebar(page)).getByRole('link', { name: 'Settings' }).click();
+  await page.reload();
+  await expect(expand).toBeVisible();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  await expect(bar).toBeHidden();
+  // Every icon is a 44 px target, and only the families scroll.
+  for (const name of ['Home', 'PDF', 'Suggest a tool', 'Settings']) {
+    const box = await bar.getByRole('link', { name, exact: true }).boundingBox();
+    expect([box?.width, box?.height]).toEqual([44, 44]);
+  }
+  const families = bar.getByRole('navigation', { name: 'Tools' });
+  await expect(families).toHaveCSS('overflow-y', 'auto');
+  await expect(bar.getByRole('link', { name: 'Settings', exact: true })).toBeInViewport();
+
+  await bar.getByRole('link', { name: 'Images', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Images' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Images', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  await expand.click();
+  await expect(bar.getByRole('button', { name: 'Collapse the sidebar' })).toBeFocused();
 });
 
-test('a folded sidebar stays folded after a reload', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'On a phone the sidebar is a drawer, never folded.');
+test('a rail icon names itself on hover and on focus, Escape hides it (D-049)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'On a phone there is no sidebar, only the bottom bar.');
   await openHome(page);
+  await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+  const bar = page.getByRole('complementary', { name: 'Sidebar' });
+  const pdf = bar.getByRole('link', { name: 'PDF', exact: true });
+  const tip = page.locator('.rail-tip');
 
-  await page.getByRole('button', { name: 'Hide the sidebar' }).click();
-  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeHidden();
-  await page.reload();
+  await pdf.hover();
+  await expect(tip).toHaveText('PDF');
+  // The pointer can move onto the tooltip without losing it (WCAG 1.4.13).
+  const box = await tip.boundingBox();
+  if (box === null) {
+    throw new Error('No tooltip');
+  }
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+  await expect(tip).toHaveText('PDF');
+  await page.mouse.move(640, 400);
+  await expect(tip).toHaveCount(0);
 
+  // From the expand button (focused after the click): search, Home, Recent, Favorites.
+  for (let press = 0; press < 4; press += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(bar.getByRole('link', { name: 'Favorites' })).toBeFocused();
+  await expect(tip).toHaveText('Favorites');
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+});
+
+test('on a phone, the bottom bar opens the families in a sheet (D-049)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The bottom bar only exists on narrow screens.');
+  await openHome(page);
   await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeHidden();
-  await page.getByRole('button', { name: 'Show the sidebar' }).click();
-  await expect(page.getByRole('complementary', { name: 'Sidebar' })).toBeVisible();
+  const tools = bottomBar(page).getByRole('button', { name: 'Tools' });
+
+  await tools.click();
+  const sheet = page.getByRole('dialog', { name: 'Tools' });
+  await expect(sheet).toBeVisible();
+  // The sheet rises above the bar, which stays visible and usable (D-049).
+  const dockedBar = sheet.getByRole('navigation', { name: 'Quick access' });
+  await expect(dockedBar).toBeInViewport();
+  const cards = await sheet.getByRole('list').boundingBox();
+  const barBox = await dockedBar.boundingBox();
+  expect((cards?.y ?? 0) + (cards?.height ?? 0)).toBeLessThanOrEqual(barBox?.y ?? 0);
+  expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeCloseTo(page.viewportSize()?.height ?? 0, 0);
+  // A tap in the sheet's margin keeps it; a tap on the backdrop closes it.
+  const body = await sheet.locator('.tools-sheet-body').boundingBox();
+  await page.mouse.click((body?.x ?? 0) + 6, (body?.y ?? 0) + 30);
+  await expect(sheet).toBeVisible();
+  await page.mouse.click(180, 40);
+  await expect(sheet).toBeHidden();
+  await expect(tools).toBeFocused();
+
+  await tools.click();
+  await dockedBar.getByRole('button', { name: 'Tools' }).click();
+  await expect(sheet).toBeHidden();
+
+  await tools.click();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(tools).toBeFocused();
+
+  await tools.click();
+  await sheet.getByRole('link', { name: /^Images/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Images' })).toBeVisible();
+  await expect(sheet).toBeHidden();
+
+  await bottomBar(page).getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(bottomBar(page).getByRole('link', { name: 'Settings' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+test('on a phone, the bottom bar leaves room for the end of the page', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The bottom bar only exists on narrow screens.');
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await page.mouse.wheel(0, 10_000);
+
+  // Once scrolled to the end, the last control of the page sits above the bar.
+  const last = page.getByRole('main').locator('button, a').last();
+  await expect
+    .poll(async () => {
+      const bar = await bottomBar(page).boundingBox();
+      const box = await last.boundingBox();
+      return (box?.y ?? Infinity) + (box?.height ?? 0) <= (bar?.y ?? 0);
+    })
+    .toBe(true);
 });
 
 test('the theme button switches to dark and the choice survives a reload', async ({ page }) => {
@@ -222,9 +349,10 @@ test('the theme button switches to dark and the choice survives a reload', async
 
 test('the search palette reaches every tool, by name or by a former page name', async ({
   page,
+  isMobile,
 }) => {
   await openHome(page);
-  const trigger = (await sidebar(page)).getByRole('button', { name: /Search for a tool/ });
+  const trigger = await searchButton(page, isMobile);
 
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Search for a tool' });
@@ -278,7 +406,10 @@ test('the palette keeps the focus inside while open', async ({ page }) => {
   }
 });
 
-test('the star of a tile adds the tool to the favourites of the home page', async ({ page }) => {
+test('the star of a tile adds the tool to the favourites of the home page', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/pdf');
   // Featured and in the grid: two stars for the same favourite.
   const star = page.getByRole('button', { name: 'Add Organize PDF to favorites' }).first();
@@ -286,10 +417,7 @@ test('the star of a tile adds the tool to the favourites of the home page', asyn
   // Always shown, not only on hover (D-033).
   await expect(star).toBeVisible();
   await star.click();
-  await page
-    .getByRole('navigation', { name: 'Breadcrumb' })
-    .getByRole('link', { name: 'Home' })
-    .click();
+  await homeLink(page, isMobile).click();
 
   const favorites = page.getByRole('region', { name: 'Your favorites' });
   await expect(favorites.getByRole('link', { name: /Organize PDF/ })).toBeVisible();
@@ -377,4 +505,90 @@ test('on a computer, the strip stays hidden: the sidebar lists the families', as
 
   await expect(page.getByRole('navigation', { name: 'Categories', exact: true })).toBeHidden();
   await expect(page.getByRole('navigation', { name: 'Other categories' })).toBeVisible();
+});
+
+test('on a phone, tool pages keep their own bottom bar, the families one tap away (D-049)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The bottom bar only exists on narrow screens.');
+  for (const path of ['/pdf/organize', '/everyday/qr-code']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(bottomBar(page)).toHaveCount(0);
+  }
+
+  const tools = page.getByRole('banner').getByRole('button', { name: 'Tools' });
+  await tools.click();
+  const sheet = page.getByRole('dialog', { name: 'Tools' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tools).toBeFocused();
+
+  await page.getByRole('banner').getByRole('link', { name: 'zap, home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(bottomBar(page)).toBeVisible();
+});
+
+test('on a phone, the settings carry the links of the sidebar (D-049)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/settings');
+  const more = page.getByRole('region', { name: 'More' });
+  if (!isMobile) {
+    await expect(more).toBeHidden();
+    return;
+  }
+
+  await expect(more.getByRole('link')).toHaveText([
+    'Favorites',
+    'Suggest a tool',
+    'About',
+    'Shortcuts',
+    'Source code',
+  ]);
+  await more.getByRole('link', { name: 'Shortcuts' }).click();
+  await expect(page).toHaveURL(/\/keyboard-shortcuts$/);
+});
+
+test('on a phone, the tool band keeps the star on screen, the name cut short', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Only narrow screens run short of room.');
+  const width = page.viewportSize()?.width ?? 0;
+  for (const [path, name] of [
+    ['/pdf/organize', 'Organize PDF'],
+    ['/everyday/qr-code', 'QR codes'],
+  ] as const) {
+    await page.goto(path);
+    const title = page.getByRole('heading', { level: 1, name });
+    await expect(title).toBeVisible();
+    const star = page.getByRole('button', { name: 'Add to favorites' });
+    await expect(star).toBeInViewport({ ratio: 1 });
+    const box = await title.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  }
+  // The QR codes bottom bar: its last button, "More options", stays whole on screen.
+  await expect(page.getByRole('button', { name: 'More options' })).toBeInViewport({ ratio: 1 });
+});
+
+test('on a phone, the QR codes bottom bar fits the screen, targets kept at 44 px', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The bottom bar only shows on narrow screens.');
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto('/everyday/qr-code');
+    const more = page.getByRole('button', { name: 'More options' });
+    await expect(more).toBeInViewport({ ratio: 1 });
+    for (const name of ['Edit', 'Download as PNG', 'More options']) {
+      const box = await page.getByRole('button', { name, exact: true }).last().boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+    }
+  }
 });

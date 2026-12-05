@@ -196,7 +196,10 @@ test('no address of the tool asks for the camera on arrival', async ({ page }) =
   }
 });
 
-test('the camera stops when going back to Create, and when leaving the page', async ({ page }) => {
+test('the camera stops when going back to Create, and when leaving the page', async ({
+  page,
+  isMobile,
+}) => {
   const violations = watchPolicy(page);
   await fakeCamera(page);
   await page.goto('/everyday/qr-code/scan');
@@ -213,16 +216,15 @@ test('the camera stops when going back to Create, and when leaving the page', as
   await expect(page.getByRole('button', { name: 'Stop the camera' })).toBeVisible();
   expect((await camera(page)).states).toEqual(['ended', 'live']);
 
-  // Leave by the sidebar (a drawer on a phone): the band no longer carries a breadcrumb.
-  const menu = page.getByRole('button', { name: 'Show the sidebar' });
-  if (await menu.isVisible()) {
-    await menu.click();
-  }
-  await page
-    .getByRole('complementary', { name: 'Sidebar' })
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Home' })
-    .click();
+  // Leave by the sidebar, or by the logo of the top bar on a phone (D-049): the band no
+  // longer carries a breadcrumb.
+  const home = isMobile
+    ? page.getByRole('banner').getByRole('link', { name: 'zap, home' })
+    : page
+        .getByRole('complementary', { name: 'Sidebar' })
+        .getByRole('navigation', { name: 'Main' })
+        .getByRole('link', { name: 'Home' });
+  await home.click();
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(async () => (await camera(page)).states).toEqual(['ended', 'ended']);
   expect(violations).toEqual([]);

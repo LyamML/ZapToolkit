@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 
 import { Icon } from '../../ui/icons';
+import { ZapIcon } from '../../ui/ZapIcon';
 import { isLocale, LOCALES, type Locale } from '../i18n/Locale';
 import { useLocale } from '../i18n/LocaleContext';
 import { defineMessages, useMessages } from '../i18n/translations';
@@ -9,7 +10,8 @@ import type { Theme } from '../theme/ThemePreference';
 
 const messages = defineMessages({
   en: {
-    showSidebar: 'Show the sidebar',
+    brand: 'zap, home',
+    tools: 'Tools',
     breadcrumb: 'Breadcrumb',
     local: 'Everything stays on this device',
     language: 'Language',
@@ -17,7 +19,8 @@ const messages = defineMessages({
     toDark: 'Switch to dark mode',
   },
   fr: {
-    showSidebar: 'Afficher la barre latérale',
+    brand: 'zap, accueil',
+    tools: 'Outils',
     breadcrumb: 'Fil d’Ariane',
     local: 'Tout reste sur cet appareil',
     language: 'Langue',
@@ -37,32 +40,48 @@ interface TopBarProps {
   readonly theme: Theme;
   readonly onToggleTheme: () => void;
   readonly onChangeLocale: (locale: Locale) => void;
-  /** Shows the sidebar again: folded on a computer, hidden on a phone. */
-  readonly onOpenSidebar: () => void;
+  /**
+   * Opens the sheet of families. Given on tool pages only: on a phone they have their own
+   * bottom bar, so this button stands in for the site's (D-049). Hidden on a computer.
+   */
+  readonly onBrowseTools?: (() => void) | undefined;
+  /** Whether the sheet of families is open. */
+  readonly toolsOpen?: boolean;
 }
 
-/** The thin bar above every page: where you are, the privacy promise, language and theme. */
+/**
+ * The thin bar above every page: where you are, the privacy promise, language and theme.
+ * On a phone it carries the logo instead of the trail, since the sidebar is gone.
+ */
 export function TopBar({
   trail,
   theme,
   onToggleTheme,
   onChangeLocale,
-  onOpenSidebar,
+  onBrowseTools,
+  toolsOpen = false,
 }: TopBarProps): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
   const dark = theme === 'dark';
   return (
     <header className="topbar">
-      <button
-        type="button"
-        className="icon-button topbar-menu"
-        aria-label={t.showSidebar}
-        aria-controls="sidebar"
-        onClick={onOpenSidebar}
-      >
-        <Icon name="menu" size={20} />
-      </button>
+      {onBrowseTools !== undefined && (
+        <button
+          type="button"
+          className="icon-button topbar-menu"
+          aria-label={t.tools}
+          aria-haspopup="dialog"
+          aria-expanded={toolsOpen}
+          onClick={onBrowseTools}
+        >
+          <Icon name="menu" size={20} />
+        </button>
+      )}
+      <Link to="/" className="brand topbar-brand" aria-label={t.brand}>
+        <ZapIcon size={28} />
+        <span className="brand-name">zap</span>
+      </Link>
       {trail.length > 0 ? (
         <nav aria-label={t.breadcrumb} className="topbar-trail">
           {trail.map((crumb, index) => (

@@ -1591,8 +1591,19 @@ textarea.qr-input {
     padding: 0 12px;
   }
 
-  .qr-bottom-main {
-    flex: 1;
+  .qr-bottom > * {
+    flex: none;
+  }
+
+  /* The main button takes the room left, and only it gives some back on a small phone. */
+  .qr-bottom > .qr-bottom-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .qr-bottom-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* The fixed bar and the open drawer must not hide the end of the page. */
@@ -1681,6 +1692,31 @@ textarea.qr-input {
 
   .qr-help {
     padding: 16px 16px 32px;
+  }
+}
+
+/* A small phone: Edit keeps only its icon, still 44 px wide, its name read out. */
+@media (max-width: 399px) {
+  .qr-bottom > .btn:first-child {
+    position: relative;
+    width: 44px;
+    padding: 0;
+  }
+
+  .qr-bottom > .btn:first-child .qr-bottom-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The smallest phones: the download icon gives its room to the label. */
+@media (max-width: 359px) {
+  .qr-bottom-main svg {
+    display: none;
   }
 }
 

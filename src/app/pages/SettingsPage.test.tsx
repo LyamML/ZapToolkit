@@ -121,4 +121,31 @@ describe('SettingsPage', () => {
     expect(stored('Copies de fichiers')).toBe('aucune');
     expect(screen.getByRole('button', { name: 'Tout effacer' })).toBeInTheDocument();
   });
+
+  it('gives, for phones, the links the sidebar holds on a computer (D-049)', () => {
+    renderSettings();
+
+    const more = screen.getByRole('region', { name: 'More' });
+    expect(more).toHaveClass('settings-more');
+    const links = within(more).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Favorites', '/favorites'],
+      ['Suggest a tool', 'https://github.com/LyamML/ZapToolkit/issues'],
+      ['About', '/#about'],
+      ['Shortcuts', '/keyboard-shortcuts'],
+      ['Source code', 'https://github.com/LyamML/ZapToolkit'],
+    ]);
+    expect(within(more).getByText(/^v\d/)).toBeInTheDocument();
+  });
+
+  it('names those links in French too', () => {
+    renderSettings(undefined, 'fr');
+
+    const more = screen.getByRole('region', { name: 'Plus' });
+    expect(
+      within(more)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Favoris', 'Proposer un outil', 'À propos', 'Raccourcis', 'Code source']);
+  });
 });

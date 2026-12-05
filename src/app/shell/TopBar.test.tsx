@@ -9,7 +9,7 @@ function renderBar(
   trail: readonly Crumb[],
   handlers: {
     onToggleTheme?: () => void;
-    onOpenSidebar?: () => void;
+    onBrowseTools?: () => void;
     onChangeLocale?: (locale: Locale) => void;
   } = {},
   locale: Locale = 'en',
@@ -20,7 +20,7 @@ function renderBar(
         trail={trail}
         theme="light"
         onToggleTheme={handlers.onToggleTheme ?? (() => undefined)}
-        onOpenSidebar={handlers.onOpenSidebar ?? (() => undefined)}
+        onBrowseTools={handlers.onBrowseTools}
         onChangeLocale={handlers.onChangeLocale ?? (() => undefined)}
       />
     </LocaleContext>,
@@ -44,17 +44,38 @@ describe('TopBar', () => {
     expect(screen.getByText('Everything stays on this device')).toBeInTheDocument();
   });
 
-  it('switches the theme and shows the sidebar again on demand', async () => {
+  it('switches the theme', async () => {
     const user = userEvent.setup();
     const onToggleTheme = vi.fn();
-    const onOpenSidebar = vi.fn();
-    renderBar([], { onToggleTheme, onOpenSidebar });
+    renderBar([], { onToggleTheme });
 
     await user.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
-    await user.click(screen.getByRole('button', { name: 'Show the sidebar' }));
 
     expect(onToggleTheme).toHaveBeenCalledOnce();
-    expect(onOpenSidebar).toHaveBeenCalledOnce();
+  });
+
+  it('carries the logo, for phones, where the sidebar is gone (D-049)', () => {
+    renderBar([]);
+
+    expect(screen.getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
+  });
+
+  it('opens the families from a button only when asked to (tool pages on a phone)', async () => {
+    const user = userEvent.setup();
+    const onBrowseTools = vi.fn();
+    renderBar([], { onBrowseTools });
+
+    const tools = screen.getByRole('button', { name: 'Tools' });
+    expect(tools).toHaveAttribute('aria-haspopup', 'dialog');
+    await user.click(tools);
+
+    expect(onBrowseTools).toHaveBeenCalledOnce();
+  });
+
+  it('has no families button elsewhere', () => {
+    renderBar([]);
+
+    expect(screen.queryByRole('button', { name: 'Tools' })).not.toBeInTheDocument();
   });
 
   it('offers English and French in a menu showing the current language (D-042)', async () => {

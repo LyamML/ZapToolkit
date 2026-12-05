@@ -216,8 +216,13 @@ input[type='file']:focus-visible + .button,
 }
 
 .tool-band h1 {
+  min-width: 0;
+  overflow: hidden;
   color: var(--zap-header-strong);
   font-size: clamp(22px, 1.6vw, 26px);
+  /* Room for the descenders, which the clipping would cut. */
+  line-height: 1.25;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

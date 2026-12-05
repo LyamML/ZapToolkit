@@ -23,11 +23,16 @@ import { SearchPalette } from './search/SearchPalette';
 import { KeyboardShortcutsPage } from './shell/KeyboardShortcutsPage';
 import { FAVORITES_PATH, RECENTS_PATH, SETTINGS_PATH, SHORTCUTS_PATH } from './shell/paths';
 import { Sidebar } from './shell/Sidebar';
-import { isNarrowScreen, sidebarFolding } from './shell/sidebarFolding';
+import { MobileNav } from './shell/MobileNav';
+import { sidebarFolding } from './shell/sidebarFolding';
+import { ToolsSheet } from './shell/ToolsSheet';
 import { TopBar, type Crumb } from './shell/TopBar';
 import { ThemePreference } from './theme/ThemePreference';
 
 const SITE_NAME = 'zap';
+
+/** From this width the sidebar replaces the bottom bar and its sheet (shell.css). */
+const WIDE_SCREEN = '(min-width: 900px)';
 
 const messages = defineMessages({
   en: {
@@ -104,8 +109,9 @@ export function App({
   const pathname = usePathname();
   const main = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
-  /** Where the focus goes back when the search palette closes. */
-  const beforeSearch = useRef<Element | null>(null);
+  /** The search button of the bottom bar: the focus goes back there after a search
+   *  opened from the sheet, whose copy of the bar is gone by then. */
+  const barSearch = useRef<HTMLButtonElement>(null);
   const [favorites] = useState(() => favoritesStore ?? FavoritesStore.forBrowser());
   const [history] = useState(() => historyStore ?? LocalHistory.forBrowser());
   const [preference] = useState(() => themePreference ?? ThemePreference.forBrowser());
@@ -117,14 +123,16 @@ export function App({
     useCallback((listener: () => void) => folding.subscribe(listener), [folding]),
     () => folding.get(),
   );
-  // The drawer (phone) remembers the page it was opened on: it closes on navigation.
-  const [drawerPath, setDrawerPath] = useState<string | null>(null);
-  const drawerOpen = drawerPath === pathname;
+  // The sheet of families (phone) remembers the page it was opened on: it closes on
+  // navigation.
+  const [sheetPath, setSheetPath] = useState<string | null>(null);
+  const sheetOpen = sheetPath === pathname;
   const [theme, setTheme] = useState(() => preference.current());
-  const [search, setSearch] = useState<{ open: boolean; initialQuery: string }>({
-    open: false,
-    initialQuery: '',
-  });
+  const [search, setSearch] = useState<{
+    open: boolean;
+    initialQuery: string;
+    returnFocusTo?: HTMLElement | null;
+  }>({ open: false, initialQuery: '' });
   const match = registry.resolve(pathname);
   const category = catalog.findCategoryByPath(pathname);
   const pageTitle = PAGE_TITLES[locale][pathname];
@@ -156,21 +164,16 @@ export function App({
   }, [pathname]);
 
   const openSearch = useCallback((initialQuery: string): void => {
-    if (beforeSearch.current !== null) {
-      return; // Already open.
-    }
-    beforeSearch.current = document.activeElement ?? document.body;
-    setSearch({ open: true, initialQuery });
+    // Already open: leave it as it is.
+    setSearch((shown) => (shown.open ? shown : { open: true, initialQuery }));
   }, []);
 
-  // Ctrl K (⌘ K on a Mac) opens the search from anywhere; Escape closes the drawer.
+  // Ctrl K (⌘ K on a Mac) opens the search from anywhere.
   useEffect(() => {
     function handleKey(event: KeyboardEvent): void {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         openSearch('');
-      } else if (event.key === 'Escape') {
-        setDrawerPath(null);
       }
     }
     document.addEventListener('keydown', handleKey);
@@ -179,26 +182,43 @@ export function App({
     };
   }, [openSearch]);
 
-  // Give the focus back once the palette has left the page: while the modal window is
-  // open, the rest of the page is inert and the browser refuses to focus it.
+  // The sheet is a phone's: it closes once the window grows to a computer's width.
   useEffect(() => {
-    if (search.open || beforeSearch.current === null) {
-      return;
+    if (!sheetOpen || typeof window.matchMedia !== 'function') {
+      return undefined;
     }
-    const target = beforeSearch.current;
-    beforeSearch.current = null;
-    if (target instanceof HTMLElement && target.isConnected) {
-      target.focus();
+    const wide = window.matchMedia(WIDE_SCREEN);
+    function closeWhenWide(): void {
+      if (wide.matches) {
+        setSheetPath(null);
+      }
     }
-  }, [search.open]);
+    closeWhenWide();
+    wide.addEventListener('change', closeWhenWide);
+    return () => {
+      wide.removeEventListener('change', closeWhenWide);
+    };
+  }, [sheetOpen]);
+
+  function toggleSheet(): void {
+    setSheetPath(sheetOpen ? null : pathname);
+  }
+
+  const closeSheet = useCallback((): void => {
+    setSheetPath(null);
+  }, []);
+
+  /** Search from the copy of the bottom bar in the sheet: the sheet gives way. */
+  function searchFromSheet(): void {
+    setSheetPath(null);
+    setSearch({ open: true, initialQuery: '', returnFocusTo: barSearch.current });
+  }
 
   function closeSearch(): void {
     setSearch({ open: false, initialQuery: '' });
   }
 
   function openTool(path: string): void {
-    // The new page takes the focus: nothing to give back.
-    beforeSearch.current = null;
     closeSearch();
     navigate(path);
   }
@@ -213,20 +233,8 @@ export function App({
     languages.apply(document.documentElement);
   }
 
-  function openSidebar(): void {
-    if (isNarrowScreen()) {
-      setDrawerPath(pathname);
-    } else {
-      folding.set(false);
-    }
-  }
-
-  function closeSidebar(): void {
-    if (isNarrowScreen()) {
-      setDrawerPath(null);
-    } else {
-      folding.set(true);
-    }
+  function toggleSidebar(): void {
+    folding.set(!folded);
   }
 
   function openFiles(files: File[]): string | undefined {
@@ -299,7 +307,9 @@ export function App({
     content = <NotFound t={t} />;
   }
 
-  const shellClass = ['shell', folded && 'is-folded', drawerOpen && 'is-drawer-open']
+  // Tool pages keep their own bottom bar on a phone (D-049).
+  const isToolPage = match !== undefined;
+  const shellClass = ['shell', folded && 'is-folded', !isToolPage && 'has-mobile-nav']
     .filter(Boolean)
     .join(' ');
   return (
@@ -314,36 +324,57 @@ export function App({
             pathname={pathname}
             currentFamily={currentFamily}
             onOpenSearch={openSearch}
-            onCollapse={closeSidebar}
+            folded={folded}
+            onToggle={toggleSidebar}
           />
-          {drawerOpen && (
-            <div
-              className="shell-scrim"
-              aria-hidden="true"
-              onClick={() => {
-                setDrawerPath(null);
-              }}
-            />
-          )}
           <div className="shell-main">
             <TopBar
               trail={trail}
               theme={theme}
               onToggleTheme={toggleTheme}
               onChangeLocale={changeLocale}
-              onOpenSidebar={openSidebar}
+              onBrowseTools={isToolPage ? toggleSheet : undefined}
+              toolsOpen={sheetOpen}
             />
             <main id="content" ref={main} tabIndex={-1}>
               {content}
             </main>
           </div>
+          {!isToolPage && (
+            <MobileNav
+              pathname={pathname}
+              toolsOpen={sheetOpen}
+              onToggleTools={toggleSheet}
+              onOpenSearch={() => {
+                openSearch('');
+              }}
+              searchRef={barSearch}
+            />
+          )}
         </div>
+        <ToolsSheet
+          catalog={catalog}
+          open={sheetOpen}
+          onClose={closeSheet}
+          dock={
+            isToolPage ? undefined : (
+              <MobileNav
+                pathname={pathname}
+                toolsOpen
+                onToggleTools={closeSheet}
+                onOpenSearch={searchFromSheet}
+                onNavigate={closeSheet}
+              />
+            )
+          }
+        />
         <SearchPalette
           catalog={catalog}
           open={search.open}
           initialQuery={search.initialQuery}
           onClose={closeSearch}
           onOpenTool={openTool}
+          returnFocusTo={search.returnFocusTo}
         />
       </FavoritesContext>
     </LocaleContext>
