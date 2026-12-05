@@ -1,4 +1,4 @@
-import { ImageSignature } from '../../engines/image/ImageSignature';
+import { ImageSignature, type ImageFormat } from '../../engines/image/ImageSignature';
 import { ContentAnalyzer, type ScannedContent } from '../../engines/qr/ContentAnalyzer';
 import { QrError } from '../../engines/qr/QrError';
 import type { CodeBox } from '../../engines/qr/QrFinder';
@@ -32,6 +32,9 @@ export type ReaderState =
   | { readonly status: 'none'; readonly fileName: string }
   /** E9 to E12, E14. */
   | { readonly status: 'failed'; readonly error: QrError };
+
+/** The formats the QR reader takes (D-043): AVIF, read by the image tool, is not one of them. */
+const READ_TYPES = new Set<ImageFormat>(['png', 'jpeg', 'webp', 'gif', 'bmp']);
 
 /**
  * Application layer of "Read": checks an image by its content and its header before any
@@ -110,7 +113,7 @@ export class QrReaderSession {
    */
   private async check(file: File): Promise<void> {
     const { format, size } = await ImageSignature.inspect(file);
-    if (format === undefined) {
+    if (format === undefined || !READ_TYPES.has(format)) {
       throw new QrError('not-an-image', 'Not a PNG, JPEG, WebP, GIF or BMP image', {
         fileName: file.name,
       });

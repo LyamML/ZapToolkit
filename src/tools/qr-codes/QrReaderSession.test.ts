@@ -107,6 +107,14 @@ describe('QrReaderSession', () => {
     ['a PDF', new File(['%PDF-1.7'], 'doc.pdf'), 'not-an-image'],
     ['an SVG', new File(['<svg xmlns="http://www.w3.org/2000/svg"/>'], 'x.svg'), 'not-an-image'],
     [
+      'an AVIF (read by the image tool, not here)',
+      new File(
+        [new Uint8Array([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0, 0, 0, 0])],
+        'photo.avif',
+      ),
+      'not-an-image',
+    ],
+    [
       'a PNG without its size',
       new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'cut.png'),
       'not-an-image',
