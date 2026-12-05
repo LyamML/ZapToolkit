@@ -9,7 +9,7 @@ export interface ThumbnailRenderer {
   forget(sourceId: string): void;
 }
 
-const THUMBNAIL_WIDTH = 160;
+const THUMBNAIL_WIDTH = 240;
 const MAX_PARALLEL_RENDERS = 4;
 
 /**

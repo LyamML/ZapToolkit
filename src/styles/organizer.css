@@ -1,858 +1,487 @@
 /*
- * PDF organiser (D-033 point 5, D-038): dark band, files on the left, the new PDF on the
- * right, a bar fixed at the bottom. Sizes follow the "Réorganiser PDF" mockup at 1280 px.
- * Colours come only from tokens.css.
+ * Organize PDF, version 2 (D-045): the pages of every file in one grid, a toolbar on top,
+ * an actions panel fixed on the right; on a phone, a bar at the bottom and drawers.
+ * Sizes follow the mockup docs/mockups/pdf-organizer-v2.html at 1280 and 375 px.
+ * Colours come only from tokens.css. The band on top is shared (components.css).
  */
 
-/* On a short page the organiser fills the space down to the bottom of the window, so that
-   its bottom bar sits there instead of floating above an empty strip. */
-#content:has(> .organizer) {
-  display: flex;
-  flex-direction: column;
-}
-
 .organizer {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-/* Band under the site header: breadcrumb, title, favourite. */
-.tool-band {
-  position: relative;
-  overflow: hidden;
-  background: var(--zap-header-bg);
-  color: var(--zap-header-ink);
-}
-
-.tool-band-bolt {
-  position: absolute;
-  top: -40px;
-  right: 120px;
-  width: 200px;
-  opacity: 0.07;
-}
-
-.tool-band-bolt path {
-  fill: var(--zap-header-accent);
-}
-
-.tool-band-inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 18px 32px 28px;
-}
-
-.tool-band-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--zap-header-soft);
-  font-size: 14px;
-}
-
-.tool-band-breadcrumb a {
-  color: var(--zap-header-soft);
-}
-
-.tool-band-breadcrumb a:hover {
-  color: var(--zap-header-strong);
-}
-
-.tool-band-title {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.tool-band-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--zap-band-coral);
-  color: var(--zap-band-coral-ink);
-}
-
-.tool-band-title h1 {
-  color: var(--zap-header-strong);
-  font-size: 34px;
-}
-
-.tool-band-title p {
-  margin: 0;
-  color: var(--zap-header-soft);
-}
-
-.favorite-toggle-band {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-left: auto;
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--zap-radius-sm);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--zap-header-line);
-  color: var(--zap-header-ink);
-  font: 600 15px/1 var(--zap-font-body);
-  cursor: pointer;
-}
-
-.favorite-toggle-band[aria-pressed='true'] {
-  background: var(--zap-header-tint);
-  box-shadow: none;
-  color: var(--zap-header-accent);
-}
-
-.favorite-toggle-band:hover {
-  box-shadow: inset 0 0 0 1px var(--zap-header-soft);
-}
-
-.favorite-toggle-band:focus-visible,
-.tool-band a:focus-visible {
-  outline: 2px solid var(--zap-header-ink);
-  outline-offset: 2px;
-}
-
-/* Messages: what is happening, what went wrong. */
-.organizer-messages {
-  width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 0 32px;
-}
-
-.organizer-status {
-  margin: 16px 0 0;
-  color: var(--zap-muted);
-  font-size: 14px;
-}
-
-.organizer-status:empty {
-  display: none;
-}
-
-.organizer-errors {
-  margin: 16px 0 0;
-  padding: 12px 16px;
-  border-left: 4px solid var(--zap-ink);
-  border-radius: var(--zap-radius-sm);
-  background: var(--zap-surface);
-}
-
-.organizer-errors ul {
-  margin: 0;
-  padding-left: 1rem;
-}
-
-/* Work area: files on the left, the new PDF on the right. */
-.organizer-work {
-  display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-  width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 24px 32px;
-}
-
-.organizer-sources {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.source-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.source-panel-title {
-  margin: 0;
-  color: var(--zap-muted);
-  font: 700 15px/1.5 var(--zap-font-body);
-}
-
-.source-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--zap-line);
-  border-radius: var(--zap-radius-md);
-  background: var(--zap-surface);
-}
-
-.source-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.source-badge {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  font-weight: 700;
-}
-
-.source-card-name {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.source-card-name strong {
+.org-errors {
+  margin: 16px 24px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--zap-danger);
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-surface);
   font-size: 14px;
-  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
-.source-card-name span {
-  color: var(--zap-muted);
-  font-size: 12px;
+.org-errors ul {
+  margin: 0;
+  padding-left: 1.1rem;
 }
 
-.source-card-actions {
+/* ---- Work area: pages on the left, panel on the right ---- */
+.org-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  min-height: calc(100vh - 140px);
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.org-work.is-dragging {
+  outline: 3px dashed var(--zap-ink);
+  outline-offset: -6px;
+}
+
+.org-main {
   display: flex;
-  gap: 2px;
-  margin-left: auto;
+  flex-direction: column;
+  min-width: 0;
 }
 
-/* The tool's own, smaller icon buttons: scoped, so the shell's 44 px buttons keep their look. */
-.organizer .icon-button {
-  display: inline-flex;
-  flex: none;
+.org-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--zap-muted);
-  cursor: pointer;
+  gap: 4px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-bg);
 }
 
-.organizer .icon-button:hover:not(:disabled) {
-  background: var(--zap-bg);
+.org-toolbar .icon-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   color: var(--zap-ink);
 }
 
-.organizer .icon-button:disabled {
+.org-toolbar .icon-button:disabled {
   cursor: not-allowed;
-  opacity: 0.4;
-}
-
-.source-pages {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.source-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  cursor: grab;
-}
-
-.source-page.is-unused {
   opacity: 0.35;
 }
 
-/* Clicking a page of a file adds it at the end of the new PDF. */
-.source-page-add {
-  padding: 0;
+.org-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 6px;
+  background: var(--zap-line);
+}
+
+.org-spacer {
+  flex: 1;
+}
+
+.org-toolbar-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.org-name {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 12px;
+  background: var(--zap-surface);
+  font-size: 14px;
+}
+
+.org-name input {
+  width: 128px;
+  min-width: 0;
   border: 0;
-  border-radius: 4px;
   background: none;
-  cursor: pointer;
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
 }
 
-.source-page-add:disabled {
-  cursor: progress;
+.org-name input:focus {
+  outline: none;
 }
 
-.source-page-add:focus-visible {
+.org-name:focus-within {
   outline: 2px solid var(--zap-focus);
   outline-offset: 2px;
 }
 
-.source-page-plus {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 3px;
-  background: rgb(255 213 0 / 70%);
-  color: #1c1a14;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-
-.source-page.is-unused:has(.source-page-add:hover, .source-page-add:focus-visible) {
-  opacity: 1;
-}
-
-.source-page-add:hover .source-page-plus,
-.source-page-add:focus-visible .source-page-plus {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .source-page-plus {
-    transition: none;
-  }
-}
-
-.source-page-sheet {
-  position: relative;
-  display: flex;
-  border-radius: 3px;
-  background: var(--zap-paper);
-  box-shadow: 0 1px 2px rgb(28 26 20 / 15%);
-}
-
-.source-page-sheet .thumbnail canvas {
-  width: 40px;
-  height: auto;
-  max-height: 57px;
-  box-shadow: none;
-}
-
-.source-page-sheet .thumbnail:not(.is-drawn) canvas {
-  width: 40px;
-  height: 57px;
-  background: var(--zap-paper);
-}
-
-.source-page-sheet .thumbnail-number {
-  display: none;
-}
-
-.source-page-number {
+.org-name span {
   color: var(--zap-muted);
-  font-size: 11px;
 }
 
-.source-card-buttons {
+/* ---- Grid of pages: three sizes, set by the zoom buttons ---- */
+.grid-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.pg-grid,
+.pg-part-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--pg-min), 1fr));
+  align-content: start;
+  gap: 18px 16px;
+  margin: 0;
+  list-style: none;
+}
+
+.pg-grid {
+  --pg-min: 150px;
+
+  min-height: 100%;
+  padding: 22px 24px 28px;
+}
+
+.pg-grid.zoom-0 {
+  --pg-min: 118px;
+}
+
+.pg-grid.zoom-2 {
+  --pg-min: 200px;
+}
+
+/* Split: smaller pages, to see the parts at a glance. */
+.pg-grid.is-split.zoom-0 {
+  --pg-min: 96px;
+}
+
+.pg-grid.is-split.zoom-2 {
+  --pg-min: 160px;
+}
+
+.pg-grid.is-split {
+  --pg-min: 118px;
+
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
 }
 
-.source-choose {
+.pg-part-pages {
+  row-gap: 12px;
+  padding: 0;
+}
+
+.pg-part {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+}
+
+.part-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-top: 2px dashed var(--zap-ink);
   font-size: 13px;
   font-weight: 600;
 }
 
-.source-choose-row {
-  display: flex;
-  gap: 8px;
+.pg-part:first-child .part-head {
+  margin-top: 0;
 }
 
-.source-choose input,
-.page-picker input,
-.action-bar-name input,
-.split-form .field input {
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--zap-line-strong);
-  border-radius: 10px;
-  background: var(--zap-surface);
-  color: var(--zap-ink);
-  font: inherit;
-  font-weight: 400;
+.part-num {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font-weight: 800;
 }
 
-.source-choose input {
-  width: 9rem;
-}
-
-/* Buttons of the organiser: soft (tinted), outlined, and the big yellow save button. */
-.soft-button,
-.outline-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--zap-radius-sm);
-  background: var(--zap-bg);
-  color: var(--zap-ink);
-  font: 600 13px/1 var(--zap-font-body);
+.part-file {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--zap-muted);
+  font-weight: 500;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.part-uncut,
+.pg-cut {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  color: var(--zap-ink);
   cursor: pointer;
 }
 
-.outline-button {
-  padding: 0 10px;
+.part-uncut:hover,
+.pg-cut:hover {
+  background: var(--zap-tint);
+}
+
+.part-uncut {
+  position: relative;
+}
+
+/* Small to look at, 44 px to touch (WCAG 2.5.5): the clickable area overflows the drawing. */
+.part-uncut::before,
+.pg-cut::before,
+.pg-more::before {
+  position: absolute;
+  inset: -7px;
+  content: '';
+}
+
+.pg-more::before {
+  inset: -6px;
+}
+
+/* Between two pages, on the left edge of the second: "cut here". */
+.pg-cut {
+  position: absolute;
+  top: 40%;
+  left: -15px;
+  z-index: 1;
+  opacity: 0;
+}
+
+.pg:hover .pg-cut,
+.pg-cut:hover {
+  opacity: 1;
+}
+
+.pg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  cursor: grab;
+}
+
+.pg:hover {
   background: var(--zap-surface);
-  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  box-shadow: 0 0 0 1px var(--zap-line);
 }
 
-.outline-button-large {
-  min-height: 44px;
-  padding: 0 18px;
-  font-size: 15px;
-}
-
-/* A toggle (split): pressed, it takes the tint and a dark edge. */
-.outline-button[aria-pressed='true'] {
+.pg.is-selected {
   background: var(--zap-tint);
   box-shadow: inset 0 0 0 2px var(--zap-ink);
 }
 
-.dark-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--zap-radius-sm);
+.pg:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 3px;
+}
+
+/* Where a dragged page will land: a thick line before or after the page. */
+.pg.is-drop-before::before,
+.pg.is-drop-after::after {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  border-radius: 2px;
   background: var(--zap-ink);
-  color: var(--zap-surface);
-  font: 600 14px/1 var(--zap-font-body);
-  white-space: nowrap;
-  cursor: pointer;
+  content: '';
 }
 
-.dark-button:hover {
-  opacity: 0.88;
+.pg.is-drop-before::before {
+  left: -10px;
 }
 
-.soft-button:hover:not(:disabled) {
-  background: var(--zap-tint);
+.pg.is-drop-after::after {
+  right: -10px;
 }
 
-.outline-button:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--zap-ink);
-}
-
-.soft-button:disabled,
-.outline-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--zap-ink);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-/* Where PDF files come in: a yellow block with its corner cut off. */
-.pdf-drop {
+.pg-paper {
   position: relative;
-  display: flex;
-  overflow: hidden;
-  background: var(--zap-accent);
-  color: var(--zap-on-accent);
-  cursor: pointer;
+  display: block;
+  aspect-ratio: 210 / 297;
 }
 
-.pdf-drop-compact {
-  flex-direction: row;
-  align-items: center;
-  gap: 14px;
-  height: 96px;
-  padding: 0 20px;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
-}
-
-.pdf-drop-large {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: 14px;
-  height: 320px;
-  padding: 32px;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 44px), calc(100% - 44px) 100%, 0 100%);
-}
-
-.pdf-drop.is-dragging {
-  box-shadow: inset 0 0 0 4px var(--zap-on-accent);
-}
-
-.pdf-drop.is-disabled {
-  cursor: progress;
-  opacity: 0.7;
-}
-
-/* The cut corner would clip an outer ring: draw it inside. */
-.pdf-drop:has(input:focus-visible) {
-  outline: 3px solid var(--zap-on-accent);
-  outline-offset: -8px;
-}
-
-.pdf-drop-bolt {
-  position: absolute;
-  opacity: 0.14;
-}
-
-.pdf-drop-bolt path {
-  fill: var(--zap-on-accent);
-}
-
-.pdf-drop-compact .pdf-drop-bolt {
-  top: -14px;
-  right: 16px;
-  width: 60px;
-}
-
-.pdf-drop-large .pdf-drop-bolt {
-  top: -30px;
-  right: 40px;
-  width: 180px;
-}
-
-.pdf-drop-icon {
-  display: flex;
-  flex: none;
-}
-
-.pdf-drop-large .pdf-drop-icon {
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--zap-on-accent);
-  color: var(--zap-accent);
-}
-
-.pdf-drop-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.pdf-drop-compact .pdf-drop-text strong {
-  font-size: 16px;
-}
-
-.pdf-drop-compact .pdf-drop-text span {
-  font-size: 13px;
-}
-
-.pdf-drop-large .pdf-drop-text strong {
-  font: 800 30px/1.1 var(--zap-font-display);
-}
-
-.pdf-drop-large .pdf-drop-text span {
-  font-size: 16px;
-}
-
-.privacy-note {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  color: var(--zap-muted);
-  font-size: 13px;
-}
-
-.privacy-note svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-/* Empty screen: no file yet. */
-.organizer-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+/* The sheet holds the drawn page, turned as it will be saved. Its size is the container:
+   a page turned a quarter swaps its width and height limits. */
+.pg-sheet {
+  display: grid;
+  place-items: center;
   width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 24px 32px;
+  height: 100%;
+  container-type: size;
 }
 
-.organizer-empty-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
-/* The new PDF. */
-.output-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  padding: 20px 22px;
-  border: 1px solid var(--zap-line);
-  border-radius: var(--zap-radius-lg);
-  background: var(--zap-surface);
-}
-
-.output-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.output-panel-head h2 {
-  font-size: 22px;
-}
-
-.output-selected {
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--zap-tint);
-  font-size: 14px;
-}
-
-.output-selected-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.output-hint {
-  margin-left: auto;
-  color: var(--zap-muted);
-  font-size: 13px;
-}
-
-/* "Sélectionner par numéros", above the pages. */
-.page-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: var(--zap-radius-md);
-  background: var(--zap-bg);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.page-picker-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-}
-
-.page-picker input {
-  width: 13rem;
-  min-height: 40px;
-}
-
-.page-picker-hint {
-  color: var(--zap-muted);
-  font-weight: 400;
-}
-
-.output-split {
-  padding: 16px;
-  border-radius: var(--zap-radius-md);
-  background: var(--zap-bg);
-}
-
-.output-empty {
-  padding: 32px;
-  border: 2px dashed var(--zap-line-strong);
-  border-radius: var(--zap-radius-md);
-  color: var(--zap-muted);
-}
-
-.output-empty p {
-  margin: 0;
-}
-
-.output-pages {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 24px 12px;
-  margin: 0;
-  padding: 8px 4px;
-  list-style: none;
-}
-
-/* One page: a white sheet, its number in a dark pill, its tools on hover or focus. */
-.output-page {
-  position: relative;
-  justify-self: center;
-  width: 104px;
-  height: 150px;
-  cursor: grab;
-}
-
-.output-page.is-sideways {
-  width: 150px;
-}
-
-.output-page-sheet {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 6px;
-  background: var(--zap-paper);
-  box-shadow: 0 1px 3px rgb(28 26 20 / 14%);
-  cursor: pointer;
-  transition: box-shadow 0.12s;
-}
-
-.output-page:hover .output-page-sheet {
-  box-shadow: 0 10px 22px rgb(28 26 20 / 18%);
-}
-
-.output-page.is-selected .output-page-sheet {
-  box-shadow: 0 0 0 3px var(--zap-ink);
-}
-
-.output-page-sheet:focus-visible {
-  outline: 3px solid var(--zap-focus);
-  outline-offset: 4px;
-}
-
-.output-page-turn {
-  display: grid;
-  place-items: center;
+.pg-sheet .thumbnail {
   transition: transform 150ms ease;
 }
 
-.output-page-turn.rotate-90 {
+.pg-sheet .thumbnail canvas {
+  width: auto;
+  max-width: 100cqw;
+  height: auto;
+  max-height: 100cqh;
+  border-radius: 3px;
+  background: var(--zap-paper);
+  box-shadow:
+    0 0 0 1px rgb(28 26 20 / 8%),
+    0 3px 10px rgb(28 26 20 / 10%);
+}
+
+.pg-sheet .thumbnail:not(.is-drawn) canvas,
+.thumbnail-blank {
+  width: 100cqw;
+  height: 100cqh;
+}
+
+.thumbnail-blank {
+  display: block;
+  border-radius: 3px;
+  background: var(--zap-paper);
+  box-shadow:
+    0 0 0 1px rgb(28 26 20 / 8%),
+    0 3px 10px rgb(28 26 20 / 10%);
+}
+
+.pg-sheet.rotate-90 .thumbnail,
+.pg-sheet.rotate-90 .thumbnail-blank {
   transform: rotate(90deg);
 }
 
-.output-page-turn.rotate-180 {
+.pg-sheet.rotate-180 .thumbnail,
+.pg-sheet.rotate-180 .thumbnail-blank {
   transform: rotate(180deg);
 }
 
-.output-page-turn.rotate-270 {
+.pg-sheet.rotate-270 .thumbnail,
+.pg-sheet.rotate-270 .thumbnail-blank {
   transform: rotate(270deg);
 }
 
-.output-page-turn .thumbnail canvas {
-  display: block;
-  width: auto;
-  max-width: 104px;
-  height: auto;
-  max-height: 147px;
-  box-shadow: none;
+.pg-sheet:is(.rotate-90, .rotate-270) .thumbnail canvas {
+  max-width: 100cqh;
+  max-height: 100cqw;
 }
 
-.output-page-turn .thumbnail:not(.is-drawn) canvas {
-  width: 104px;
-  height: 147px;
-  background: var(--zap-paper);
+.pg-sheet:is(.rotate-90, .rotate-270) .thumbnail:not(.is-drawn) canvas,
+.pg-sheet:is(.rotate-90, .rotate-270) .thumbnail-blank {
+  width: 100cqh;
+  height: 100cqw;
 }
 
-.output-page-number {
+.pg-check {
   position: absolute;
-  top: -8px;
-  left: -8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 6px;
-  border-radius: 14px;
-  background: var(--zap-header-bg);
-  color: var(--zap-header-strong);
-  font-size: 13px;
-  font-weight: 700;
-  pointer-events: none;
-}
-
-.output-page.is-selected .output-page-number {
+  top: -6px;
+  left: -6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   background: var(--zap-accent);
   color: var(--zap-on-accent);
+  box-shadow: 0 0 0 2px var(--zap-ink);
 }
 
-.output-page-tools {
+.pg-more {
   position: absolute;
-  top: 10px;
-  right: -8px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--zap-header-bg);
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+  cursor: pointer;
   opacity: 0;
-  transition: opacity 0.12s;
 }
 
-.output-page:hover .output-page-tools,
-.output-page:focus-within .output-page-tools {
+.pg:hover .pg-more,
+.pg:focus-visible .pg-more,
+.pg.is-selected .pg-more {
   opacity: 1;
 }
 
-.output-page-tools button {
+.pg-turn {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pg-cap {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--zap-header-strong);
-  cursor: pointer;
-}
-
-.output-page-tools button:hover {
-  background: rgb(255 255 255 / 14%);
-}
-
-.output-page-tools button:focus-visible {
-  outline: 2px solid var(--zap-header-accent);
-  outline-offset: -2px;
-}
-
-.output-drop-here {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  justify-self: center;
-  width: 104px;
-  height: 150px;
-  padding: 8px;
-  border: 2px dashed var(--zap-ink);
-  border-radius: 6px;
-  background: var(--zap-tint);
+  gap: 6px;
+  min-width: 0;
   font-size: 13px;
+}
+
+.pg-cap b {
+  font-weight: 700;
+}
+
+.pg-file {
+  overflow: hidden;
+  color: var(--zap-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.src {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--zap-ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.src-big {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+/* .tint-* (file badges) come from home.css. */
+
+.pg-empty {
+  display: grid;
+  place-items: center;
+  min-height: 260px;
+  margin: 22px 24px;
+  border: 2px dashed var(--zap-line-strong);
+  border-radius: var(--zap-radius-lg);
+  color: var(--zap-muted);
   font-weight: 600;
-  text-align: center;
+}
+
+.pg-empty:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
 }
 
 /* Thumbnail drawn by pdf.js; a number while it waits. */
@@ -872,249 +501,950 @@
   font-weight: 600;
 }
 
-/* Split form: in "Plus d'options", or on the page for "Découper". */
-.split-form {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
+/* ---- Line under the pages: counts, then what just happened or a hint ---- */
+.org-statusbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  gap: 16px;
+  margin-top: auto;
+  padding: 10px 24px;
+  border-top: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.split-form fieldset {
+.org-status {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.org-status-text {
+  color: var(--zap-ink);
+  font-weight: 500;
+}
+
+.org-hint {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* ---- Actions panel ---- */
+.org-panel {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow-y: auto;
+  border-left: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  scrollbar-width: thin;
+}
+
+.org-work .org-panel {
+  min-height: 100%;
+}
+
+.panel-sec {
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.panel-sec-title {
+  margin: 0;
+  font: 700 14px/1.3 var(--zap-font-body);
+}
+
+.panel-sec-title button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.panel-sec-title button > svg:last-child {
+  margin-left: auto;
+  color: var(--zap-muted);
+  transform: rotate(-90deg);
+}
+
+.panel-sec.is-open .panel-sec-title button > svg:last-child {
+  transform: none;
+}
+
+.panel-sec-title button:focus-visible {
+  outline-offset: -2px;
+}
+
+.panel-sec.is-split {
+  background: var(--zap-tint);
+}
+
+.panel-sec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px 18px;
+}
+
+.sec-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line);
+  color: var(--zap-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pbtn-label {
+  margin: 0 0 -6px;
+  color: var(--zap-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pbtn-grid {
   display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pbtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  color: var(--zap-ink);
+  font: 600 13.5px/1.2 var(--zap-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pbtn:hover:not(:disabled) {
+  background: var(--zap-tint);
+}
+
+.pbtn:disabled {
+  box-shadow: inset 0 0 0 1px var(--zap-line);
+  color: var(--zap-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.pbtn.is-wide {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.pbtn.is-danger {
+  color: var(--zap-danger);
+}
+
+.panel-links {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panel-links span {
+  color: var(--zap-muted);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:disabled {
+  color: var(--zap-muted);
+  cursor: not-allowed;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--zap-line);
+}
+
+.pick label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pick-row {
+  display: flex;
+  gap: 8px;
+}
+
+.pick input,
+.field-inline input {
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px var(--zap-font-body);
+}
+
+.pick input {
+  flex: 1;
+}
+
+.pick-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 12px;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[aria-invalid='true'] {
+  border-width: 2px;
+  border-color: var(--zap-danger);
+}
+
+.org-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--zap-line-strong);
+}
+
+.org-switch::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--zap-surface);
+  content: '';
+  transition: left 150ms ease;
+}
+
+.org-switch.is-on {
+  background: var(--zap-ink);
+}
+
+.org-switch.is-on::after {
+  left: 19px;
+  background: var(--zap-accent);
+}
+
+.split-choice {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.split-form legend {
+.split-choice legend {
   margin-bottom: 6px;
-  font-weight: 600;
-}
-
-.choice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.field {
-  display: grid;
-  gap: 4px;
-  font-weight: 600;
-}
-
-.field-error {
-  margin: 0;
-  color: var(--zap-ink);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-[aria-invalid='true'] {
-  border-color: var(--zap-ink);
-  border-width: 2px;
-}
-
-/* Bar fixed at the bottom of the screen while the organiser is in view. */
-.action-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  margin-top: auto;
-  border-top: 1px solid var(--zap-line);
-  background: var(--zap-surface);
-  box-shadow: 0 -8px 24px rgb(28 26 20 / 6%);
-}
-
-.action-bar-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 12px 32px;
-}
-
-.action-bar-summary {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.action-bar-summary strong {
-  font-size: 18px;
-}
-
-.action-bar-name {
-  color: var(--zap-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.action-bar-name input {
-  min-height: 32px;
-  margin-right: 2px;
-}
-
-.action-bar-history {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.action-bar-history .icon-button {
-  width: 44px;
-  height: 44px;
-  color: var(--zap-ink);
-}
-
-.save-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: var(--zap-radius-sm);
-  background: var(--zap-accent);
-  color: var(--zap-on-accent);
-  font: 600 16px/1 var(--zap-font-body);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.save-button:hover:not(:disabled) {
-  filter: brightness(0.96);
-}
-
-.save-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.save-button-bolt {
-  width: 13px;
-  height: 23px;
-}
-
-.save-button-bolt path {
-  fill: var(--zap-on-accent);
-}
-
-.more-options {
-  position: relative;
-}
-
-.more-options-panel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  z-index: 10;
-  width: min(440px, calc(100vw - 32px));
-  max-height: 70vh;
-  overflow: auto;
-  padding: 18px;
-  border: 1px solid var(--zap-line);
-  border-radius: var(--zap-radius-md);
-  background: var(--zap-surface);
-  box-shadow: var(--zap-shadow-dialog);
-}
-
-.more-options-panel[hidden] {
-  display: none;
-}
-
-.options-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.options-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.options-group h3 {
-  margin: 0;
-  color: var(--zap-muted);
   font-size: 13px;
   font-weight: 700;
 }
 
-.options-buttons {
+.split-choice label {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
 }
 
-.organizer-help {
+.split-choice label.is-checked {
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+  font-weight: 600;
+}
+
+.split-choice input {
+  accent-color: var(--zap-ink);
+}
+
+.field-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field-inline input {
+  width: 120px;
+}
+
+.field-inline input[type='number'] {
+  width: 80px;
+}
+
+.split-sum {
+  margin: 0;
+  font-size: 13px;
+}
+
+.org-files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-file {
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  background: var(--zap-bg);
+}
+
+.org-file-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px 8px 10px;
+}
+
+.org-file-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.org-file-name strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-file-name span {
+  color: var(--zap-muted);
+  font-size: 12px;
+}
+
+.icon-button-small {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.org-file-pages {
+  padding: 0 10px 10px;
+}
+
+.org-file-hint {
+  margin: 0 0 8px;
+  color: var(--zap-muted);
+  font-size: 12px;
+}
+
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mini-grid li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--zap-muted);
+  font-size: 11px;
+}
+
+.mini {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  container-type: size;
+  cursor: pointer;
+}
+
+.mini .thumbnail canvas {
+  width: auto;
+  max-width: 100cqw;
+  height: auto;
+  max-height: 100cqh;
+  background: var(--zap-paper);
+  box-shadow: 0 0 0 1px rgb(28 26 20 / 10%);
+}
+
+.mini .thumbnail:not(.is-drawn) canvas {
+  width: 100cqw;
+  height: 100cqh;
+}
+
+.mini .thumbnail-number {
+  font-size: 10px;
+}
+
+.mini.is-unused {
+  opacity: 0.35;
+}
+
+.mini-plus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--zap-accent) 75%, transparent);
+  color: var(--zap-on-accent);
+  opacity: 0;
+}
+
+.mini:hover,
+.mini:focus-visible {
+  opacity: 1;
+}
+
+.mini:hover .mini-plus,
+.mini:focus-visible .mini-plus {
+  opacity: 1;
+}
+
+.org-file-actions {
+  margin: 10px 0 0;
+}
+
+.add-files {
+  align-self: flex-start;
+}
+
+.add-files:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Menu of a page ---- */
+.page-menu {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--zap-line);
+  border-radius: 14px;
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-lift);
+}
+
+.page-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--zap-ink);
+  font: 500 14px var(--zap-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-menu button:hover,
+.page-menu button:focus {
+  background: var(--zap-bg);
+}
+
+.page-menu button:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.page-menu .kbd {
+  margin-left: auto;
+  color: var(--zap-muted);
+  font-size: 11px;
+}
+
+.page-menu .is-danger {
+  color: var(--zap-danger);
+}
+
+.page-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--zap-line);
+}
+
+/* ---- Empty screen ---- */
+.org-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: stretch;
+  gap: 28px;
+  padding: 32px;
+}
+
+.org-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 440px;
+  padding: 40px;
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  text-align: center;
+  clip-path: polygon(0 0, calc(100% - 56px) 0, 100% 56px, 100% 100%, 0 100%);
+}
+
+.org-drop.is-dragging {
+  outline: 4px dashed var(--zap-on-accent);
+  outline-offset: -14px;
+}
+
+.org-drop h2 {
+  font-size: clamp(28px, 2.2vw, 40px);
+}
+
+.org-drop p {
+  max-width: 42ch;
+  margin: 0;
+}
+
+.org-drop-sheets {
+  position: relative;
+  width: 74px;
+  height: 88px;
+  margin-bottom: 6px;
+}
+
+.org-drop-sheets span {
+  position: absolute;
+  width: 56px;
+  height: 74px;
+  border-radius: 6px;
+  background: var(--zap-paper);
+  box-shadow: var(--zap-shadow-paper);
+}
+
+.org-drop-sheets span:first-child {
+  top: 0;
+  left: 0;
+  transform: rotate(-8deg);
+}
+
+.org-drop-sheets span:last-child {
+  right: 0;
+  bottom: 0;
+  transform: rotate(6deg);
+  background:
+    linear-gradient(#cfcabb, #cfcabb) 8px 14px / 30px 4px no-repeat,
+    linear-gradient(#e2ddcf, #e2ddcf) 8px 26px / 38px 3px no-repeat,
+    linear-gradient(#e2ddcf, #e2ddcf) 8px 34px / 34px 3px no-repeat,
+    linear-gradient(#e2ddcf, #e2ddcf) 8px 42px / 36px 3px no-repeat,
+    var(--zap-paper);
+}
+
+.org-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.org-drop-actions .btn:has(input:focus-visible) {
+  outline: 2px solid var(--zap-on-accent);
+  outline-offset: 3px;
+}
+
+/* The yellow block keeps a dark button in both themes. */
+.org-drop .btn-ink {
+  background: var(--zap-on-accent);
+  color: var(--zap-header-ink);
+}
+
+.org-drop-or {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.org-drop .kbd {
+  border-color: currentColor;
+  color: inherit;
+}
+
+.org-drop-sample {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--zap-on-accent-soft);
+  color: var(--zap-on-accent);
+  font: 600 14px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.org-drop-sample:hover:not(:disabled) {
+  background: var(--zap-paper);
+}
+
+.org-drop-sample:focus-visible {
+  outline: 2px solid var(--zap-on-accent);
+  outline-offset: 2px;
+}
+
+.org-drop-status:empty {
+  display: none;
+}
+
+.org-uses {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-uses li {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+  font-size: 14px;
+}
+
+.org-uses svg {
+  margin-top: 2px;
+  color: var(--zap-accent-text);
+}
+
+.org-uses strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 15px;
+}
+
+/* ---- Guide under the tool ---- */
+.org-help {
   width: 100%;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 8px 32px 32px;
+  padding: 8px 32px 28px;
 }
 
-/* Below 1000 px: the new PDF goes under the files. */
-@media (max-width: 1000px) {
-  .organizer-work {
-    grid-template-columns: minmax(0, 1fr);
+.outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  color: var(--zap-ink);
+  font: 600 14px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.outline-button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--zap-ink);
+}
+
+.outline-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ---- Phone: the bar at the bottom and its drawers; hidden on a computer ---- */
+.m-bottom {
+  display: none;
+}
+
+.m-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+}
+
+.m-sheet::backdrop {
+  background: var(--zap-backdrop);
+}
+
+.m-sheet-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 16px 22px;
+}
+
+.m-handle {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--zap-line-strong);
+}
+
+.m-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-sheet-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 18px/1.2 var(--zap-font-body);
+}
+
+/* "Back" points left. */
+.m-sheet-head .icon-button:first-child:not(:last-child) svg {
+  transform: rotate(180deg);
+}
+
+.m-sheet .pbtn {
+  min-height: 46px;
+}
+
+.m-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--zap-line);
+  list-style: none;
+}
+
+.m-rows button,
+.m-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1px solid var(--zap-line);
+  background: none;
+  color: var(--zap-ink);
+  font: 600 15px var(--zap-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-rows button > svg:last-child {
+  margin-left: auto;
+  color: var(--zap-muted);
+}
+
+.m-rows .sec-count {
+  margin-left: 4px;
+}
+
+.m-save {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-save .org-name input {
+  flex: 1;
+  width: auto;
+}
+
+@media (max-width: 1100px) {
+  .org-work {
+    grid-template-columns: minmax(0, 1fr) 300px;
   }
 
-  .output-hint {
+  .org-name input {
+    width: 96px;
+  }
+}
+
+@media (max-width: 899px) {
+  .organizer {
+    /* The bar at the bottom: 44 px buttons, its padding and its top line. */
+    --m-bottom-height: 75px;
+  }
+
+  .org-work {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .org-panel,
+  .org-toolbar-save,
+  .org-hint {
     display: none;
   }
-}
 
-@media (max-width: 640px) {
-  .tool-band-inner,
-  .organizer-messages,
-  .organizer-work,
-  .organizer-empty,
-  .organizer-help,
-  .action-bar-inner {
-    padding-right: 16px;
-    padding-left: 16px;
+  .org-toolbar {
+    padding: 6px 10px;
   }
 
-  .tool-band-title {
-    flex-wrap: wrap;
+  .pg-grid,
+  .pg-part-pages {
+    grid-template-columns: repeat(var(--pg-columns), minmax(0, 1fr));
   }
 
-  .tool-band-title h1 {
-    font-size: 28px;
+  .pg-grid {
+    --pg-columns: 2;
+
+    gap: 12px;
+    padding: 14px 16px 24px;
   }
 
-  .favorite-toggle-band {
-    margin-left: 0;
+  .pg-grid.zoom-0 {
+    --pg-columns: 3;
   }
 
-  .output-panel {
+  .pg-grid.zoom-2 {
+    --pg-columns: 1;
+  }
+
+  .pg-grid .pg-file {
+    display: none;
+  }
+
+  .pg-cut {
+    opacity: 1;
+  }
+
+  /* Just above the bar at the bottom: the counts, and what just happened ("Page 2… removed"). */
+  .org-statusbar {
+    bottom: var(--m-bottom-height);
+    padding: 6px 16px;
+    background: var(--zap-surface);
+    font-size: 12px;
+  }
+
+  .m-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    gap: 10px;
+    box-sizing: border-box;
+    height: var(--m-bottom-height);
+    padding: 12px 16px 18px;
+    border-top: 1px solid var(--zap-line);
+    background: var(--zap-surface);
+  }
+
+  .m-bottom .btn {
+    flex: 1;
+  }
+
+  .org-errors {
+    margin: 12px 16px 0;
+  }
+
+  .org-empty {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
     padding: 16px;
   }
 
-  .output-pages {
-    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  .org-drop {
+    min-height: 0;
+    padding: 32px 20px;
   }
 
-  .pdf-drop-large {
-    height: 260px;
-  }
-
-  .save-button {
-    flex: 1;
+  .org-help {
+    padding: 8px 16px 24px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .output-page-turn,
-  .output-page-sheet,
-  .output-page-tools {
+  .pg-sheet .thumbnail,
+  .org-switch::after {
     transition: none;
   }
 }

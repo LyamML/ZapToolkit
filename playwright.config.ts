@@ -1,12 +1,16 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Another working copy may already serve the site on 4173: PW_PORT gives this one its own.
+const port = Number(process.env['PW_PORT'] ?? 4173);
+const baseURL = `http://localhost:${String(port)}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env['CI']),
   retries: process.env['CI'] ? 2 : 0,
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -14,8 +18,8 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    command: 'npm run build && npm run preview',
-    url: 'http://localhost:4173',
+    command: `npm run build && npm run preview -- --port ${String(port)} --strictPort`,
+    url: baseURL,
     reuseExistingServer: !process.env['CI'],
   },
 });

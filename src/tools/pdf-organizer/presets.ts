@@ -26,12 +26,12 @@ export const PRESETS = {
     steps: {
       en: [
         'Drop one or more PDF files.',
-        'Build your new PDF: drag the pages, click to select them, or use the buttons that show up on a page.',
+        'Build your new PDF: drag the pages, select them for the actions on the right, or right-click a page.',
         SAVE_STEP.en,
       ],
       fr: [
         'Dépose un ou plusieurs PDF.',
-        'Compose ton nouveau PDF : glisse les pages, clique pour les choisir, ou utilise les boutons qui apparaissent sur une page.',
+        'Compose ton nouveau PDF : glisse les pages, choisis-les pour les actions de droite, ou fais un clic droit sur une page.',
         SAVE_STEP.fr,
       ],
     },
@@ -42,12 +42,12 @@ export const PRESETS = {
     steps: {
       en: [
         'Drop the PDF files to combine.',
-        'Order the files with their arrows, or drag the pages one by one.',
+        'The pages follow the order of the files: drag them, or use “To the start” and “To the end”.',
         SAVE_STEP.en,
       ],
       fr: [
         'Dépose les PDF à réunir.',
-        'Range les fichiers avec leurs flèches, ou glisse les pages une à une.',
+        'Les pages suivent l’ordre des fichiers : glisse-les, ou utilise « Au début » et « À la fin ».',
         SAVE_STEP.fr,
       ],
     },
@@ -58,13 +58,13 @@ export const PRESETS = {
     steps: {
       en: [
         'Drop the PDF to split.',
-        'Choose how to split it: by ranges, every N pages or page by page.',
-        'Click “Save the parts”: one PDF if there is a single part, a ZIP otherwise.',
+        'Turn on “Split into several files”, then choose how: by ranges, every N pages, page by page, or click between two pages.',
+        'Click “Save”: one PDF if there is a single part, a ZIP otherwise.',
       ],
       fr: [
         'Dépose le PDF à découper.',
-        'Choisis comment le découper : par plages, toutes les N pages ou page par page.',
-        'Clique sur « Enregistrer les parties » : un PDF s’il n’y en a qu’une, un ZIP sinon.',
+        'Active « Découper en plusieurs fichiers », puis choisis comment : par plages, toutes les N pages, page par page, ou clique entre deux pages.',
+        'Clique sur « Enregistrer » : un PDF s’il n’y en a qu’une, un ZIP sinon.',
       ],
     },
   },
@@ -90,12 +90,12 @@ export const PRESETS = {
     steps: {
       en: [
         'Drop the PDF.',
-        'Click the extra pages, then “Remove”; or use the trash button of a page.',
+        'Click the extra pages, then “Remove”; or press Delete on a page.',
         SAVE_STEP.en,
       ],
       fr: [
         'Dépose le PDF.',
-        'Clique sur les pages en trop, puis sur « Retirer » ; ou utilise la corbeille d’une page.',
+        'Clique sur les pages en trop, puis sur « Retirer » ; ou appuie sur Suppr sur une page.',
         SAVE_STEP.fr,
       ],
     },

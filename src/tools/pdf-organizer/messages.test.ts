@@ -23,6 +23,15 @@ describe('messageFor', () => {
     expect(messageFor(error, limits, 'fr')).toContain(`1${NARROW_NBSP}000 pages au total`);
   });
 
+  it('speaks of the new PDF when a change, not a file, goes over the page limit', () => {
+    const error = new PdfError('too-many-pages', 'x');
+
+    expect(messageFor(error, limits, 'en')).toBe('The new PDF cannot have more than 1,000 pages.');
+    expect(messageFor(error, limits, 'fr')).toBe(
+      `Le nouveau PDF ne peut pas dépasser 1${NARROW_NBSP}000 pages.`,
+    );
+  });
+
   it('has a sentence for every error code, in every language', () => {
     const codes: PdfErrorCode[] = [
       'not-a-pdf',

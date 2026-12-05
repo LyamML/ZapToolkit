@@ -211,17 +211,13 @@ describe('PdfOrganizerSession', () => {
       expect(session.getState().sequence.pages.map((page) => page.pageIndex)).toEqual([1]);
     });
 
-    it('reverses, keeps odd or even pages, and moves a page by drag and drop', async () => {
+    it('reverses, and moves a page by drag and drop', async () => {
       const session = await threePages();
 
       session.reverse();
       expect(session.getState().sequence.pages.map((page) => page.pageIndex)).toEqual([2, 1, 0]);
       session.movePage(0, 2);
       expect(session.getState().sequence.pages.map((page) => page.pageIndex)).toEqual([1, 0, 2]);
-      session.keepOdd();
-      expect(session.getState().sequence.pages.map((page) => page.pageIndex)).toEqual([1, 2]);
-      session.keepEven();
-      expect(session.getState().sequence.pages.map((page) => page.pageIndex)).toEqual([2]);
     });
 
     it('undoes and redoes changes (A5)', async () => {
@@ -296,23 +292,6 @@ describe('PdfOrganizerSession', () => {
       expect(indexes(session)).toEqual([0, 0, 1, 2, 3]);
     });
 
-    it('adds the pages typed by the user, numbered as in the file', async () => {
-      const { session, id } = await oneFile();
-
-      session.addSourcePages(id, '3-4, 2');
-
-      expect(indexes(session)).toEqual([0, 2, 3, 1]);
-    });
-
-    it('refuses a range outside the file and changes nothing (E7)', async () => {
-      const { session, id } = await oneFile();
-
-      expect(() => {
-        session.addSourcePages(id, '5');
-      }).toThrow(InvalidRangeError);
-      expect(indexes(session)).toEqual([0]);
-    });
-
     it('inserts one page of a file where it is dropped', async () => {
       const { session, id } = await oneFile();
 
@@ -366,8 +345,11 @@ describe('PdfOrganizerSession', () => {
       expect(session.getState().customName).toBe('Contrat- complet');
       expect(session.outputName('organise')).toBe('Contrat- complet.pdf');
       expect((await session.exportPdf('organise')).name).toBe('Contrat- complet.pdf');
-      expect((await session.split({ kind: 'each' }, FRENCH_WORDS)).name).toBe(
-        'Contrat- complet-decoupe.zip',
+      expect(session.archiveName(FRENCH_WORDS)).toBe('Contrat- complet.zip');
+      const split = await session.split({ kind: 'each' }, FRENCH_WORDS);
+      expect(split.name).toBe('Contrat- complet.zip');
+      expect(session.planSplit({ kind: 'each' }, FRENCH_WORDS)[0]?.name).toBe(
+        'Contrat- complet-partie-01.pdf',
       );
     });
 
@@ -384,18 +366,6 @@ describe('PdfOrganizerSession', () => {
   });
 
   describe('files (A1 merge)', () => {
-    it('moves a whole file earlier or later', async () => {
-      const { session } = newSession();
-      await session.addFiles([await pdfFile('a.pdf', 1), await pdfFile('b.pdf', 1)]);
-      const [a, b] = session.getState().sources;
-
-      session.moveSource(b?.id ?? '', -1);
-
-      expect(session.getState().sequence.sourceIds()).toEqual([b?.id, a?.id]);
-      session.moveSource(b?.id ?? '', -1);
-      expect(session.getState().sequence.sourceIds()).toEqual([b?.id, a?.id]);
-    });
-
     it('removes a file and its pages, and lets the worker forget it', async () => {
       const { session, port } = newSession();
       await session.addFiles([await pdfFile('a.pdf', 1), await pdfFile('b.pdf', 2)]);
@@ -479,6 +449,160 @@ describe('PdfOrganizerSession', () => {
 
       expect(output.name).toBe('devis-p2-3.pdf');
       expect(await widths(output.bytes)).toEqual([101, 102]);
+    });
+  });
+
+  describe('version 2 (D-045)', () => {
+    async function twoFiles(): Promise<PdfOrganizerSession> {
+      const { session } = newSession();
+      await session.addFiles([await pdfFile('devis.pdf', 3, 100), await pdfFile('b.pdf', 1, 300)]);
+      return session;
+    }
+
+    function describeSequence(session: PdfOrganizerSession): string {
+      const ids = session.getState().sources.map((source) => source.id);
+      return session
+        .getState()
+        .sequence.pages.map((page) =>
+          page.isBlank
+            ? '_'
+            : `${'ab'[ids.indexOf(page.sourceId)] ?? '?'}${String(page.pageIndex + 1)}`,
+        )
+        .join(' ');
+    }
+
+    it('moves the selected pages to the start or the end; the selection follows (A11)', async () => {
+      const session = await twoFiles();
+      session.selectPages('2, 4');
+
+      session.moveSelectedToStart();
+      expect(describeSequence(session)).toBe('a2 b1 a1 a3');
+      expect(session.getState().selection.positions).toEqual([0, 1]);
+
+      session.moveSelectedToEnd();
+      expect(describeSequence(session)).toBe('a1 a3 a2 b1');
+      expect(session.getState().selection.positions).toEqual([2, 3]);
+
+      session.undo();
+      expect(describeSequence(session)).toBe('a2 b1 a1 a3');
+    });
+
+    it('moves one page to the start or the end, whatever is selected (A10)', async () => {
+      const session = await twoFiles();
+      session.toggle(0);
+
+      session.movePageToEnd(1);
+      expect(describeSequence(session)).toBe('a1 a3 b1 a2');
+      session.movePageToStart(2);
+      expect(describeSequence(session)).toBe('b1 a1 a3 a2');
+      expect(session.getState().selection.positions).toEqual([1]);
+    });
+
+    it('inserts a blank page after a page, or at the end, and undoes it (A12)', async () => {
+      const session = await twoFiles();
+
+      session.insertBlankAfter(0);
+      session.addBlank();
+      expect(describeSequence(session)).toBe('a1 _ a2 a3 b1 _');
+
+      session.undo();
+      expect(describeSequence(session)).toBe('a1 _ a2 a3 b1');
+    });
+
+    it('saves a blank page with the size of the page before it (A12)', async () => {
+      const session = await twoFiles();
+      session.insertBlankAfter(3);
+      session.insertBlankAfter(0);
+
+      const output = await session.exportPdf('organise');
+
+      expect(await widths(output.bytes)).toEqual([100, 100, 101, 102, 300, 300]);
+    });
+
+    it('names the new PDF after the first file, even behind a blank page', async () => {
+      const session = await twoFiles();
+      session.movePageToStart(3);
+      session.insertBlankAfter(0);
+      session.movePageToStart(1);
+
+      expect(session.outputName('organise')).toBe('b-organise.pdf');
+    });
+
+    it('plans a split with the names and positions of its parts, for the preview (A15)', async () => {
+      const session = await twoFiles();
+
+      const parts = session.planSplit({ kind: 'every', size: 3 }, FRENCH_WORDS);
+
+      expect(parts.map((part) => part.name)).toEqual([
+        'devis-partie-01.pdf',
+        'devis-partie-02.pdf',
+      ]);
+      expect(parts.map((part) => part.selection.positions)).toEqual([[0, 1, 2], [3]]);
+      expect(parts.map((part) => part.label)).toEqual(['1-3', '4']);
+      expect(session.archiveName(ENGLISH_WORDS)).toBe('devis-split.zip');
+    });
+
+    it('refuses to plan a split with a wrong range (E7)', async () => {
+      const session = await twoFiles();
+
+      expect(() => session.planSplit({ kind: 'ranges', input: '9' }, FRENCH_WORDS)).toThrow(
+        InvalidRangeError,
+      );
+    });
+
+    it('selects the odd or the even pages, without removing any (A14)', async () => {
+      const session = await twoFiles();
+
+      session.selectOdd();
+      expect(session.getState().selection.positions).toEqual([0, 2]);
+      session.selectEven();
+      expect(session.getState().selection.positions).toEqual([1, 3]);
+      expect(session.getState().sequence.length).toBe(4);
+    });
+
+    it('puts a blank page after the last selected page, or at the end (A12)', async () => {
+      const session = await twoFiles();
+
+      session.addBlank();
+      expect(describeSequence(session)).toBe('a1 a2 a3 b1 _');
+      session.selectPages('1-2');
+      session.addBlank();
+      expect(describeSequence(session)).toBe('a1 a2 _ a3 b1 _');
+      expect(session.getState().selection.positions).toEqual([0, 1]);
+    });
+
+    it('drops the blank pages with the last file', async () => {
+      const session = await twoFiles();
+      session.insertBlankAfter(0);
+      const ids = session.getState().sources.map((source) => source.id);
+
+      session.removeSource(ids[0] ?? '');
+      // The blank page stays while a file is left.
+      expect(session.getState().sequence.pages.map((page) => page.isBlank)).toEqual([true, false]);
+      session.removeSource(ids[1] ?? '');
+
+      expect(session.getState().sequence.isEmpty).toBe(true);
+    });
+
+    it('refuses a change that would make the new PDF longer than the limit (D-029)', async () => {
+      const limits = new PdfLimits({
+        maxFileBytes: 10 * 1024 * 1024,
+        maxTotalBytes: 20 * 1024 * 1024,
+        maxFiles: 5,
+        maxTotalPages: 5,
+      });
+      const { session } = newSession(limits);
+      await session.addFiles([await pdfFile('a.pdf', 4)]);
+
+      session.addBlank();
+      expect(session.getState().refusal).toBeUndefined();
+      session.selectAll();
+      session.duplicateSelected();
+
+      expect(session.getState().sequence.length).toBe(5);
+      expect(session.getState().refusal?.code).toBe('too-many-pages');
+      session.reverse();
+      expect(session.getState().refusal).toBeUndefined();
     });
   });
 });
