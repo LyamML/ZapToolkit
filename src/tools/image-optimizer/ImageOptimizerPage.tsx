@@ -43,13 +43,15 @@ export default function ImageOptimizerPage({ alias }: ToolPageProps): React.JSX.
     if (!wiring.supported) {
       return undefined;
     }
+    wiring.processor.resume();
+    wiring.session.open();
     void wiring.session.probe();
     const files = fileHandoff.take();
     if (files.length > 0) {
       void wiring.session.add(files);
     }
     return () => {
-      wiring.session.clear();
+      wiring.session.close();
       wiring.processor.dispose();
     };
   }, [wiring]);

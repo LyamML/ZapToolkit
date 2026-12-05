@@ -36,6 +36,8 @@ export interface ImageItem {
   readonly error: ImageError | undefined;
   /** The last result, maybe made with older settings (see `isFresh`). */
   readonly result: PipelineResult | undefined;
+  /** The quality the last result was written with (the setting may have moved since). */
+  readonly quality?: number;
   /** The settings version of the last result or failure. */
   readonly version: number | undefined;
 }
@@ -76,6 +78,9 @@ export function viewOf(state: OptimizerState): OptimizerView {
   }
   return state.focus !== undefined || state.items.length === 1 ? 'single' : 'batch';
 }
+
+/** Whether a file is an image the tool can work on (not refused at the door). */
+const isValid = (item: ImageItem): boolean => item.status !== 'refused';
 
 /** The item of the comparison: the focused one, or the only one. */
 export function shownItem(state: OptimizerState): ImageItem | undefined {
@@ -138,6 +143,8 @@ export class ImageOptimizerSession {
   private previewToken = 0;
   private runToken = 0;
   private cancelPreview: (() => void) | undefined;
+  /** Set when the page closes: late answers and late additions are dropped. */
+  private closed = false;
 
   constructor(private readonly options: SessionOptions) {
     this.limits = options.limits ?? ImageLimits.standard();
@@ -185,6 +192,9 @@ export class ImageOptimizerSession {
 
   /** Adds dropped, picked or pasted files; one valid image is encoded at once (A8). */
   async add(files: readonly File[]): Promise<void> {
+    if (this.isClosed()) {
+      return;
+    }
     const present = this.state.items.filter((item) => item.status !== 'refused');
     const admission = this.limits.admit(
       present.length,
@@ -193,6 +203,9 @@ export class ImageOptimizerSession {
     );
     const admitted = files.slice(0, admission.accepted);
     const checked = await Promise.all(admitted.map((file) => this.check(file)));
+    if (this.isClosed()) {
+      return;
+    }
     const items = [...this.state.items, ...checked];
     if (!items.some((item) => item.status !== 'refused')) {
       // Nothing valid: back to the empty screen, saying why (E1 to E3, E7).
@@ -203,30 +216,65 @@ export class ImageOptimizerSession {
       });
       return;
     }
-    this.set({ items, leftOut: admission.leftOut, refusals: [], batch: 'idle' });
+    // A batch under way carries on; the new images wait for the next run (A13).
+    const batch = this.state.batch === 'running' ? 'running' : 'idle';
+    this.set({ items, leftOut: admission.leftOut, refusals: [], batch });
     this.previewShown();
   }
 
   /** The trash of a line, or the cross of the file (A9, A15). */
   remove(id: number): void {
-    const items = this.state.items.filter((item) => item.id !== id);
-    this.set({
-      items,
-      focus: this.state.focus === id ? undefined : this.state.focus,
-      refusals: [],
-    });
-    if (!items.some((item) => item.status !== 'refused')) {
+    let items = this.state.items.filter((item) => item.id !== id);
+    const valid = items.filter(isValid);
+    if (valid.length === 0) {
       this.clear();
       return;
     }
+    // One image left: its comparison, without the refused lines that only made sense in a list.
+    if (valid.length === 1) {
+      items = valid;
+    }
+    this.set({
+      items,
+      focus: this.state.focus === id ? undefined : this.state.focus,
+      // The progress counts only the images still there.
+      runIds: this.state.runIds.filter((runId) => runId !== id),
+      refusals: [],
+    });
     this.previewShown();
   }
 
+  /** Forgets every file and stops what runs. */
   clear(): void {
     this.cancelPreview?.();
     this.runToken += 1;
     this.previewToken += 1;
-    this.set({ items: [], focus: undefined, batch: 'idle', runIds: [], leftOut: 0, refusals: [] });
+    this.options.processor.cancelAll();
+    this.set({
+      items: [],
+      focus: undefined,
+      batch: 'idle',
+      runIds: [],
+      leftOut: 0,
+      refusals: [],
+      preparing: undefined,
+    });
+  }
+
+  /** Read through a method: the page may close while an addition or an image is awaited. */
+  private isClosed(): boolean {
+    return this.closed;
+  }
+
+  /** The page opens (again, in development, where React runs its effects twice). */
+  open(): void {
+    this.closed = false;
+  }
+
+  /** The page closes: everything is dropped, and nothing more is taken or encoded. */
+  close(): void {
+    this.closed = true;
+    this.clear();
   }
 
   /** Opens one image of the batch in the comparison, or goes back to the list (A12). */
@@ -350,7 +398,7 @@ export class ImageOptimizerSession {
   /** Encodes one item; `current` says whether its result still matters when it comes. */
   private async encode(id: number, current: () => boolean): Promise<void> {
     const item = this.state.items.find((candidate) => candidate.id === id);
-    if (item?.image === undefined) {
+    if (this.isClosed() || item?.image === undefined) {
       return;
     }
     const { image } = item;
@@ -376,8 +424,14 @@ export class ImageOptimizerSession {
           },
         },
       );
-      if (current()) {
-        this.patch(id, { status: 'done', result, error: undefined, version });
+      if (current() && !this.isClosed()) {
+        this.patch(id, {
+          status: 'done',
+          result,
+          error: undefined,
+          version,
+          quality: settings.quality,
+        });
       }
     } catch (caught) {
       const error =
@@ -390,7 +444,7 @@ export class ImageOptimizerSession {
         this.unavailable.add(error.format);
         this.set({ writable: this.withoutFailed(this.state.writable) });
       }
-      if (current() || error.code === 'cancelled') {
+      if (!this.isClosed() && (current() || error.code === 'cancelled')) {
         const status = error.code === 'cancelled' ? 'cancelled' : 'failed';
         this.patch(id, { status, error, version });
       }

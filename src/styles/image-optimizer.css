@@ -436,7 +436,7 @@
   gap: 8px;
 }
 
-.img-field-head output {
+.img-field-head .img-field-value {
   font-weight: 600;
 }
 

@@ -39,8 +39,6 @@ interface CompareViewProps {
   /** "Preparing the AVIF encoder…", "Working on the image…", a failure, or nothing. */
   readonly status: string;
   readonly compact: boolean;
-  /** The quality of the settings, for the label of the result. */
-  readonly quality: number;
 }
 
 /**
@@ -48,13 +46,7 @@ interface CompareViewProps {
  * "Fit" shows the whole image; "Actual size" shows the pixels at 100 % around the middle, or
  * around the point clicked. Both images come from `blob:` addresses of this tab.
  */
-export function CompareView({
-  item,
-  fresh,
-  status,
-  compact,
-  quality,
-}: CompareViewProps): React.JSX.Element {
+export function CompareView({ item, fresh, status, compact }: CompareViewProps): React.JSX.Element {
   const locale = useLocale();
   const t = texts[locale].compare;
   const numbers = numbersFor(locale);
@@ -80,7 +72,10 @@ export function CompareView({
       ? undefined
       : t.tag(
           FORMAT_NAMES[result.format],
-          result.format === 'png' || result.kept ? undefined : numbers.percent(quality),
+          // The quality this result was written with, not the setting moved since.
+          result.format === 'png' || result.kept || item.quality === undefined
+            ? undefined
+            : numbers.percent(item.quality),
         );
 
   function positionAt(clientX: number): void {
@@ -149,6 +144,8 @@ export function CompareView({
           style={{ '--ratio': String(ratio) } as React.CSSProperties}
           role="group"
           aria-label={t.group}
+          tabIndex={-1}
+          data-focus="compare"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -199,9 +196,7 @@ export function CompareView({
           {tag !== undefined && <span className="img-compare-tag is-after">{tag}</span>}
         </div>
       </div>
-      <p className="img-status" role="status">
-        {status}
-      </p>
+      <p className="img-status">{status}</p>
       {!compact && (
         <fieldset className="img-stage-tools">
           <legend className="visually-hidden">{t.view}</legend>

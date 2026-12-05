@@ -10,3 +10,14 @@ export function errorMessage(locale: Locale, error: ImageError): string {
   }
   return t.errors[error.code](error.fileName ?? '');
 }
+
+/**
+ * The sentence of a file refused on the empty screen: a whole sentence with its name (spec E1),
+ * where a line of the list says only "Format not supported (HEIC)".
+ */
+export function refusalSentence(locale: Locale, error: ImageError): string {
+  if (error.code === 'heic') {
+    return texts[locale].errors['not-an-image'](error.fileName ?? '');
+  }
+  return errorMessage(locale, error);
+}

@@ -20,8 +20,10 @@ export class CanvasSvgDrawer implements SvgDrawer {
       canvas.width = plan.width;
       canvas.height = plan.height;
       const drawing = canvas.getContext('2d', { colorSpace: 'srgb' });
-      if (drawing === null) {
-        throw new Error('No 2D context');
+      // A canvas too big for this browser comes back smaller or without a context: drawing on
+      // it would give a blank or cut image, so the SVG fails cleanly instead (E5).
+      if (drawing === null || canvas.width !== plan.width || canvas.height !== plan.height) {
+        throw new Error('The canvas could not be created at this size');
       }
       const scaleX = plan.width / plan.crop.width;
       const scaleY = plan.height / plan.crop.height;

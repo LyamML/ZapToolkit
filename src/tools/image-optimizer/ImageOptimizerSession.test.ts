@@ -478,12 +478,98 @@ describe('ImageOptimizerSession, a batch', () => {
     expect(() => session.zip()).toThrow(expect.objectContaining({ code: 'zip-failed' }) as Error);
   });
 
-  it('forgets everything on clear', async () => {
-    const { session } = await batch(2);
+  it('forgets everything on clear, and stops what runs', async () => {
+    const { session, processor } = await batch(2);
+    void session.run();
+    await settle();
 
     session.clear();
+    await settle();
 
     expect(session.getState().items).toEqual([]);
+    expect(processor.cancelled).toBe(1);
+    expect(session.getState().batch).toBe('idle');
+  });
+
+  it('takes and encodes nothing more once the page has closed', async () => {
+    const { session, processor } = setup();
+    const adding = session.add([photo('late.jpg')]);
+
+    session.close();
+    await adding;
+    await session.add([photo('later.jpg')]);
+    await settle();
+
+    expect(session.getState().items).toEqual([]);
+    expect(processor.calls).toHaveLength(0);
+  });
+
+  it('opens again after a close (effects run twice in development)', async () => {
+    const { session, processor } = setup();
+    session.close();
+    session.open();
+
+    await session.add([photo('photo.jpg')]);
+    await settle();
+
+    expect(processor.calls).toHaveLength(1);
+  });
+
+  it('lets a batch carry on when images are added during it (point 9)', async () => {
+    const { session, processor } = await batch(2);
+    const running = session.run();
+    await settle();
+
+    await session.add([photo('late.jpg')]);
+    expect(session.getState().batch).toBe('running');
+    while (processor.calls.length > 0) {
+      processor.answerAll();
+      await settle();
+    }
+    await running;
+
+    const state = session.getState();
+    expect(state.batch).toBe('done');
+    expect(state.items.at(-1)?.status).toBe('idle');
+    expect(state.items.filter((item) => needsRun(state, item))).toHaveLength(1);
+  });
+
+  it('counts the progress without an image removed while it waits', async () => {
+    const { session, processor } = await batch(3);
+    void session.run();
+    await settle();
+
+    session.remove(session.getState().items[2]?.id ?? 0);
+    processor.answerAll();
+    await settle();
+
+    const state = session.getState();
+    expect(state.runIds).toHaveLength(2);
+    expect(finishedCount(state)).toBe(2);
+    expect(state.batch).toBe('done');
+  });
+
+  it('keeps the quality each result was written with', async () => {
+    const { session, processor } = await batch(2);
+    const running = session.run();
+    await settle();
+    processor.answerAll();
+    await running;
+
+    session.update({ quality: 40 });
+
+    expect(session.getState().items.map((item) => item.quality)).toEqual([80, 80]);
+  });
+
+  it('shows the comparison when only one valid image is left (A15)', async () => {
+    const { session } = setup();
+    await session.add([photo('a.jpg'), photo('b.jpg'), new File(['%PDF'], 'notes.pdf')]);
+    expect(viewOf(session.getState())).toBe('batch');
+
+    session.remove(session.getState().items[0]?.id ?? 0);
+
+    expect(viewOf(session.getState())).toBe('single');
+    expect(shownItem(session.getState())?.file.name).toBe('b.jpg');
   });
 });
 

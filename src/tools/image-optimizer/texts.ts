@@ -74,7 +74,7 @@ export const texts = defineMessages({
     settings: {
       format: 'Format',
       keep: 'Keep',
-      cannotWrite: (format: string) => `This browser cannot create ${format}.`,
+      cannotWrite: (format: string) => `This browser cannot create ${format} images.`,
       quality: 'Quality',
       longest: 'Longest side',
       original: 'Original',
@@ -107,10 +107,13 @@ export const texts = defineMessages({
     notes: {
       kept: 'The setting made the image heavier: the original is kept.',
       heavier: 'Heavier than the original.',
+      animated: 'Only the first frame of the animation is kept.',
     },
     batch: {
       running: 'Optimizing the images',
       progress: (done: string, total: string) => `${done} of ${total}`,
+      runningAt: (percent: string) => `Optimizing the images: ${percent}`,
+      stopped: 'Optimization cancelled.',
       cancel: 'Cancel',
       summary: (count: number, shown: string) =>
         count === 1 ? '1 image optimized' : `${shown} images optimized`,
@@ -193,7 +196,7 @@ export const texts = defineMessages({
     settings: {
       format: 'Format',
       keep: 'Garder',
-      cannotWrite: (format: string) => `Ce navigateur ne sait pas créer d’${format}.`,
+      cannotWrite: (format: string) => `Ce navigateur ne sait pas créer d’images ${format}.`,
       quality: 'Qualité',
       longest: 'Plus grand côté',
       original: 'Original',
@@ -211,25 +214,29 @@ export const texts = defineMessages({
       metadata: 'Les métadonnées (lieu, appareil, date) sont retirées.',
       background: 'Fond des zones transparentes',
       backgroundColor: 'Couleur du fond',
-      backgroundHint: (name: string) => `Le JPEG n’a pas de transparence : ${name} aura ce fond.`,
+      backgroundHint: (name: string) =>
+        `Le JPEG n’a pas de transparence\u00a0: ${name} aura ce fond.`,
       backgroundHintMany:
-        'Le JPEG n’a pas de transparence : les images transparentes auront ce fond.',
+        'Le JPEG n’a pas de transparence\u00a0: les images transparentes auront ce fond.',
       names: 'Noms des fichiers',
       suffix: 'Ajouter à la fin du nom',
       suffixPlaceholder: 'rien',
-      suffixExample: (name: string) => `Exemple : ${name}`,
+      suffixExample: (name: string) => `Exemple\u00a0: ${name}`,
     },
     status: {
       preparing: (format: string) => `Préparation de l’encodeur ${format}…`,
       working: 'Traitement de l’image…',
     },
     notes: {
-      kept: 'Le réglage alourdissait l’image : l’original est gardé.',
+      kept: 'Le réglage alourdissait l’image\u00a0: l’original est gardé.',
       heavier: 'Plus lourd que l’original.',
+      animated: 'Seule la première image de l’animation est gardée.',
     },
     batch: {
       running: 'Optimisation des images',
       progress: (done: string, total: string) => `${done} sur ${total}`,
+      runningAt: (percent: string) => `Optimisation des images\u00a0: ${percent}`,
+      stopped: 'Optimisation annulée.',
       cancel: 'Annuler',
       summary: (count: number, shown: string) =>
         count === 1 ? '1 image optimisée' : `${shown} images optimisées`,
@@ -264,7 +271,7 @@ export const texts = defineMessages({
     } satisfies Record<ImageErrorCode, Named>,
     encoderUnavailable: (format: string) => `Impossible de préparer l’encodeur ${format}.`,
     leftOut: (count: string) =>
-      `100 images au plus à la fois : ${count} fichiers n’ont pas été ajoutés.`,
+      `100 images au plus à la fois\u00a0: ${count} fichiers n’ont pas été ajoutés.`,
     unsupported: 'Ton navigateur ne sait pas traiter les images ici.',
     zipName: 'images.zip',
   },
@@ -312,7 +319,7 @@ export const GUIDE: Readonly<Record<'en' | 'fr', Guide>> = {
       'Télécharge l’image, ou le ZIP de toutes.',
     ],
     tips: [
-      'Exemple : une photo de téléphone de 4 Mo passe à environ 400 Ko en WebP à 1 920 px.',
+      'Exemple\u00a0: une photo de téléphone de 4 Mo passe à environ 400 Ko en WebP à 1 920 px.',
       'JPEG pour les photos, PNG pour les logos et les captures avec du texte, WebP pour le web.',
     ],
   },

@@ -6,7 +6,6 @@ import {
   isFresh,
   readyItems,
   type ImageItem,
-  type ImageOptimizerSession,
   type OptimizerState,
 } from './ImageOptimizerSession';
 import { errorMessage } from './messages';
@@ -15,8 +14,12 @@ import { useBlobImage } from './useObjectUrl';
 
 interface BatchListProps {
   readonly state: OptimizerState;
-  readonly session: ImageOptimizerSession;
   readonly compact: boolean;
+  /** Opens the comparison of a line (A12). */
+  readonly onOpen: (id: number) => void;
+  readonly onRemove: (id: number) => void;
+  /** Stops the batch (A14). */
+  readonly onCancel: () => void;
   readonly onDownload: (item: ImageItem) => void;
 }
 
@@ -27,8 +30,10 @@ interface BatchListProps {
  */
 export function BatchList({
   state,
-  session,
   compact,
+  onOpen,
+  onRemove,
+  onCancel,
   onDownload,
 }: BatchListProps): React.JSX.Element {
   const locale = useLocale();
@@ -45,23 +50,17 @@ export function BatchList({
     const done = finishedCount(state);
     const current = state.items.find((item) => item.status === 'running');
     head = (
-      <div className="img-run" role="status">
+      <div className="img-run">
         <div className="img-run-head">
           <strong>{t.batch.running}</strong>
-          <output>{t.batch.progress(numbers.number(done), numbers.number(total))}</output>
+          <span>{t.batch.progress(numbers.number(done), numbers.number(total))}</span>
         </div>
         <div className="img-run-bar" aria-hidden="true">
           <b style={{ width: `${String(total === 0 ? 0 : (done / total) * 100)}%` }} />
         </div>
         <div className="img-run-foot">
           <span>{current?.file.name}</span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => {
-              session.cancel();
-            }}
-          >
+          <button type="button" className="btn btn-ghost btn-small" onClick={onCancel}>
             <Icon name="close" size={18} />
             {t.batch.cancel}
           </button>
@@ -72,7 +71,7 @@ export function BatchList({
     const before = ready.reduce((total, item) => total + item.file.size, 0);
     const after = ready.reduce((total, item) => total + (item.result?.bytes.length ?? 0), 0);
     head = (
-      <div className="img-summary" role="status">
+      <div className="img-summary">
         <strong>{t.batch.summary(ready.length, numbers.number(ready.length))}</strong>
         <span className="img-sum-sizes">
           {numbers.bytes(before)} → {numbers.bytes(after)}
@@ -84,11 +83,7 @@ export function BatchList({
 
   return (
     <div className="img-batch">
-      {state.leftOut > 0 && (
-        <p className="img-note" role="status">
-          {t.leftOut(numbers.number(state.leftOut))}
-        </p>
-      )}
+      {state.leftOut > 0 && <p className="img-note">{t.leftOut(numbers.number(state.leftOut))}</p>}
       {head}
       <div className="img-list-card">
         <ul>
@@ -100,10 +95,10 @@ export function BatchList({
               numbers={numbers}
               compact={compact}
               onOpen={() => {
-                session.focus(item.id);
+                onOpen(item.id);
               }}
               onRemove={() => {
-                session.remove(item.id);
+                onRemove(item.id);
               }}
               onDownload={() => {
                 onDownload(item);
@@ -145,7 +140,7 @@ function BatchRow({
 
   if (failed) {
     return (
-      <li className="img-row is-error">
+      <li className="img-row is-error" data-row={item.id}>
         <span className="img-thumb checker" aria-hidden="true">
           {hasThumbnail && <img ref={thumbnail} alt="" loading="lazy" />}
         </span>
@@ -174,6 +169,9 @@ function BatchRow({
     } else if (result.width !== size.width || result.height !== size.height) {
       detail = `${detail} → ${numbers.size(result)}`;
     }
+    if (result.animated) {
+      detail = `${detail} · ${texts[locale].notes.animated}`;
+    }
   }
 
   let sizes: React.ReactNode = numbers.bytes(item.file.size);
@@ -190,7 +188,7 @@ function BatchRow({
   }
 
   return (
-    <li className="img-row">
+    <li className="img-row" data-row={item.id}>
       <span className="img-thumb checker" aria-hidden="true">
         {hasThumbnail && <img ref={thumbnail} alt="" loading="lazy" />}
       </span>

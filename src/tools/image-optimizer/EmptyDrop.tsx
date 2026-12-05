@@ -5,7 +5,7 @@ import type { ImageError } from '../../engines/image/ImageError';
 import type { SourceFormat } from '../../engines/image/ImageInspector';
 import { Icon } from '../../ui/icons';
 import { numbersFor } from './format';
-import { errorMessage } from './messages';
+import { refusalSentence } from './messages';
 import { texts } from './texts';
 
 interface EmptyDropProps {
@@ -62,6 +62,7 @@ export function EmptyDrop({
               accept="image/*,.avif,.svg,.heic,.heif"
               multiple
               data-testid="image-file-input"
+              data-focus="add"
               onChange={(event) => {
                 const files = [...(event.target.files ?? [])];
                 event.target.value = '';
@@ -81,9 +82,9 @@ export function EmptyDrop({
           {t.empty.example}
         </button>
       </section>
-      <div className="img-refusals" role="alert">
+      <div className="img-refusals">
         {refusals.map((error, index) => (
-          <p key={index}>{errorMessage(locale, error)}</p>
+          <p key={index}>{refusalSentence(locale, error)}</p>
         ))}
         {leftOut > 0 && <p>{t.leftOut(numbersFor(locale).number(leftOut))}</p>}
         {exampleFailed && <p>{t.empty.exampleFailed}</p>}

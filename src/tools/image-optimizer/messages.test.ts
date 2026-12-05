@@ -1,5 +1,5 @@
 import { ImageError, type ImageErrorCode } from '../../engines/image/ImageError';
-import { errorMessage } from './messages';
+import { errorMessage, refusalSentence } from './messages';
 
 const error = (code: ImageErrorCode, options = {}) =>
   new ImageError(code, 'x', { fileName: 'plage.jpg', ...options });
@@ -12,6 +12,13 @@ describe('errorMessage', () => {
 
   it('refuses HEIC as the mockup says (E1, E11)', () => {
     expect(errorMessage('fr', error('heic'))).toBe('Format non pris en charge (HEIC)');
+  });
+
+  it('gives the whole E1 sentence, with the name, for HEIC on the empty screen', () => {
+    expect(refusalSentence('fr', error('heic', { fileName: 'IMG_2041.heic' }))).toBe(
+      '«\u00a0IMG_2041.heic\u00a0» n’est pas une image JPEG, PNG, WebP, AVIF, GIF, BMP ou SVG.',
+    );
+    expect(refusalSentence('en', error('too-heavy'))).toBe('"plage.jpg" is over 50 MB.');
   });
 
   it('names the encoder that could not load (E14)', () => {

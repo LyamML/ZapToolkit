@@ -26,7 +26,7 @@ function looksLikePdf(file: File): boolean {
 
 const IMAGE_EXTENSION = /\.(jpe?g|png|webp|avif|gif|bmp|svg|heic|heif)$/i;
 
-/** HEIC goes too: the tool says clearly why it refuses it (E8). */
+/** HEIC goes too: the tool says clearly why it refuses it (E1). */
 function looksLikeImage(file: File): boolean {
   return file.type.startsWith('image/') || IMAGE_EXTENSION.test(file.name);
 }

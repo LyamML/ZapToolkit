@@ -148,7 +148,10 @@ test('optimizes a batch and saves a ZIP of the results (spec § 2.2)', async ({ 
     { name: 'logo.png', mimeType: 'image/png', buffer: logo },
   ]);
   await page.getByRole('button', { name: 'Optimize 2 images' }).click();
-  await expect(page.getByText('2 images optimized')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('2 images optimized', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('status')).toContainText('2 images optimized, ');
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download the ZIP' }).click();
   const download = await downloading;
@@ -170,7 +173,9 @@ test('refuses a HEIC photo and says why (E1)', async ({ page }) => {
 
   await upload(page, [{ name: 'IMG_2041.heic', mimeType: 'image/heic', buffer: heic }]);
 
-  await expect(page.getByRole('alert')).toHaveText('Format not supported (HEIC)');
+  const sentence = '"IMG_2041.heic" is not a JPEG, PNG, WebP, AVIF, GIF, BMP or SVG image.';
+  await expect(page.locator('.img-refusals')).toHaveText(sentence);
+  await expect(page.getByRole('status')).toHaveText(sentence);
   await expect(page.getByRole('heading', { name: 'Drop images' })).toBeVisible();
 });
 
@@ -183,5 +188,6 @@ test('refuses a file over 50 MB before reading it (E2)', async ({ page }, testIn
 
   await page.getByTestId('image-file-input').setInputFiles(path);
 
-  await expect(page.getByRole('alert')).toHaveText('"huge.jpg" is over 50 MB.');
+  await expect(page.locator('.img-refusals')).toHaveText('"huge.jpg" is over 50 MB.');
+  await expect(page.getByRole('status')).toHaveText('"huge.jpg" is over 50 MB.');
 });

@@ -6,6 +6,7 @@ import { FavoritesStore } from '../../app/favorites/FavoritesStore';
 import type { Locale } from '../../app/i18n/Locale';
 import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { OutputFormat } from '../../engines/image/EncodeSettings';
+import { forgedPng } from '../../engines/image/forgedFiles';
 import { ImageError } from '../../engines/image/ImageError';
 import type { PipelineResult } from '../../engines/image/ImagePipeline';
 import type { ImageProcessor, ProcessRequest } from '../../engines/image/ImageProcessor';
@@ -24,6 +25,18 @@ function photo(name: string, width = 4032, height = 3024): File {
   return new File([bytes], name, { type: 'image/jpeg' });
 }
 
+const logo = (name: string): File => new File([forgedPng([])], name, { type: 'image/png' });
+
+/** Makes the screen a phone's for the test (the tool reads `(max-width: 719px)`). */
+function phoneScreen(): void {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 const heic = (): File =>
   new File(
     [Uint8Array.from([0, 0, 0, 16, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0])],
@@ -35,6 +48,11 @@ class QuickProcessor implements ImageProcessor {
   readonly requests: ProcessRequest[] = [];
   formats = new Set<OutputFormat>(['jpeg', 'png', 'webp', 'avif']);
   failWith: ImageError | undefined;
+  /** Overrides part of every result. */
+  extra: Partial<PipelineResult> = {};
+  /** Keeps every answer waiting, until `cancelAll`. */
+  hold = false;
+  private readonly held: ((error: ImageError) => void)[] = [];
 
   writable(): Promise<Set<OutputFormat>> {
     return Promise.resolve(this.formats);
@@ -44,6 +62,11 @@ class QuickProcessor implements ImageProcessor {
     this.requests.push(request);
     if (this.failWith !== undefined) {
       return Promise.reject(this.failWith);
+    }
+    if (this.hold) {
+      return new Promise((_, reject) => {
+        this.held.push(reject);
+      });
     }
     const side = request.size.kind === 'longest' ? request.size.side : 4032;
     return Promise.resolve({
@@ -56,11 +79,14 @@ class QuickProcessor implements ImageProcessor {
       kept: false,
       heavier: false,
       animated: false,
+      ...this.extra,
     });
   }
 
   cancelAll(): void {
-    // Nothing waits: every answer is immediate.
+    for (const reject of this.held.splice(0)) {
+      reject(new ImageError('cancelled', 'Cancelled'));
+    }
   }
 }
 
@@ -157,7 +183,10 @@ describe('ImageOptimizer, empty screen', () => {
 
     cleanupAndFailExample();
     await userEvent.click(exampleButton());
-    expect(await screen.findByText('The example could not be loaded.')).toBeVisible();
+    expect(
+      await screen.findByText('The example could not be loaded.', { selector: '.img-refusals p' }),
+    ).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('The example could not be loaded.');
   });
 
   it('says why a file alone is refused, and stays empty (E1)', async () => {
@@ -165,9 +194,22 @@ describe('ImageOptimizer, empty screen', () => {
 
     await drop([new File(['%PDF-1.7'], 'devis.pdf')]);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '"devis.pdf" is not a JPEG, PNG, WebP, AVIF, GIF, BMP or SVG image.',
-    );
+    const sentence = '"devis.pdf" is not a JPEG, PNG, WebP, AVIF, GIF, BMP or SVG image.';
+    expect(await screen.findByText(sentence, { selector: '.img-refusals p' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(sentence);
+  });
+
+  it('names a HEIC file in the whole E1 sentence on the empty screen', async () => {
+    setUp({ locale: 'fr' });
+
+    await drop([heic()]);
+
+    expect(
+      await screen.findByText(
+        /^«\sIMG_2041\.heic\s» n’est pas une image JPEG, PNG, WebP, AVIF, GIF, BMP ou SVG\.$/,
+        { selector: '.img-refusals p' },
+      ),
+    ).toBeVisible();
   });
 
   it('says so when the browser cannot work on images (E10)', () => {
@@ -197,6 +239,17 @@ describe('ImageOptimizer, one image', () => {
     });
     expect(screen.getByText('plage-ete.jpg')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Télécharger l’image' })).toBeEnabled();
+  });
+
+  it('says only the first frame of an animation is kept (A7)', async () => {
+    const { processor } = setUp({ locale: 'fr' });
+    processor.extra = { animated: true };
+
+    await drop([photo('chat.jpg')]);
+
+    expect(
+      await screen.findByText('Seule la première image de l’animation est gardée.'),
+    ).toBeVisible();
   });
 
   it('moves the divider with the keyboard (A1)', async () => {
@@ -280,8 +333,11 @@ describe('ImageOptimizer, one image', () => {
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: 'AVIF' })).toBeDisabled();
     });
-    expect(screen.getByText('Ce navigateur ne sait pas créer d’AVIF.')).toBeVisible();
-    expect(screen.getByText('Impossible de préparer l’encodeur AVIF.')).toBeVisible();
+    expect(screen.getByText('Ce navigateur ne sait pas créer d’images AVIF.')).toBeVisible();
+    expect(
+      screen.getByText('Impossible de préparer l’encodeur AVIF.', { selector: '.img-status' }),
+    ).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Impossible de préparer l’encodeur AVIF.');
   });
 
   it('goes back to the empty screen when the file is removed (A9)', async () => {
@@ -317,6 +373,18 @@ describe('ImageOptimizer, a batch', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Télécharger le ZIP' }));
     expect(saveFile).toHaveBeenCalledWith(expect.any(Uint8Array), 'images.zip', 'application/zip');
     expect(screen.getAllByText('Fait')).toHaveLength(2);
+  });
+
+  it('says on its line that only the first frame of an animation is kept (A7)', async () => {
+    const { processor } = setUp();
+    processor.extra = { animated: true };
+    await drop([photo('cat.jpg'), photo('dog.jpg')]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Optimize 2 images' }));
+
+    expect(
+      await screen.findAllByText(/Only the first frame of the animation is kept\./),
+    ).toHaveLength(2);
   });
 
   it('keeps a refused file in the list with its reason (E11)', async () => {
@@ -366,5 +434,148 @@ describe('ImageOptimizer, a batch', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove a.jpg' }));
 
     expect(await screen.findByRole('slider', { name: 'Position of the divider' })).toBeVisible();
+  });
+
+  it('greys out the quality only when every image is written in PNG (point 11)', async () => {
+    setUp();
+    await drop([photo('a.jpg'), logo('logo.png'), logo('icon.png')]);
+
+    expect(await screen.findByRole('slider', { name: 'Quality' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove a.jpg' }));
+    await waitFor(() => {
+      expect(screen.getByRole('slider', { name: 'Quality' })).toBeDisabled();
+    });
+  });
+
+  it('never offers to optimize 0 images when every image failed', async () => {
+    const { processor } = setUp();
+    processor.failWith = new ImageError('encode-failed', 'x');
+    await drop([photo('a.jpg'), photo('b.jpg')]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Optimize 2 images' }));
+
+    expect(await screen.findByRole('button', { name: 'Download the ZIP' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Optimize 0/ })).not.toBeInTheDocument();
+  });
+
+  it('announces the summary of a batch in the one live region (point 13)', async () => {
+    setUp({ locale: 'fr' });
+    await drop([photo('a.jpg'), photo('b.jpg')]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Optimiser 2 images' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/^2 images optimisées, .+, −90\s%$/);
+    });
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+});
+
+describe('ImageOptimizer, focus (point 12)', () => {
+  it('moves to the comparison from a line, and back to the line from the comparison', async () => {
+    setUp();
+    await drop([photo('a.jpg'), photo('b.jpg')]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Compare b.jpg' }));
+    // The comparison takes the focus, then its divider once the result is there.
+    await waitFor(() => {
+      const comparison = screen.getByRole('group', { name: 'Before and after' });
+      expect(comparison.contains(document.activeElement)).toBe(true);
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the list' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Compare b.jpg' })).toHaveFocus();
+    });
+  });
+
+  it('moves to the next line after a removal, or to "Add" after the last one', async () => {
+    setUp();
+    await drop([photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove a.jpg' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Compare b.jpg' })).toHaveFocus();
+    });
+
+    // c.jpg was the last line: one image is left, compared, and "Add images" takes the focus.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove c.jpg' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add images' })).toHaveFocus();
+    });
+  });
+
+  it('moves to the main button when the batch is cancelled', async () => {
+    const { processor } = setUp();
+    await drop([photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]);
+    processor.hold = true;
+    await userEvent.click(await screen.findByRole('button', { name: 'Optimize 3 images' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Optimize 3 images' })).toHaveFocus();
+    });
+  });
+});
+
+describe('ImageOptimizer, details', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('announces the result of one image: size and gain (point 13)', async () => {
+    setUp({ locale: 'fr' });
+
+    await drop([photo('plage-ete.jpg')]);
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/^\d+\sKo, −90\s%$/);
+    });
+  });
+
+  it('takes images pasted on a slider, but not in a text field', async () => {
+    setUp();
+    await drop([photo('a.jpg'), photo('b.jpg')]);
+    const paste = (target: Element, file: File): void => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { files: [file] } });
+      act(() => {
+        target.dispatchEvent(event);
+      });
+    };
+
+    paste(await screen.findByRole('slider', { name: 'Quality' }), photo('pasted.jpg'));
+    expect(await screen.findByText('pasted.jpg')).toBeVisible();
+
+    paste(screen.getByLabelText('Add to the end of the name'), photo('typed.jpg'));
+    expect(screen.queryByText('typed.jpg')).not.toBeInTheDocument();
+  });
+
+  it('follows a size chosen elsewhere in the "Other size…" fields (point 14)', async () => {
+    setUp({ preset: 'resize' });
+    await drop([photo('a.jpg')]);
+    expect(await screen.findByLabelText('Width')).toHaveValue('1920');
+
+    await userEvent.click(screen.getByRole('radio', { name: /1,280/ }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Width')).toHaveValue('1280');
+    });
+    expect(screen.getByLabelText('Height')).toHaveValue('960');
+  });
+
+  it('closes the drawer of a phone with Escape, back on "Settings"', async () => {
+    phoneScreen();
+    setUp();
+    await drop([photo('a.jpg')]);
+    const drawer = await screen.findByRole('region', { name: 'Settings' });
+
+    within(drawer).getByRole('slider', { name: 'Quality' }).focus();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('region', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
   });
 });

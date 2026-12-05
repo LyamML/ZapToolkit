@@ -7,6 +7,7 @@ import {
   type SizeRule,
 } from '../../engines/image/EncodeSettings';
 import type { SourceFormat } from '../../engines/image/ImageInspector';
+import { ImageLimits } from '../../engines/image/ImageLimits';
 import { ImageOutputName } from '../../engines/image/ImageOutputName';
 import type { ImageSize } from '../../engines/image/ImageSignature';
 import { OutputFormats } from '../../engines/image/OutputFormats';
@@ -15,6 +16,10 @@ import { Icon } from '../../ui/icons';
 import { numbersFor } from './format';
 import type { ImageItem, ImageOptimizerSession, OptimizerState } from './ImageOptimizerSession';
 import { FORMAT_BUTTONS, FORMAT_NAMES, SIDES, texts } from './texts';
+
+const LIMITS = ImageLimits.standard();
+/** The sizes shown in the fields: those of an image, never enlarged. */
+const PREVIEW_PLAN = { enlarge: false, maxSide: LIMITS.maxOutputSide, maxPixels: LIMITS.maxPixels };
 
 /** Formats that may hold transparent pixels: in a JPEG they get the background (A2). */
 const MAY_BE_TRANSPARENT = new Set<SourceFormat>(['png', 'webp', 'gif', 'svg', 'avif']);
@@ -55,11 +60,17 @@ export function SettingsPanel({
       OutputFormats.resolve(format, settings.format, writable).format === 'jpeg'
     );
   });
+  // Quality means nothing to PNG: greyed out only when every image concerned is written in PNG.
+  const concerned = shown === undefined ? valid : [shown];
   const writesPng =
     settings.format === 'png' ||
     (settings.format === 'keep' &&
-      reference?.image !== undefined &&
-      OutputFormats.resolve(reference.image.format, 'keep', writable).format === 'png');
+      concerned.length > 0 &&
+      concerned.every(
+        (item) =>
+          item.image !== undefined &&
+          OutputFormats.resolve(item.image.format, 'keep', writable).format === 'png',
+      ));
 
   function choose(format: FormatChoice): void {
     session.update({ format });
@@ -220,7 +231,10 @@ function QualityField({
     <div className="img-field">
       <div className="img-field-head">
         <label htmlFor={id}>{t.quality}</label>
-        <output htmlFor={id}>{numbersFor(locale).percent(quality)}</output>
+        {/* Not an <output>: that would be a second live region (the slider says its value). */}
+        <span className="img-field-value" aria-hidden="true">
+          {numbersFor(locale).percent(quality)}
+        </span>
       </div>
       <input
         id={id}
@@ -299,6 +313,19 @@ function BackgroundField({
 
 type SizeMode = 'pixels' | 'percent';
 
+/** What a size rule gives in the fields of "Other size…" for this image. */
+function fieldsFor(
+  size: SizeRule,
+  source: ImageSize | undefined,
+): { width: string; height: string; percent: string } {
+  const planned = source === undefined ? undefined : ResizePlan.plan(source, size, PREVIEW_PLAN);
+  return {
+    width: size.kind === 'exact' ? String(size.width) : planned ? String(planned.width) : '',
+    height: size.kind === 'exact' ? String(size.height) : planned ? String(planned.height) : '',
+    percent: size.kind === 'percent' ? String(size.percent) : '100',
+  };
+}
+
 /** "Other size…": pixels with a proportion lock, or a percentage (A5). */
 function OtherSize({
   size,
@@ -318,25 +345,40 @@ function OtherSize({
   const percentId = useId();
   const [mode, setMode] = useState<SizeMode>(size.kind === 'percent' ? 'percent' : 'pixels');
   const [keepRatio, setKeepRatio] = useState(size.kind === 'exact' ? size.keepRatio : true);
-  // What the current rule gives, shown in the fields until the user types his own.
-  const planned =
-    source === undefined
-      ? undefined
-      : ResizePlan.plan(source, size, { enlarge: false, maxSide: 8192, maxPixels: 50_000_000 });
-  const [width, setWidth] = useState(
-    size.kind === 'exact' ? String(size.width) : planned ? String(planned.width) : '',
-  );
-  const [height, setHeight] = useState(
-    size.kind === 'exact' ? String(size.height) : planned ? String(planned.height) : '',
-  );
-  const [percent, setPercent] = useState(size.kind === 'percent' ? String(size.percent) : '100');
+  const initial = fieldsFor(size, source);
+  const [width, setWidth] = useState(initial.width);
+  const [height, setHeight] = useState(initial.height);
+  const [percent, setPercent] = useState(initial.percent);
   const ratio = source === undefined ? undefined : source.width / source.height;
+
+  // A size chosen elsewhere (a chip, another address, another image): the fields follow it.
+  // The rules sent from here are left alone, so the field being typed in keeps its text.
+  const [sent, setSent] = useState<SizeRule | undefined>(undefined);
+  const [seen, setSeen] = useState({ size, source });
+  if (seen.size !== size || seen.source !== source) {
+    setSeen({ size, source });
+    if (size !== sent || seen.source !== source) {
+      const fields = fieldsFor(size, source);
+      setWidth(fields.width);
+      setHeight(fields.height);
+      setPercent(fields.percent);
+      setMode(size.kind === 'percent' ? 'percent' : 'pixels');
+      if (size.kind === 'exact') {
+        setKeepRatio(size.keepRatio);
+      }
+    }
+  }
+
+  function send(rule: SizeRule): void {
+    setSent(rule);
+    onChange(rule);
+  }
 
   function sendPixels(nextWidth: string, nextHeight: string, lock: boolean): void {
     const w = SettingValues.side(nextWidth);
     const h = SettingValues.side(nextHeight);
     if (w !== undefined && h !== undefined) {
-      onChange({ kind: 'exact', width: w, height: h, keepRatio: lock });
+      send({ kind: 'exact', width: w, height: h, keepRatio: lock });
     }
   }
 
@@ -366,7 +408,7 @@ function OtherSize({
     setPercent(value);
     const number = SettingValues.side(value);
     if (number !== undefined && number <= 100) {
-      onChange({ kind: 'percent', percent: number });
+      send({ kind: 'percent', percent: number });
     }
   }
 
@@ -467,7 +509,7 @@ function OtherSize({
                 ResizePlan.plan(
                   source,
                   { kind: 'percent', percent: Math.min(100, SettingValues.side(percent) ?? 100) },
-                  { enlarge: false, maxSide: 8192, maxPixels: 50_000_000 },
+                  PREVIEW_PLAN,
                 ),
               )}
               &nbsp;px

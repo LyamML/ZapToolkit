@@ -4,32 +4,35 @@ import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { ImageError } from '../../engines/image/ImageError';
 import { OutputFormats } from '../../engines/image/OutputFormats';
-import { Icon } from '../../ui/icons';
 import { saveFile } from '../../ui/saveFile';
 import { useStore } from '../../ui/store';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
 import { useNarrow } from '../../ui/useNarrow';
+import { announcementOf, statusOf } from './announcement';
 import { BatchList } from './BatchList';
 import { CompareView } from './CompareView';
 import { IMAGE_OPTIMIZER_ID } from './definition';
 import { EmptyDrop } from './EmptyDrop';
 import { numbersFor } from './format';
+import { BatchToolbar, SingleToolbar } from './ImageToolbar';
 import {
   isFresh,
-  needsRun,
   readyItems,
   shownItem,
   viewOf,
   type ImageItem,
   type ImageOptimizerSession,
-  type OptimizerState,
 } from './ImageOptimizerSession';
+import { MainButton } from './MainButton';
+import { mainButtonOf, type MainAction } from './mainAction';
 import { errorMessage } from './messages';
+import { MobileBar, MobileDrawer } from './MobileDrawer';
 import { presetFor } from './presets';
 import { NamesSection, SettingsPanel } from './SettingsPanel';
-import { ALL_SOURCES, FORMAT_NAMES, GUIDE, texts } from './texts';
+import { ALL_SOURCES, GUIDE, texts } from './texts';
+import { useFocusRequest } from './useFocusRequest';
 
 export interface ImageOptimizerProps {
   readonly alias: ToolAlias;
@@ -40,33 +43,18 @@ export interface ImageOptimizerProps {
   readonly supported: boolean;
 }
 
-/** Whether a field has the focus: Ctrl V there pastes text, not images. */
-function isEditable(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
-  );
-}
+/** Inputs where Ctrl V pastes text; a slider or a radio button does not take text. */
+const TEXT_INPUTS = new Set(['text', 'search', 'url', 'tel', 'email', 'password', 'number']);
 
-/** The sentence under the comparison: the encoder loading, the work, a failure, a remark. */
-function statusOf(state: OptimizerState, item: ImageItem, locale: 'en' | 'fr'): string {
-  const t = texts[locale];
-  if (state.preparing !== undefined) {
-    return t.status.preparing(FORMAT_NAMES[state.preparing]);
+/** Whether a text field has the focus: Ctrl V there pastes text, not images. */
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
   }
-  if (item.status === 'running') {
-    return t.status.working;
+  if (target instanceof HTMLInputElement) {
+    return TEXT_INPUTS.has(target.type);
   }
-  if (item.error !== undefined && item.status !== 'done') {
-    return errorMessage(locale, item.error);
-  }
-  if (item.result?.kept === true) {
-    return t.notes.kept;
-  }
-  if (item.result?.heavier === true) {
-    return t.notes.heavier;
-  }
-  return '';
+  return target.isContentEditable || target instanceof HTMLTextAreaElement;
 }
 
 /**
@@ -82,7 +70,6 @@ export function ImageOptimizer({
 }: ImageOptimizerProps): React.JSX.Element {
   const locale = useLocale();
   const t = texts[locale];
-  const numbers = numbersFor(locale);
   const narrow = useNarrow();
   const state = useStore(session);
   const preset = presetFor(alias.preset);
@@ -92,11 +79,13 @@ export function ImageOptimizer({
   const [exampleFailed, setExampleFailed] = useState(false);
   const [zipError, setZipError] = useState<string | undefined>();
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const root = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
+  const drawerId = useId();
   const drawerTitle = useId();
+  const focusAfter = useFocusRequest(root);
   const guide = GUIDE[locale];
 
   // Another address of the tool (search, link) keeps the page: take its settings (D-025).
@@ -126,7 +115,7 @@ export function ImageOptimizer({
     void session.add(files);
   }
 
-  // Images pasted with Ctrl V anywhere on the page but in a field (spec, point 1).
+  // Images pasted with Ctrl V anywhere on the page but in a text field (spec, point 1).
   useEffect(() => {
     function handlePaste(event: ClipboardEvent): void {
       if (isEditable(event.target)) {
@@ -163,12 +152,10 @@ export function ImageOptimizer({
     }
   }
 
-  const valid = state.items.filter((item) => item.image !== undefined);
-  const ready = readyItems(state);
-  const toRun = state.items.filter((item) => needsRun(state, item)).length;
-
   function downloadAll(): void {
     setZipError(undefined);
+    const valid = state.items.filter((item) => item.image !== undefined);
+    const ready = readyItems(state);
     if (valid.length === 1 && ready[0] !== undefined) {
       download(ready[0]); // One image: the file itself, not a ZIP of one file (A16).
       return;
@@ -180,6 +167,50 @@ export function ImageOptimizer({
         setZipError(errorMessage(locale, error));
       }
     }
+  }
+
+  function runMain(action: MainAction): void {
+    if (action === 'download') {
+      if (shown !== undefined) {
+        download(shown);
+      }
+    } else if (action === 'download-all') {
+      downloadAll();
+    } else {
+      setZipError(undefined);
+      void session.run();
+    }
+  }
+
+  /** Opens one image of the list; the focus goes to its comparison (A12). */
+  function open(id: number): void {
+    focusAfter({ kind: 'compare' });
+    session.focus(id);
+  }
+
+  /** Back to the list; the focus goes back to the line of the image. */
+  function back(id: number): void {
+    focusAfter({ kind: 'row', id });
+    session.focus(undefined);
+  }
+
+  /** Removes a file; the focus goes to the next line, or to "Add" (A9, A15). */
+  function remove(id: number): void {
+    const index = state.items.findIndex((item) => item.id === id);
+    const next = state.items[index + 1];
+    focusAfter(next === undefined ? { kind: 'add' } : { kind: 'row', id: next.id });
+    session.remove(id);
+  }
+
+  /** Stops the batch; the focus goes to the main button, enabled again (A14). */
+  function cancel(): void {
+    focusAfter({ kind: 'main' });
+    session.cancel();
+  }
+
+  function closeDrawer(): void {
+    setDrawerOpen(false);
+    settingsButton.current?.focus();
   }
 
   const fileInput = (
@@ -200,10 +231,12 @@ export function ImageOptimizer({
       }}
     />
   );
+  const pick = (): void => {
+    picker.current?.click();
+  };
 
   let toolbar: React.ReactNode = null;
   let work: React.ReactNode;
-  let mainAction: React.ReactNode = null;
   let panel: React.ReactNode = null;
 
   if (!supported) {
@@ -227,61 +260,19 @@ export function ImageOptimizer({
     );
   } else if (view === 'single' && shown !== undefined) {
     const fresh = isFresh(state, shown);
-    mainAction = (
-      <button
-        type="button"
-        className={narrow ? 'btn btn-accent img-bottom-main' : 'btn btn-accent'}
-        disabled={!fresh}
-        onClick={() => {
-          download(shown);
-        }}
-      >
-        <Icon name="download" size={18} />
-        {narrow ? t.mobile.download : t.toolbar.download}
-      </button>
-    );
     toolbar = (
-      <>
-        {state.items.length > 1 && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-small img-back"
-            onClick={() => {
-              session.focus(undefined);
-            }}
-          >
-            <Icon name="arrow-right" size={18} />
-            {t.toolbar.back}
-          </button>
-        )}
-        <span className="img-file-chip">
-          <Icon name="image" size={18} />
-          <span className="img-file-name">{shown.file.name}</span>
-          {shown.image !== undefined && (
-            <span className="img-file-size">{numbers.size(shown.image.size)}</span>
-          )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.toolbar.remove(shown.file.name)}
-            onClick={() => {
-              session.remove(shown.id);
-            }}
-          >
-            <Icon name="close" size={18} />
-          </button>
-        </span>
-        {!narrow && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => picker.current?.click()}
-          >
-            <Icon name="plus" size={18} />
-            {t.toolbar.addImages}
-          </button>
-        )}
-      </>
+      <SingleToolbar
+        item={shown}
+        canGoBack={state.items.length > 1}
+        narrow={narrow}
+        onBack={() => {
+          back(shown.id);
+        }}
+        onRemove={() => {
+          remove(shown.id);
+        }}
+        onAdd={pick}
+      />
     );
     work = (
       <CompareView
@@ -290,7 +281,6 @@ export function ImageOptimizer({
         fresh={fresh}
         status={statusOf(state, shown, locale)}
         compact={narrow}
-        quality={state.settings.quality}
       />
     );
     panel = (
@@ -309,49 +299,18 @@ export function ImageOptimizer({
       </>
     );
   } else {
-    const running = state.batch === 'running';
-    const finished = toRun === 0 && ready.length > 0;
-    mainAction = (
-      <button
-        type="button"
-        className={narrow ? 'btn btn-accent img-bottom-main' : 'btn btn-accent'}
-        disabled={running || (!finished && toRun === 0)}
-        onClick={() => {
-          if (finished) {
-            downloadAll();
-          } else {
-            setZipError(undefined);
-            void session.run();
-          }
-        }}
-      >
-        <Icon name={finished || running ? 'download' : 'shrink'} size={18} />
-        {finished || running
-          ? valid.length === 1
-            ? t.toolbar.download
-            : t.toolbar.downloadZip
-          : t.toolbar.optimize(toRun, numbers.number(toRun))}
-      </button>
-    );
-    toolbar = (
-      <button
-        type="button"
-        className="btn btn-ghost btn-small"
-        disabled={running}
-        onClick={() => picker.current?.click()}
-      >
-        <Icon name="plus" size={18} />
-        {t.toolbar.add}
-      </button>
-    );
+    toolbar = <BatchToolbar running={state.batch === 'running'} onAdd={pick} />;
     work = (
       <div className="img-batch-stage">
-        {zipError !== undefined && (
-          <p className="img-note" role="alert">
-            {zipError}
-          </p>
-        )}
-        <BatchList state={state} session={session} compact={narrow} onDownload={download} />
+        {zipError !== undefined && <p className="img-note">{zipError}</p>}
+        <BatchList
+          state={state}
+          compact={narrow}
+          onOpen={open}
+          onRemove={remove}
+          onCancel={cancel}
+          onDownload={download}
+        />
       </div>
     );
     panel = (
@@ -374,11 +333,15 @@ export function ImageOptimizer({
     );
   }
 
+  const mainAction =
+    panel === null ? null : (
+      <MainButton button={mainButtonOf(state, locale, narrow)} narrow={narrow} onClick={runMain} />
+    );
   const panelLabel = view === 'single' ? t.panel.single : t.panel.batch;
 
   return (
     <>
-      <div className="img-tool">
+      <div className="img-tool" ref={root}>
         <ToolBand
           toolId={IMAGE_OPTIMIZER_ID}
           toolName={t.toolName}
@@ -386,6 +349,10 @@ export function ImageOptimizer({
           icon="shrink"
           tint="blue"
         />
+        {/* The one live region of the tool: its text changes when there is news (spec § 6). */}
+        <p className="visually-hidden" role="status" aria-atomic="true">
+          {supported ? announcementOf(state, locale, { exampleFailed, zipError }) : ''}
+        </p>
         {fileInput}
         {panel === null ? (
           work
@@ -398,30 +365,15 @@ export function ImageOptimizer({
             <div className="img-work" {...drop.handlers}>
               {work}
               {narrow ? (
-                <section
-                  id={panelId}
-                  className="img-drawer"
-                  aria-labelledby={drawerTitle}
-                  hidden={!drawerOpen}
+                <MobileDrawer
+                  id={drawerId}
+                  titleId={drawerTitle}
+                  open={drawerOpen}
+                  closeButton={closeButton}
+                  onClose={closeDrawer}
                 >
-                  <span className="img-drawer-handle" aria-hidden="true" />
-                  <div className="img-drawer-head">
-                    <h2 id={drawerTitle}>{t.mobile.settings}</h2>
-                    <button
-                      ref={closeButton}
-                      type="button"
-                      className="icon-button"
-                      aria-label={t.mobile.close}
-                      onClick={() => {
-                        setDrawerOpen(false);
-                        settingsButton.current?.focus();
-                      }}
-                    >
-                      <Icon name="close" size={18} />
-                    </button>
-                  </div>
-                  <div className="img-drawer-body">{panel}</div>
-                </section>
+                  {panel}
+                </MobileDrawer>
               ) : (
                 <aside className="img-side" aria-label={panelLabel}>
                   {panel}
@@ -429,23 +381,17 @@ export function ImageOptimizer({
               )}
             </div>
             {narrow && (
-              <div className="img-bottom">
-                <button
-                  ref={settingsButton}
-                  type="button"
-                  className="btn btn-ghost"
-                  aria-expanded={drawerOpen}
-                  aria-controls={panelId}
-                  onClick={() => {
-                    setDrawerOpen(true);
-                    requestAnimationFrame(() => closeButton.current?.focus());
-                  }}
-                >
-                  <Icon name="sliders" size={18} />
-                  {t.mobile.settings}
-                </button>
+              <MobileBar
+                drawerId={drawerId}
+                drawerOpen={drawerOpen}
+                settingsButton={settingsButton}
+                onOpen={() => {
+                  setDrawerOpen(true);
+                  requestAnimationFrame(() => closeButton.current?.focus());
+                }}
+              >
                 {mainAction}
-              </div>
+              </MobileBar>
             )}
           </>
         )}

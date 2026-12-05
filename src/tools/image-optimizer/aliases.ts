@@ -22,7 +22,7 @@ export const IMAGE_ALIASES = [
     title: { en: 'Optimize images for the web', fr: 'Optimiser des images pour le web' },
     description: {
       en: 'WebP at 2 560 px: light images for a website.',
-      fr: 'Du WebP à 2 560 px : des images légères pour un site.',
+      fr: 'Du WebP à 2\u00a0560\u00a0px\u00a0: des images légères pour un site.',
     },
     preset: 'web',
   },
