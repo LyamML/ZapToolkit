@@ -35,6 +35,14 @@ export default defineConfig({
   build: {
     sourcemap: true,
   },
+  // The image worker loads its WebAssembly encoders with `import()`: split chunks need ES workers.
+  worker: {
+    format: 'es',
+  },
+  // jSquash finds its `.wasm` next to its own files: pre-bundling would move them (D-050).
+  optimizeDeps: {
+    exclude: ['@jsquash/avif', '@jsquash/webp'],
+  },
   preview: {
     headers: productionHeaders(),
   },

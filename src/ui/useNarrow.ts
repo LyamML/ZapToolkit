@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Below this width the tool stacks: code on top, settings in a drawer (qr-codes.css). */
+/** Below this width a tool stacks: its work on top, its settings in a drawer. */
 const NARROW = '(max-width: 719px)';
 
 function narrowQuery(): MediaQueryList | undefined {

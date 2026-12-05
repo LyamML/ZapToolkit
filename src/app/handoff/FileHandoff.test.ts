@@ -25,8 +25,18 @@ describe('toolPathFor', () => {
     expect(toolPathFor([file('a.pdf', 'application/pdf'), file('B.PDF')])).toBe('/pdf/organize');
   });
 
+  it('sends images to the image optimizer (D-050 § 3)', () => {
+    expect(
+      toolPathFor([file('photo.jpg', 'image/jpeg'), file('logo.SVG'), file('scan.heic')]),
+    ).toBe('/images/optimize');
+  });
+
   it('has no tool yet for other files', () => {
-    expect(toolPathFor([file('photo.jpg', 'image/jpeg')])).toBeUndefined();
+    expect(toolPathFor([file('data.csv', 'text/csv')])).toBeUndefined();
+  });
+
+  it('has no tool for a mix of images and PDF files', () => {
+    expect(toolPathFor([file('a.pdf'), file('b.png', 'image/png')])).toBeUndefined();
   });
 
   it('has no tool for a mix of PDF and other files', () => {

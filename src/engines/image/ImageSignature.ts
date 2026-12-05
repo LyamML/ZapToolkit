@@ -1,5 +1,8 @@
-/** Raster formats a browser decodes everywhere. SVG is left out on purpose: it can hold code. */
-export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp';
+/**
+ * Raster formats the browser decodes itself (AVIF: every current browser). SVG is left out on
+ * purpose: it is text that can hold code, read apart by `SvgSignature`.
+ */
+export type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif' | 'bmp' | 'avif';
 
 export interface ImageSize {
   readonly width: number;
@@ -33,6 +36,13 @@ const GIF89 = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
 const BMP = [0x42, 0x4d];
 const RIFF = [0x52, 0x49, 0x46, 0x46];
 const WEBP = [0x57, 0x45, 0x42, 0x50];
+
+/** ISO-BMFF brands (the `ftyp` box) of an AVIF image or sequence. */
+const AVIF_BRANDS = new Set(['avif', 'avis']);
+/** Brands of a HEIC / HEIF photo (iPhone), which only Safari decodes: refused by name. */
+const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis']);
+/** Generic HEIF brands: a HEIC when no AVIF brand is there. */
+const HEIF_BRANDS = new Set(['mif1', 'msf1']);
 
 /** JPEG start-of-frame markers: C0 to CF, except DHT (C4), JPG (C8) and DAC (CC). */
 const NOT_FRAMES = new Set([0xc4, 0xc8, 0xcc]);
@@ -134,6 +144,115 @@ async function jpegSizeIn(source: ByteSource, head: Uint8Array): Promise<ImageSi
   return undefined;
 }
 
+/** The brands of an ISO-BMFF file (AVIF, HEIC, MP4…): major first, then compatible ones. */
+function ftypBrands(bytes: Uint8Array): string[] {
+  const read = new Reader(bytes);
+  const boxSize = read.uint32be(0) ?? 0;
+  if (!startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4) || boxSize < 16) {
+    return [];
+  }
+  const end = Math.min(boxSize, bytes.length);
+  const brands = [String.fromCharCode(...bytes.slice(8, 12))];
+  for (let offset = 16; offset + 4 <= end; offset += 4) {
+    brands.push(String.fromCharCode(...bytes.slice(offset, offset + 4)));
+  }
+  return brands;
+}
+
+/** An ISO-BMFF box: its type, where its content starts and where it ends. */
+interface IsoBox {
+  readonly type: string;
+  readonly body: number;
+  readonly end: number;
+}
+
+/** The box at `offset`, or `undefined` when it is malformed or runs past `limit`. */
+function boxAt(bytes: Uint8Array, offset: number, limit: number): IsoBox | undefined {
+  const read = new Reader(bytes);
+  const declared = read.uint32be(offset);
+  if (declared === undefined || offset + 8 > limit) {
+    return undefined;
+  }
+  let header = 8;
+  let length = declared;
+  if (declared === 1) {
+    // A 64-bit size: anything past 4 GB cannot be in the head anyway.
+    const high = read.uint32be(offset + 8);
+    const low = read.uint32be(offset + 12);
+    if (high !== 0 || low === undefined) {
+      return undefined;
+    }
+    header = 16;
+    length = low;
+  } else if (declared === 0) {
+    length = limit - offset; // Up to the end of the parent.
+  }
+  if (length < header || offset + length > limit) {
+    return undefined;
+  }
+  const type = String.fromCharCode(...bytes.slice(offset + 4, offset + 8));
+  return { type, body: offset + header, end: offset + length };
+}
+
+/** The boxes between `start` and `end`, in order; `undefined` when one is broken. */
+function isoBoxes(bytes: Uint8Array, start: number, end: number): IsoBox[] | undefined {
+  const found: IsoBox[] = [];
+  for (let offset = start; offset < end;) {
+    const box = boxAt(bytes, offset, end);
+    if (box === undefined) {
+      return undefined;
+    }
+    found.push(box);
+    offset = box.end;
+  }
+  return found;
+}
+
+/** The first box of a type among `boxes`, read inside; `undefined` when missing or broken. */
+function childrenOf(
+  bytes: Uint8Array,
+  boxes: readonly IsoBox[] | undefined,
+  type: string,
+  fullBox = false,
+): IsoBox[] | undefined {
+  const parent = boxes?.find((candidate) => candidate.type === type);
+  return parent && isoBoxes(bytes, parent.body + (fullBox ? 4 : 0), parent.end);
+}
+
+/**
+ * The size of an AVIF, from the `ispe` (image spatial extent) properties found where the
+ * format puts them: `meta` → `iprp` → `ipco`. A file may hold several (thumbnail, alpha
+ * plane): the largest counts, so a bomb cannot hide behind a small thumbnail. When `meta`
+ * runs past the head read, the size is unknown and the image is refused as unreadable.
+ */
+function avifSize(bytes: Uint8Array, read: Reader): ImageSize | undefined {
+  const top: IsoBox[] = [];
+  // The top level is read up to `meta`: the media data after it may run past the head.
+  for (let offset = 0; top.at(-1)?.type !== 'meta';) {
+    const box = boxAt(bytes, offset, bytes.length);
+    if (box === undefined) {
+      return undefined;
+    }
+    top.push(box);
+    offset = box.end;
+  }
+  const ipco = childrenOf(
+    bytes,
+    childrenOf(bytes, childrenOf(bytes, top, 'meta', true), 'iprp'),
+    'ipco',
+  );
+  let largest: ImageSize | undefined;
+  for (const box of ipco ?? []) {
+    if (box.type === 'ispe') {
+      const found = size(read.uint32be(box.body + 4), read.uint32be(box.body + 8));
+      if (found && (!largest || found.width * found.height > largest.width * largest.height)) {
+        largest = found;
+      }
+    }
+  }
+  return largest;
+}
+
 function webpSize(bytes: Uint8Array, read: Reader): ImageSize | undefined {
   const chunk = String.fromCharCode(...bytes.slice(12, 16));
   switch (chunk) {
@@ -183,7 +302,19 @@ export const ImageSignature = {
     if (startsWith(bytes, BMP) && bytes.length >= 26) {
       return 'bmp';
     }
+    if (ftypBrands(bytes).some((brand) => AVIF_BRANDS.has(brand))) {
+      return 'avif';
+    }
     return undefined;
+  },
+
+  /** A HEIC / HEIF photo: not decoded by Zap (D-050), recognised to be refused clearly. */
+  isHeic(bytes: Uint8Array): boolean {
+    const brands = ftypBrands(bytes);
+    if (brands.some((brand) => AVIF_BRANDS.has(brand))) {
+      return false;
+    }
+    return brands.some((brand) => HEIC_BRANDS.has(brand) || HEIF_BRANDS.has(brand));
   },
 
   /** Width and height announced by the header, or `undefined` when it cannot be read. */
@@ -202,6 +333,8 @@ export const ImageSignature = {
       }
       case 'webp':
         return webpSize(bytes, read);
+      case 'avif':
+        return avifSize(bytes, read);
       case undefined:
         return undefined;
     }

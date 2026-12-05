@@ -179,7 +179,8 @@ export const catalog = new Catalog([
           fr: 'Alléger une image, changer son format, sa taille.',
         }, // provisional
         'shrink',
-        'image-compress image-optimizer image-convert image-resize batch-resize batch-convert batch-compress batch-images jpg-to-png png-to-jpg jpg-to-webp png-to-webp webp-to-jpg webp-to-png avif-to-jpg avif-to-png bmp-to-png gif-to-png svg-to-png',
+        'image-compress image-optimizer image-convert image-resize batch-resize batch-convert batch-compress batch-images jpg-to-png png-to-jpg jpg-to-webp png-to-webp webp-to-jpg webp-to-png avif-to-jpg avif-to-png bmp-to-png gif-to-png svg-to-png compresser redimensionner convertir',
+        '/images/optimize',
       ),
       tool(
         'image-crop',

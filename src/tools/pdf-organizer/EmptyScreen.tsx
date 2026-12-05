@@ -1,7 +1,7 @@
 import { defineMessages, useMessages } from '../../app/i18n/translations';
 import { Icon, type IconName } from '../../ui/icons';
 import { FileInput } from './FileInput';
-import { useFileDrop } from './useFileDrop';
+import { useFileDrop } from '../../ui/useFileDrop';
 
 const messages = defineMessages({
   en: {
