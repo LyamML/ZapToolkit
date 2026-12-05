@@ -265,53 +265,50 @@
   gap: 22px;
 }
 
-.catalog-head {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
 .catalog-title {
   font-size: 30px;
 }
 
-.families {
+/* Page of one family (D-033): same width and tiles as the home page. */
+.category-page {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 40px 32px 48px;
+  font-size: 15px;
+}
+
+.breadcrumb {
+  display: flex;
   gap: 8px;
-}
-
-.pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--zap-surface);
-  color: var(--zap-ink);
-  box-shadow: inset 0 0 0 1px var(--zap-line);
+  color: var(--zap-muted);
   font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
 }
 
-/* 44 px tall hit area; the 8 px gap keeps neighbours apart. */
-.pill::after {
-  position: absolute;
-  inset: -2px 0;
-  content: '';
+.breadcrumb a {
+  color: var(--zap-muted);
 }
 
-.pill:hover {
-  box-shadow: inset 0 0 0 1px var(--zap-ink);
+.breadcrumb a:hover {
+  color: var(--zap-ink);
 }
 
-.pill.is-current {
-  background: var(--zap-ink);
-  color: var(--zap-on-ink);
-  box-shadow: none;
+.category-page-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.category-page-title {
+  margin: 0;
+  font-size: 40px;
+}
+
+.category-page-count {
+  margin: 0 0 10px;
+  color: var(--zap-muted);
 }
 
 .categories {
@@ -446,7 +443,7 @@ a.tile:hover,
   line-height: 1.3;
 }
 
-/* Favourite star of a tile: shown on hover and focus, always once the tool is a favourite. */
+/* Favourite star of a tile (D-033): always shown, the star alone, on a 44 px target. */
 .favorite-toggle-tile {
   position: absolute;
   top: 2px;
@@ -456,29 +453,16 @@ a.tile:hover,
   justify-content: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   border: 0;
   border-radius: 12px;
   background: transparent;
   color: var(--zap-ink);
   cursor: pointer;
-  opacity: 0;
 }
 
-.tile-wrap:hover .favorite-toggle-tile,
-.favorite-toggle-tile:focus-visible,
-.favorite-toggle-tile[aria-pressed='true'] {
-  opacity: 1;
-}
-
-.favorite-toggle-tile:hover {
-  background: var(--zap-bg);
-}
-
-/* Touch screens have no hover: the star stays visible. */
-@media (hover: none) {
-  .favorite-toggle-tile {
-    opacity: 1;
-  }
+.favorite-toggle-tile:not([aria-pressed='true']):hover svg {
+  fill: var(--zap-tint);
 }
 
 /* Family tints, after the tiles so a "see all" tile takes its family colour. */
@@ -532,6 +516,14 @@ a.tile:hover,
   .home-page {
     gap: 40px;
     padding: 24px 16px 40px;
+  }
+
+  .category-page {
+    padding: 24px 16px 40px;
+  }
+
+  .category-page-title {
+    font-size: 32px;
   }
 
   .home-title {

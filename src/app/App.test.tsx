@@ -34,6 +34,7 @@ const registry = new ToolRegistry([
 const catalog = new Catalog([
   {
     id: 'pdf',
+    path: '/pdf',
     name: 'PDF',
     icon: 'file',
     tint: 'coral',
@@ -141,35 +142,26 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument();
   });
 
-  it('searches every tool with the header search, hidden ones and aliases included', async () => {
+  it('opens the page of a family from its "see all" tile', async () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.type(screen.getByRole('searchbox', { name: 'Chercher un outil' }), 'sign');
+    await user.click(screen.getByRole('link', { name: /Voir les 3 outils PDF/ }));
 
+    expect(window.location.pathname).toBe('/pdf');
+    expect(screen.getByRole('heading', { level: 1, name: 'PDF' })).toBeInTheDocument();
     expect(screen.getByText('Signer un PDF')).toBeInTheDocument();
-    expect(screen.queryByText('Tamponner un PDF')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Outil de test' })).not.toBeInTheDocument();
+    expect(document.title).toBe('PDF – zap');
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
-  it('shows every tool of a family from its pill, then all families again', async () => {
-    const user = userEvent.setup();
+  it('opens the page of a family from its address', () => {
+    window.history.replaceState(null, '', '/pdf');
+
     renderApp();
-    const families = screen.getByRole('navigation', { name: 'Familles' });
-    expect(screen.queryByText('Signer un PDF')).not.toBeInTheDocument();
 
-    await user.click(within(families).getByRole('link', { name: 'PDF' }));
-
-    expect(window.location.search).toBe('?famille=pdf');
-    expect(screen.getByText('Signer un PDF')).toBeInTheDocument();
-    expect(within(families).getByRole('link', { name: 'PDF' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByRole('heading', { level: 2, name: 'Tous les outils' })).toHaveFocus();
-
-    await user.click(within(families).getByRole('link', { name: 'Tout' }));
-    expect(screen.queryByText('Signer un PDF')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Accueil' })).toHaveAttribute('href', '/');
   });
 
   it('adds a tool to the favourites from its tile', async () => {
@@ -188,7 +180,7 @@ describe('App', () => {
     renderApp();
     const footer = screen.getByRole('contentinfo');
 
-    expect(footer).toHaveTextContent('Zap, une boîte à outils faite par LyamML.');
+    expect(footer).toHaveTextContent(/^Zap, une boîte à outils faite par LyamML(?!\.)/);
     expect(within(footer).getByRole('link', { name: 'LyamML' })).toHaveAttribute(
       'href',
       'https://lyamml.fr',
@@ -202,25 +194,58 @@ describe('App', () => {
     expect(document.title).toBe('Raccourcis clavier – zap');
   });
 
-  it('goes back home to show the results when searching from a tool page', async () => {
+  it('searches every tool in a palette opened from the header', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    const trigger = screen.getByRole('button', { name: 'Chercher un outil ou un format' });
+
+    await user.click(trigger);
+    await user.type(screen.getByRole('combobox', { name: 'Chercher un outil' }), 'sign');
+
+    expect(screen.getByRole('dialog', { name: 'Chercher un outil' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Signer un PDF/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Tamponner/ })).not.toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('starts the search with the key typed on the header field', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    screen.getByRole('button', { name: 'Chercher un outil ou un format' }).focus();
+
+    await user.keyboard('t');
+
+    expect(screen.getByRole('combobox', { name: 'Chercher un outil' })).toHaveValue('t');
+  });
+
+  it('opens a tool from the palette and leaves the page where it was', async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, '', '/nulle-part');
     renderApp();
-    const search = screen.getByRole('searchbox', { name: 'Chercher un outil' });
 
-    await user.type(search, 'tam');
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    await user.type(screen.getByRole('combobox', { name: 'Chercher un outil' }), 'test{Enter}');
 
-    expect(window.location.pathname).toBe('/');
-    expect(search).toHaveFocus();
-    expect(search).toHaveValue('tam');
+    expect(window.location.pathname).toBe('/test/outil');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Outil de test' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
   });
 
-  it('focuses the search with Ctrl K', () => {
+  it('opens the search palette with Ctrl K, once', () => {
     renderApp();
 
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(document, { key: 'K', metaKey: true });
 
-    expect(screen.getByRole('searchbox', { name: 'Chercher un outil' })).toHaveFocus();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Chercher un outil' })).toHaveFocus();
   });
 
   it('switches to the dark theme and remembers it', async () => {

@@ -4,6 +4,7 @@ import type { CatalogCategory } from './Catalog';
 export function pdfCategory(overrides: Partial<CatalogCategory> = {}): CatalogCategory {
   return {
     id: 'pdf',
+    path: '/pdf',
     name: 'PDF',
     icon: 'file',
     tint: 'coral',

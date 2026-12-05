@@ -1,6 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { useMockupFavorites } from './fixtures/mockupFavorites';
+
+/** Ctrl K works once the page is drawn: before that, React has not set its listener. */
+async function openHome(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+}
 
 test('home page asks what to do with a file', async ({ page }) => {
   await page.goto('/');
@@ -83,36 +89,84 @@ test('the theme button switches to dark and the choice survives a reload', async
   await expect(page.getByRole('button', { name: 'Passer en mode clair' })).toBeVisible();
 });
 
-test('the search reaches every tool, by name or by a former page name', async ({ page }) => {
+test('the search palette reaches every tool, by name or by a former page name', async ({
+  page,
+}) => {
   await page.goto('/');
-  const search = page.getByRole('searchbox', { name: 'Chercher un outil' });
+  const trigger = page.getByRole('button', { name: 'Chercher un outil ou un format' });
 
-  await search.fill('gitignore');
-  await expect(page.getByText('Générateur de .gitignore')).toBeVisible();
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Chercher un outil' });
+  const field = dialog.getByRole('combobox', { name: 'Chercher un outil' });
+  await expect(field).toBeFocused();
 
-  await search.fill('jpg to webp');
-  await expect(page.getByText('Optimiser et convertir')).toBeVisible();
+  await field.fill('gitignore');
+  await expect(dialog.getByRole('option')).toHaveText([/Générateur de \.gitignore\s*bientôt/]);
 
-  await search.fill('xyz');
-  await expect(page.getByText('Aucun outil ne correspond à « xyz ».')).toBeVisible();
+  await field.fill('jpg to webp');
+  await expect(dialog.getByRole('option', { name: /Optimiser et convertir/ })).toBeVisible();
+
+  await field.fill('xyz');
+  await expect(dialog.getByText('Aucun outil ne correspond à « xyz ».')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
-test('"see all" shows every tool of the family', async ({ page }) => {
+test('Ctrl K, the arrows and Enter open a tool from the palette', async ({ page }) => {
+  await openHome(page);
+
+  await page.keyboard.press('Control+k');
+  const field = page.getByRole('combobox', { name: 'Chercher un outil' });
+  await field.fill('pdf');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('option', { selected: true })).toHaveText(/Organiseur PDF/);
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(/\/pdf\/organiser$/);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1, name: 'Organiser un PDF' })).toBeVisible();
+});
+
+test('the palette keeps the focus inside while open', async ({ page }) => {
+  await openHome(page);
+  await page.keyboard.press('Control+k');
+
+  const focusInside = page.getByRole('dialog').locator(':focus');
+  for (let press = 0; press < 4; press += 1) {
+    await page.keyboard.press('Tab');
+    await expect(focusInside).toHaveCount(1);
+  }
+});
+
+test('"see all" opens the page of the family', async ({ page }) => {
   await page.goto('/');
 
   await page.getByRole('link', { name: '+8 Voir les 13 outils PDF →' }).click();
 
-  await expect(page).toHaveURL(/\?famille=pdf$/);
+  await expect(page).toHaveURL(/\/pdf$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'PDF' })).toBeVisible();
   await expect(page.getByText('Signer un PDF')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'Tous les outils' })).toBeFocused();
+  await expect(page).toHaveTitle('PDF – zap');
+});
+
+test('a family page opens from its address', async ({ page }) => {
+  await page.goto('/donnees');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Données' })).toBeVisible();
+  await expect(page.getByText('6 outils')).toBeVisible();
 });
 
 test('the star of a tile adds the tool to the favourites', async ({ page }) => {
   await page.goto('/');
   const pdf = page.getByRole('region', { name: 'PDF' });
+  const star = pdf.getByRole('button', { name: 'Ajouter Organiseur PDF aux favoris' });
 
-  await pdf.getByRole('link', { name: 'Organiseur PDF' }).hover();
-  await pdf.getByRole('button', { name: 'Ajouter Organiseur PDF aux favoris' }).click();
+  // Always shown, not only on hover (D-033).
+  await expect(star).toBeVisible();
+  await star.click();
 
   const favorites = page.getByRole('complementary', { name: 'Tes favoris' });
   await expect(favorites.getByRole('link', { name: /Organiseur PDF/ })).toBeVisible();

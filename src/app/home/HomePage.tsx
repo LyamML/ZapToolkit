@@ -9,21 +9,11 @@ import { ToolCatalog } from './ToolCatalog';
 interface HomePageProps {
   readonly catalog: Catalog;
   readonly favorites: FavoritesStore;
-  /** What the header search field holds: it filters the tool tiles. */
-  readonly query: string;
-  /** Family shown in full (`?famille=`), or null. */
-  readonly family: string | null;
   readonly onFiles: (files: File[]) => string | undefined;
 }
 
 /** The home page (D-031): drop zone, favourites, then every tool by family. */
-export function HomePage({
-  catalog,
-  favorites,
-  query,
-  family,
-  onFiles,
-}: HomePageProps): React.JSX.Element {
+export function HomePage({ catalog, favorites, onFiles }: HomePageProps): React.JSX.Element {
   const subscribe = useCallback(
     (listener: () => void) => favorites.subscribe(listener),
     [favorites],
@@ -49,7 +39,7 @@ export function HomePage({
           }}
         />
       </div>
-      <ToolCatalog catalog={catalog} query={query} family={family} />
+      <ToolCatalog catalog={catalog} />
     </div>
   );
 }
