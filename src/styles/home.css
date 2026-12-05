@@ -795,97 +795,6 @@ a.small-card-all:hover {
   border-radius: 9px;
 }
 
-/* Page of one family (D-033) */
-.category-page {
-  gap: 14px;
-}
-
-.category-page-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.category-page-title {
-  font-size: clamp(30px, 2.4vw, 42px);
-}
-
-.category-page-count {
-  margin: 0 0 10px;
-  color: var(--zap-muted);
-}
-
-/* Tiles of a family page */
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--zap-line);
-  border-radius: 14px;
-  background: var(--zap-surface);
-  color: var(--zap-ink);
-  text-decoration: none;
-  transition: transform 0.12s;
-}
-
-.tile:is(a):hover,
-.tile-wrap:hover .tile {
-  border-color: var(--zap-ink);
-  box-shadow: var(--zap-shadow-lift);
-}
-
-.tile-wrap:hover {
-  transform: translateY(-2px);
-}
-
-/* A built tool: the link fills the cell, its star sits in the top-right corner. */
-.tile-wrap {
-  position: relative;
-  display: flex;
-  transition: transform 0.12s;
-}
-
-.tile-wrap > .tile {
-  flex: 1;
-  min-width: 0;
-}
-
-/* A tool not built yet: same tile, not a link, with a quiet mention. */
-.tile.is-soon {
-  position: relative;
-}
-
-.tile-soon {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  display: flex;
-  align-items: center;
-  height: 40px;
-  color: var(--zap-muted);
-  font-size: 12px;
-}
-
-.tile-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tile-name strong {
-  font-size: 15px;
-  line-height: 1.25;
-}
-
 /* Favourite star of a tile (D-033): always shown, the star alone, on a 44 px target. */
 .favorite-toggle-tile {
   position: absolute;
@@ -931,8 +840,7 @@ a.small-card-all:hover {
 
 /* No movement for people who asked for less. */
 @media (prefers-reduced-motion: reduce) {
-  a:is(.quick-card, .family-card, .featured-card, .small-card):hover,
-  .tile-wrap:hover {
+  a:is(.quick-card, .family-card, .featured-card, .small-card):hover {
     transform: none;
   }
 }
@@ -1003,9 +911,5 @@ a.small-card-all:hover {
   .how-main,
   .showcase-filled {
     padding: 24px;
-  }
-
-  .tile-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

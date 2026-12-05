@@ -1,6 +1,12 @@
 import { toolRegistry } from '../../tools';
 import { catalog } from '../catalog/catalogData';
-import { DESCRIPTIONS, MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, SHOWCASES } from './homeContent';
+import {
+  SMALL_CARDS_WITHOUT_LINE,
+  MOST_USED,
+  PRIVACY_TOOLS,
+  QUICK_ACCESS,
+  SHOWCASES,
+} from './homeContent';
 
 describe('home page content', () => {
   const ids = [
@@ -8,7 +14,7 @@ describe('home page content', () => {
     ...PRIVACY_TOOLS,
     ...MOST_USED.map((item) => item.tool),
     ...SHOWCASES.flatMap((showcase) => [...showcase.featured, ...showcase.others]),
-    ...Object.keys(DESCRIPTIONS),
+    ...SMALL_CARDS_WITHOUT_LINE,
   ];
 
   it.each(ids)('names a tool of the catalogue: %s', (id) => {
@@ -18,12 +24,6 @@ describe('home page content', () => {
   it('puts forward families of the catalogue only', () => {
     for (const showcase of SHOWCASES) {
       expect(catalog.findCategory(showcase.family)).toBeDefined();
-    }
-  });
-
-  it('describes every tool of the privacy panel and the large showcase cards', () => {
-    for (const id of [...PRIVACY_TOOLS, ...SHOWCASES.flatMap((showcase) => showcase.featured)]) {
-      expect(DESCRIPTIONS[id]).toBeDefined();
     }
   });
 

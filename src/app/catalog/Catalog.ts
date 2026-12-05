@@ -9,6 +9,11 @@ export interface CatalogTool {
   readonly id: string;
   /** Name in each language (D-042). Names marked provisional in catalogData.ts await review. */
   readonly name: LocalText;
+  /**
+   * What the tool does, in one short sentence per language (D-048), shown under its name.
+   * Sentences marked provisional in catalogData.ts await review.
+   */
+  readonly summary: LocalText;
   readonly icon: IconName;
   /** Other names of the tool: the Jellykit pages it absorbs (D-025), found by the search. */
   readonly aliases: readonly string[];
@@ -21,6 +26,10 @@ export interface CatalogCategory {
   /** Address of the family's page, in English (D-033, D-042): `/pdf`, `/data`… */
   readonly path: string;
   readonly name: LocalText;
+  /** Title of the family's page: "PDF tools" (D-048). */
+  readonly title: LocalText;
+  /** The line under that title, in the tinted band of the page (D-048). */
+  readonly summary: LocalText;
   readonly icon: IconName;
   readonly tint: Tint;
   /** How many of the first tools the home page shows; the others hide behind "+N". */

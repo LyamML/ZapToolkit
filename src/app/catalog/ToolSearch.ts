@@ -1,16 +1,6 @@
 import { LOCALES, type LocalText } from '../i18n/Locale';
 import type { Catalog, CatalogEntry } from './Catalog';
-
-/** Lower case, without accents, dashes read as spaces: "Éditeur" and "jpg-to-png" become searchable. */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import { fold } from './fold';
 
 interface IndexedEntry {
   readonly entry: CatalogEntry;

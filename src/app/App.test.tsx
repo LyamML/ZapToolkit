@@ -55,6 +55,8 @@ const catalog = new Catalog([
     id: 'pdf',
     path: '/pdf',
     name: { en: 'PDF', fr: 'PDF' },
+    title: { en: 'PDF tools', fr: 'Outils PDF' },
+    summary: { en: 'Tools for the tests.', fr: 'Des outils pour les tests.' },
     icon: 'file',
     tint: 'coral',
     shownOnHome: 2,
@@ -62,6 +64,7 @@ const catalog = new Catalog([
       {
         id: 'fake',
         name: { en: 'Test tool', fr: 'Outil de test' },
+        summary: { en: 'Does nothing, for the tests.', fr: 'Ne fait rien, pour les tests.' },
         icon: 'organize',
         aliases: ['fake'],
         path: '/test/tool',
@@ -69,12 +72,20 @@ const catalog = new Catalog([
       {
         id: 'pdf-stamp',
         name: { en: 'Stamp a PDF', fr: 'Tamponner un PDF' },
+        summary: {
+          en: 'Watermark, page numbers, header, date.',
+          fr: 'Filigrane, numéros de page, en-tête, date.',
+        },
         icon: 'stamp',
         aliases: ['pdf-watermark'],
       },
       {
         id: 'pdf-sign',
         name: { en: 'Sign a PDF', fr: 'Signer un PDF' },
+        summary: {
+          en: 'Draw or type a signature, then place it.',
+          fr: 'Dessiner ou taper une signature, puis la placer.',
+        },
         icon: 'file',
         aliases: ['pdf-sign'],
       },
@@ -210,8 +221,10 @@ describe('App', () => {
     await user.click(within(families).getByRole('link', { name: /PDF/ }));
 
     expect(window.location.pathname).toBe('/pdf');
-    expect(screen.getByRole('heading', { level: 1, name: 'PDF' })).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByText('Sign a PDF')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'PDF tools' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Coming soon' }),
+    ).toBeInTheDocument();
     expect(document.title).toBe('PDF – zap');
     expect(screen.getByRole('main')).toHaveFocus();
   });
@@ -264,7 +277,12 @@ describe('App', () => {
     window.history.replaceState(null, '', '/pdf');
     const { favorites } = renderApp();
 
-    await user.click(screen.getByRole('button', { name: 'Add Test tool to favorites' }));
+    // The tool is both featured and in the grid: either star does.
+    const [star] = screen.getAllByRole('button', { name: 'Add Test tool to favorites' });
+    await user.click(star ?? document.body);
+    expect(screen.getAllByRole('button', { name: 'Remove Test tool from favorites' })).toHaveLength(
+      2,
+    );
     await user.click(within(trail()).getByRole('link', { name: 'Home' }));
 
     expect(favorites.has('fake')).toBe(true);
