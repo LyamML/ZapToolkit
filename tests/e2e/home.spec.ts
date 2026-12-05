@@ -479,3 +479,23 @@ test('on a phone, the settings carry the links of the sidebar (D-049)', async ({
   await more.getByRole('link', { name: 'Shortcuts' }).click();
   await expect(page).toHaveURL(/\/keyboard-shortcuts$/);
 });
+
+test('on a phone, the tool band keeps the star on screen, the name cut short', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Only narrow screens run short of room.');
+  const width = page.viewportSize()?.width ?? 0;
+  for (const [path, name] of [
+    ['/pdf/organize', 'Organize PDF'],
+    ['/everyday/qr-code', 'QR codes'],
+  ] as const) {
+    await page.goto(path);
+    const title = page.getByRole('heading', { level: 1, name });
+    await expect(title).toBeVisible();
+    const star = page.getByRole('button', { name: 'Add to favorites' });
+    await expect(star).toBeInViewport({ ratio: 1 });
+    const box = await title.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  }
+});
