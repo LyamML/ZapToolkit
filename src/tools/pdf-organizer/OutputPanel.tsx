@@ -6,6 +6,7 @@ import type { PageSequence } from '../../engines/pdf/PageSequence';
 import { Icon } from '../../ui/icons';
 import type { DragControl } from './dragging';
 import { plural } from './format';
+import { PagePicker } from './PagePicker';
 import { PageThumbnail } from './PageThumbnail';
 import type { PdfOrganizerSession, SourceInfo } from './PdfOrganizerSession';
 import type { ThumbnailRenderer } from './thumbnails';
@@ -17,8 +18,8 @@ interface OutputPanelProps {
   readonly selection: PageSelection;
   readonly thumbnails: ThumbnailRenderer;
   readonly drag: DragControl;
-  /** "Garder" next to the actions on the selected pages (extract). */
-  readonly keepSelection: boolean;
+  /** Selects the typed pages; returns the error to show next to the field, if any. */
+  readonly onSelectPages: (input: string) => string | undefined;
   /** Shown between the title and the pages, e.g. the split form. */
   readonly children?: ReactNode;
 }
@@ -31,7 +32,7 @@ export function OutputPanel({
   selection,
   thumbnails,
   drag,
-  keepSelection,
+  onSelectPages,
   children,
 }: OutputPanelProps): React.JSX.Element {
   const titleId = useId();
@@ -173,17 +174,16 @@ export function OutputPanel({
                 <Icon name="copy" size={15} />
                 Dupliquer
               </button>
-              {keepSelection && (
-                <button
-                  type="button"
-                  className="outline-button"
-                  onClick={() => {
-                    session.keepSelected();
-                  }}
-                >
-                  Garder
-                </button>
-              )}
+              <button
+                type="button"
+                className="outline-button"
+                onClick={() => {
+                  session.keepSelected();
+                }}
+              >
+                <Icon name="check" size={15} />
+                Garder seulement
+              </button>
               <button
                 type="button"
                 className="outline-button"
@@ -200,6 +200,7 @@ export function OutputPanel({
         <span className="output-hint">Glisse les pages, ou Alt + flèches</span>
       </div>
       {children}
+      {!sequence.isEmpty && <PagePicker onSelect={onSelectPages} />}
       {sequence.isEmpty ? (
         // An empty list still takes the pages dragged from the files.
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions

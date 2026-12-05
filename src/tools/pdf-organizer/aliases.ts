@@ -4,12 +4,12 @@ import type { OrganizerPresetName } from './presets';
 /** An alias whose preset is checked by the compiler: a typo does not build. */
 export type OrganizerAlias = ToolAlias & { readonly preset: OrganizerPresetName };
 
-/** The entry points of the organiser, in the order of the tabs under its title. */
+/** The entry points of the organiser: addresses and search entries, all on the same screen. */
 export const ORGANIZER_ALIASES = [
   {
     slug: 'pdf-organizer',
     path: '/pdf/organiser',
-    title: 'Organiser un PDF',
+    title: 'Réorganiser un PDF',
     description: 'Assemble un nouveau PDF à partir des pages de tes fichiers.',
     preset: 'organize',
   },

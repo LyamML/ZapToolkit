@@ -13,6 +13,9 @@ interface ActionBarProps {
   readonly onRedo: () => void;
   /** Content of the "Plus d'options" panel. */
   readonly options: ReactNode;
+  /** "Découper en plusieurs fichiers": opens or closes the split choices (D-039). */
+  readonly splitting: boolean;
+  readonly onToggleSplit: () => void;
   readonly primaryLabel: string;
   readonly primaryDisabled: boolean;
   /** Id of a form the main button submits (the split form), instead of `onPrimary`. */
@@ -50,6 +53,15 @@ export function ActionBar(props: ActionBarProps): React.JSX.Element {
           </button>
         </span>
         <MoreOptions>{props.options}</MoreOptions>
+        <button
+          type="button"
+          className="outline-button outline-button-large"
+          aria-pressed={props.splitting}
+          onClick={props.onToggleSplit}
+        >
+          <Icon name="scissors" size={17} />
+          Découper en plusieurs fichiers
+        </button>
         <button
           type={props.primaryForm === undefined ? 'button' : 'submit'}
           form={props.primaryForm}

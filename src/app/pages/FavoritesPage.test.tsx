@@ -29,7 +29,7 @@ describe('FavoritesPage', () => {
     favorites.add('pdf-organizer', new Date(Date.now() - 24 * 60 * 60 * 1000));
     renderFavorites(favorites);
 
-    const link = screen.getByRole('link', { name: /Organiseur PDF/ });
+    const link = screen.getByRole('link', { name: /Réorganiser PDF/ });
     expect(link).toHaveAttribute('href', '/pdf/organiser');
     expect(link).toHaveTextContent('hier');
   });
@@ -57,7 +57,7 @@ describe('FavoritesPage', () => {
     renderFavorites(favorites);
 
     await user.click(screen.getByRole('button', { name: 'Modifier' }));
-    await user.click(screen.getByRole('button', { name: 'Retirer Organiseur PDF des favoris' }));
+    await user.click(screen.getByRole('button', { name: 'Retirer Réorganiser PDF des favoris' }));
 
     expect(screen.queryByRole('button', { name: 'Terminé' })).not.toBeInTheDocument();
     expect(screen.getByText(/^Aucun favori pour l’instant/)).toBeInTheDocument();

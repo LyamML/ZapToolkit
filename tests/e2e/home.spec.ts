@@ -48,13 +48,13 @@ test('the favourites panel lists the last favourites, a link once built', async 
   const favorites = page.getByRole('region', { name: 'Tes favoris' });
 
   await expect(favorites.getByRole('listitem')).toHaveText([
-    /Organiseur PDF/,
+    /Réorganiser PDF/,
     /Optimiser et convertir/,
     /QR codes/,
     /Atelier JSON/,
     /Convertisseur de dates/,
   ]);
-  await expect(favorites.getByRole('link', { name: /Organiseur PDF/ })).toBeVisible();
+  await expect(favorites.getByRole('link', { name: /Réorganiser PDF/ })).toBeVisible();
   await expect(favorites.getByRole('link', { name: 'Les 5 →' })).toHaveAttribute(
     'href',
     '/favoris',
@@ -87,11 +87,11 @@ test('a quick access card opens its tool without reloading the page', async ({ p
 
   await page
     .getByRole('region', { name: 'Accès rapide' })
-    .getByRole('link', { name: 'Organiseur PDF' })
+    .getByRole('link', { name: 'Réorganiser PDF' })
     .click();
 
   await expect(page).toHaveURL(/\/pdf\/organiser$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Réorganiser PDF' })).toBeVisible();
   expect(await page.evaluate(() => (globalThis as unknown as { marker?: boolean }).marker)).toBe(
     true,
   );
@@ -209,12 +209,12 @@ test('Ctrl K, the arrows and Enter open a tool from the palette', async ({ page 
   await field.fill('pdf');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowUp');
-  await expect(page.getByRole('option', { selected: true })).toHaveText(/Organiseur PDF/);
+  await expect(page.getByRole('option', { selected: true })).toHaveText(/Réorganiser PDF/);
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(/\/pdf\/organiser$/);
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Réorganiser PDF' })).toBeVisible();
 });
 
 test('the palette keeps the focus inside while open', async ({ page }) => {
@@ -230,7 +230,7 @@ test('the palette keeps the focus inside while open', async ({ page }) => {
 
 test('the star of a tile adds the tool to the favourites of the home page', async ({ page }) => {
   await page.goto('/pdf');
-  const star = page.getByRole('button', { name: 'Ajouter Organiseur PDF aux favoris' });
+  const star = page.getByRole('button', { name: 'Ajouter Réorganiser PDF aux favoris' });
 
   // Always shown, not only on hover (D-033).
   await expect(star).toBeVisible();
@@ -241,7 +241,7 @@ test('the star of a tile adds the tool to the favourites of the home page', asyn
     .click();
 
   const favorites = page.getByRole('region', { name: 'Tes favoris' });
-  await expect(favorites.getByRole('link', { name: /Organiseur PDF/ })).toBeVisible();
+  await expect(favorites.getByRole('link', { name: /Réorganiser PDF/ })).toBeVisible();
 });
 
 test('turning the recent files off removes them from the home page, after a reload too', async ({

@@ -135,7 +135,7 @@ describe('HomePage', () => {
 
       const link = within(panel).getByRole('link', { name: /contrat\.pdf/ });
       expect(link).toHaveAttribute('href', '/pdf/organiser');
-      expect(link).toHaveTextContent('contrat.pdfOrganiseur PDFhier');
+      expect(link).toHaveTextContent('contrat.pdfRéorganiser PDFhier');
       expect(within(panel).getByRole('link', { name: 'Tout voir →' })).toHaveAttribute(
         'href',
         '/recents',
@@ -168,7 +168,7 @@ describe('HomePage', () => {
       renderHome({ favorites });
       const panel = screen.getByRole('region', { name: 'Tes favoris' });
 
-      expect(within(panel).getByRole('link', { name: /Organiseur PDF/ })).toHaveAttribute(
+      expect(within(panel).getByRole('link', { name: /Réorganiser PDF/ })).toHaveAttribute(
         'href',
         '/pdf/organiser',
       );
@@ -205,7 +205,7 @@ describe('HomePage', () => {
       const quick = screen.getByRole('region', { name: 'Accès rapide' });
 
       expect(within(quick).getAllByRole('listitem')).toHaveLength(12);
-      expect(within(quick).getByRole('link', { name: 'Organiseur PDF' })).toHaveAttribute(
+      expect(within(quick).getByRole('link', { name: 'Réorganiser PDF' })).toHaveAttribute(
         'href',
         '/pdf/organiser',
       );
@@ -230,7 +230,7 @@ describe('HomePage', () => {
       expect(within(list).getAllByRole('listitem')).toHaveLength(16);
       const merge = within(list).getByRole('link', { name: /Fusionner des PDF/ });
       expect(merge).toHaveAttribute('href', '/pdf/fusionner');
-      expect(merge).toHaveTextContent('04Fusionner des PDFPDF · Organiseur PDF');
+      expect(merge).toHaveTextContent('04Fusionner des PDFPDF · Réorganiser PDF');
     });
 
     it('leads to the page of every family, with its number of tools', () => {

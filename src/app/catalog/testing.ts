@@ -12,7 +12,7 @@ export function pdfCategory(overrides: Partial<CatalogCategory> = {}): CatalogCa
     tools: [
       {
         id: 'pdf-organizer',
-        name: 'Organiseur PDF',
+        name: 'Réorganiser PDF',
         icon: 'organize',
         aliases: ['pdf-merge'],
         path: '/pdf/organiser',

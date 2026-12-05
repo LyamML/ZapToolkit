@@ -110,22 +110,17 @@ describe('PdfOrganizer', () => {
   });
 
   describe('empty screen', () => {
-    it('shows the band, the tabs, a large drop zone and the example (D-035)', () => {
+    it('shows the band without tabs, a large drop zone and the example (D-038, D-039)', () => {
       setup('merge');
 
-      expect(screen.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Réorganiser PDF' }),
+      ).toBeInTheDocument();
       expect(screen.getByText(aliasFor('merge').description)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'PDF' })).toHaveAttribute('href', '/pdf');
-      const tabs = within(screen.getByRole('navigation', { name: 'Variantes de l’outil' }));
-      expect(tabs.getAllByRole('link').map((link) => link.textContent)).toEqual([
-        'Tout organiser',
-        'Fusionner',
-        'Découper',
-        'Extraire des pages',
-        'Retirer des pages',
-      ]);
-      expect(tabs.getByRole('link', { name: 'Fusionner' })).toHaveAttribute('aria-current', 'page');
-      expect(tabs.getByRole('link', { name: 'Découper' })).toHaveAttribute('href', '/pdf/decouper');
+      expect(
+        screen.queryByRole('navigation', { name: 'Variantes de l’outil' }),
+      ).not.toBeInTheDocument();
       expect(screen.getByLabelText(/Dépose tes PDF ici/)).toHaveAttribute('type', 'file');
       expect(screen.getByRole('heading', { name: 'Comment ça marche' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Enregistrer/ })).not.toBeInTheDocument();
@@ -165,9 +160,11 @@ describe('PdfOrganizer', () => {
       expect(await screen.findAllByRole('button', { name: /^Page \d+ :/ })).toHaveLength(6);
 
       await openOptions(user);
-      await user.click(screen.getByRole('button', { name: 'Tout vider' }));
+      await user.click(screen.getByRole('button', { name: 'Vider le nouveau PDF' }));
       expect(pages()).toHaveLength(0);
-      expect(screen.getByLabelText(/Dépose tes PDF ici/)).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: 'Pages de exemple.pdf' })).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Dépose tes PDF ici/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Vider le nouveau PDF' })).toBeDisabled();
     });
 
     it('says so when the example cannot be loaded', async () => {
@@ -265,6 +262,18 @@ describe('PdfOrganizer', () => {
       expect(screen.queryByLabelText('Pages à ajouter')).not.toBeInTheDocument();
     });
 
+    it('adds a page of a file at the end when it is clicked (A7)', async () => {
+      const { user, session } = setup();
+      await drop(user, pdf('a.pdf', 3));
+      const list = within(await screen.findByRole('list', { name: 'Pages de a.pdf' }));
+
+      await user.click(list.getByRole('button', { name: 'Ajouter la page 2 de a.pdf' }));
+      await user.click(list.getByRole('button', { name: 'Ajouter la page 2 de a.pdf' }));
+
+      expect(indexes(session)).toEqual([0, 1, 2, 1, 1]);
+      expect(screen.getByRole('status')).toHaveTextContent('Page 2 ajoutée à la fin.');
+    });
+
     it('inserts a page of a file where it is dropped in the new PDF', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
@@ -348,12 +357,12 @@ describe('PdfOrganizer', () => {
       expect(indexes(session)).toEqual([1, 1, 2]);
     });
 
-    it('keeps only the selected pages on the "extract" tab', async () => {
-      const { user, session } = setup('extract');
+    it('keeps only the selected pages, whatever the entry point (D-039)', async () => {
+      const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
 
       await user.click(await screen.findByRole('button', { name: 'Page 2 : page 2 d’origine' }));
-      await user.click(screen.getByRole('button', { name: 'Garder' }));
+      await user.click(screen.getByRole('button', { name: 'Garder seulement' }));
 
       expect(indexes(session)).toEqual([1]);
     });
@@ -428,11 +437,10 @@ describe('PdfOrganizer', () => {
       );
     });
 
-    it('selects pages by typing ranges, and explains a wrong range next to the field (A3, E7)', async () => {
-      const { user } = setup('extract');
+    it('selects pages by typing ranges above the pages, and explains a wrong range (A3, E7)', async () => {
+      const { user } = setup();
       await drop(user, pdf('a.pdf', 5));
-      await openOptions(user);
-      const field = screen.getByLabelText('Sélectionner les pages');
+      const field = await screen.findByLabelText('Sélectionner par numéros');
 
       await user.type(field, '9');
       await user.click(screen.getByRole('button', { name: 'Sélectionner' }));
@@ -442,7 +450,8 @@ describe('PdfOrganizer', () => {
       await user.clear(field);
       await user.type(field, '2-3{Enter}');
       expect(field).toHaveAttribute('aria-invalid', 'false');
-      await user.click(screen.getByRole('button', { name: 'Garder la sélection' }));
+      expect(screen.getByText('2 pages sélectionnées')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Garder seulement' }));
       expect(pages()).toHaveLength(2);
     });
 
@@ -471,22 +480,32 @@ describe('PdfOrganizer', () => {
       expect(pages()).toHaveLength(1);
     });
 
-    it('selects then removes the selection', async () => {
+    it('holds only the less frequent actions (D-039)', async () => {
       const { user } = setup();
       await drop(user, pdf('a.pdf', 3));
       await openOptions(user);
 
+      for (const name of ['Garder la sélection', 'Retirer la sélection']) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      }
+      expect(screen.queryByLabelText('Sélectionner les pages')).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Tout sélectionner' }));
-      await user.click(screen.getByRole('button', { name: 'Retirer la sélection' }));
-
+      await user.click(screen.getByRole('button', { name: 'Vider le nouveau PDF' }));
       expect(pages()).toHaveLength(0);
     });
+  });
 
-    it('splits into several files from the menu', async () => {
+  describe('splitting', () => {
+    it('opens the split choices from the bar, and closes them again (D-039)', async () => {
       const { user, gateway } = setup();
       await drop(user, pdf('devis.pdf', 2));
-      await openOptions(user);
+      const toggle = await screen.findByRole('button', { name: 'Découper en plusieurs fichiers' });
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
 
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await user.click(screen.getByRole('radio', { name: 'Page par page' }));
       await user.click(screen.getByRole('button', { name: 'Enregistrer les parties' }));
 
@@ -494,6 +513,10 @@ describe('PdfOrganizer', () => {
         'devis-partie-01.pdf',
         'devis-partie-02.pdf',
       ]);
+
+      await user.click(toggle);
+      expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Enregistrer le PDF de 2 pages' })).toBeEnabled();
     });
   });
 
@@ -536,10 +559,13 @@ describe('PdfOrganizer', () => {
       );
     });
 
-    it('splits by ranges with the main button on the "split" tab (A2)', async () => {
+    it('opens with the split choices on the "split" address, and splits by ranges (A2)', async () => {
       const { user, gateway } = setup('split');
       await drop(user, pdf('devis.pdf', 4));
       const ranges = await screen.findByLabelText('Plages');
+      expect(
+        screen.getByRole('button', { name: 'Découper en plusieurs fichiers' }),
+      ).toHaveAttribute('aria-pressed', 'true');
       const submit = screen.getByRole('button', { name: 'Enregistrer les parties' });
 
       await user.type(ranges, '3-1');

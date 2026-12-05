@@ -33,7 +33,7 @@ describe('RecentsPage', () => {
       '/pdf/organiser',
     );
     const tools = screen.getByRole('region', { name: 'Outils' });
-    expect(within(tools).getByRole('link', { name: /Organiseur PDF/ })).toHaveTextContent(
+    expect(within(tools).getByRole('link', { name: /Réorganiser PDF/ })).toHaveTextContent(
       'aujourd’hui',
     );
   });

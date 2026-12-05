@@ -106,7 +106,7 @@ input[type='file']:focus-visible + .button,
   margin: 0;
 }
 
-/* Tool page: the short guide, folded under the tool (D-035). */
+/* Tool page: the short guide, folded under the tool (D-038). */
 .tool-help {
   padding-top: 1rem;
   border-top: 1px solid var(--zap-line);
