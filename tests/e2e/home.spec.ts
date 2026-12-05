@@ -498,4 +498,25 @@ test('on a phone, the tool band keeps the star on screen, the name cut short', a
     const box = await title.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
   }
+  // The QR codes bottom bar: its last button, "More options", stays whole on screen.
+  await expect(page.getByRole('button', { name: 'More options' })).toBeInViewport({ ratio: 1 });
+});
+
+test('on a phone, the QR codes bottom bar fits the screen, targets kept at 44 px', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The bottom bar only shows on narrow screens.');
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto('/everyday/qr-code');
+    const more = page.getByRole('button', { name: 'More options' });
+    await expect(more).toBeInViewport({ ratio: 1 });
+    for (const name of ['Edit', 'Download as PNG', 'More options']) {
+      const box = await page.getByRole('button', { name, exact: true }).last().boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+    }
+  }
 });
