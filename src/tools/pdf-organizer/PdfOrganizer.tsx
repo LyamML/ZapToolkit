@@ -45,7 +45,7 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * The PDF organiser (D-033 point 5, D-035): the loaded files on the left, the new PDF on
+ * The PDF organiser (D-033 point 5, D-038): the loaded files on the left, the new PDF on
  * the right, and a bar at the bottom to save it. With no file yet, a large drop zone.
  */
 export function PdfOrganizer({
@@ -64,6 +64,8 @@ export function PdfOrganizer({
   const [status, setStatus] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [splitError, setSplitError] = useState('');
+  // Open from the start on the "split" address; otherwise opened from the bottom bar.
+  const [splitting, setSplitting] = useState(preset.splitFirst);
   const dragged = useRef<DraggedPage | undefined>(undefined);
   const drag = useMemo<DragControl>(
     () => ({
@@ -204,11 +206,10 @@ export function PdfOrganizer({
 
   const splitForm = (
     <SplitForm
-      id={preset.splitFirst ? splitFormId : undefined}
+      id={splitFormId}
       error={splitError}
       onError={setSplitError}
       onSplit={split}
-      submitLabel={preset.splitFirst ? undefined : 'Enregistrer les parties'}
       disabled={!hasPages || busy}
     />
   );
@@ -276,9 +277,13 @@ export function PdfOrganizer({
             selection={selection}
             thumbnails={thumbnails}
             drag={drag}
-            keepSelection={preset.keepSelection}
+            onSelectPages={(input) =>
+              withRange(() => {
+                session.selectPages(input);
+              })
+            }
           >
-            {preset.splitFirst && <div className="output-split">{splitForm}</div>}
+            {splitting && <div className="output-split">{splitForm}</div>}
           </OutputPanel>
         </div>
       ) : (
@@ -346,27 +351,22 @@ export function PdfOrganizer({
             session.redo();
           }}
           options={
-            <OptionsMenu
-              session={session}
-              hasSelection={!selection.isEmpty}
-              onSelectPages={(input) =>
-                withRange(() => {
-                  session.selectPages(input);
-                })
-              }
-              onClear={clearAll}
-              split={preset.splitFirst ? undefined : splitForm}
-            />
+            <OptionsMenu session={session} hasSelection={!selection.isEmpty} onClear={clearAll} />
           }
+          splitting={splitting}
+          onToggleSplit={() => {
+            setSplitting(!splitting);
+            setSplitError('');
+          }}
           primaryLabel={
-            preset.splitFirst
+            splitting
               ? 'Enregistrer les parties'
               : `Enregistrer le PDF de ${plural(sequence.length, 'page', 'pages')}`
           }
           primaryDisabled={!hasPages || busy}
-          primaryForm={preset.splitFirst ? splitFormId : undefined}
+          primaryForm={splitting ? splitFormId : undefined}
           onPrimary={
-            preset.splitFirst
+            splitting
               ? undefined
               : () => {
                   void download(() => session.exportPdf(preset.suffix));

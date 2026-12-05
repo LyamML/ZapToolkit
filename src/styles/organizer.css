@@ -1,15 +1,23 @@
 /*
- * PDF organiser (D-033 point 5, D-035): dark band, files on the left, the new PDF on the
- * right, a bar fixed at the bottom. Sizes follow the "Organiseur PDF" mockup at 1280 px.
+ * PDF organiser (D-033 point 5, D-038): dark band, files on the left, the new PDF on the
+ * right, a bar fixed at the bottom. Sizes follow the "Réorganiser PDF" mockup at 1280 px.
  * Colours come only from tokens.css.
  */
 
-.organizer {
+/* On a short page the organiser fills the space down to the footer, so that its bottom
+   bar sits right on the footer instead of floating above an empty strip. */
+#contenu:has(> .organizer) {
   display: flex;
   flex-direction: column;
 }
 
-/* Band under the site header: breadcrumb, title, favourite, tabs. */
+.organizer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Band under the site header: breadcrumb, title, favourite. */
 .tool-band {
   position: relative;
   overflow: hidden;
@@ -36,7 +44,7 @@
   gap: 16px;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 18px 32px 0;
+  padding: 18px 32px 28px;
 }
 
 .tool-band-breadcrumb {
@@ -114,29 +122,6 @@
 .tool-band a:focus-visible {
   outline: 2px solid var(--zap-header-ink);
   outline-offset: 2px;
-}
-
-.tool-band-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 28px;
-}
-
-.tool-band-tabs a {
-  padding: 12px 4px;
-  color: var(--zap-header-soft);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.tool-band-tabs a:hover {
-  color: var(--zap-header-strong);
-}
-
-.tool-band-tabs a[aria-current='page'] {
-  color: var(--zap-header-strong);
-  font-weight: 700;
-  box-shadow: inset 0 -4px 0 var(--zap-accent);
 }
 
 /* Messages: what is happening, what went wrong. */
@@ -337,14 +322,13 @@
   font-weight: 600;
 }
 
-.source-choose-row,
-.options-range-row {
+.source-choose-row {
   display: flex;
   gap: 8px;
 }
 
 .source-choose input,
-.options-range input,
+.page-picker input,
 .action-bar-name input,
 .split-form .field input {
   min-height: 36px;
@@ -357,8 +341,7 @@
   font-weight: 400;
 }
 
-.source-choose input,
-.options-range input {
+.source-choose input {
   width: 9rem;
 }
 
@@ -390,6 +373,31 @@
   min-height: 44px;
   padding: 0 18px;
   font-size: 15px;
+}
+
+/* A toggle (split): pressed, it takes the tint and a dark edge. */
+.outline-button[aria-pressed='true'] {
+  background: var(--zap-tint);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.dark-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-ink);
+  color: var(--zap-surface);
+  font: 600 14px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dark-button:hover {
+  opacity: 0.88;
 }
 
 .soft-button:hover:not(:disabled) {
@@ -589,6 +597,35 @@
   margin-left: auto;
   color: var(--zap-muted);
   font-size: 13px;
+}
+
+/* "Sélectionner par numéros", above the pages. */
+.page-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.page-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.page-picker input {
+  width: 13rem;
+  min-height: 40px;
+}
+
+.page-picker-hint {
+  color: var(--zap-muted);
+  font-weight: 400;
 }
 
 .output-split {
@@ -838,6 +875,7 @@
   position: sticky;
   bottom: 0;
   z-index: 5;
+  margin-top: auto;
   border-top: 1px solid var(--zap-line);
   background: var(--zap-surface);
   box-shadow: 0 -8px 24px rgb(28 26 20 / 6%);
@@ -962,14 +1000,6 @@
   font-weight: 700;
 }
 
-.options-range {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .options-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -1015,16 +1045,6 @@
 
   .favorite-toggle-band {
     margin-left: 0;
-  }
-
-  .tool-band-tabs {
-    flex-wrap: nowrap;
-    gap: 0 20px;
-    overflow-x: auto;
-  }
-
-  .tool-band-tabs a {
-    white-space: nowrap;
   }
 
   .output-panel {

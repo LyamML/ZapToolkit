@@ -45,11 +45,9 @@ test('merge two PDFs, rotate and copy a page, and save the result, all in the br
 }) => {
   const unexpected = watchNetwork(page, baseURL);
   await page.goto('/pdf/fusionner');
-  await expect(page.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Fusionner' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(page.getByRole('heading', { level: 1, name: 'Réorganiser PDF' })).toBeVisible();
+  // Every entry point opens the same screen, without tabs (D-039).
+  await expect(page.getByRole('navigation', { name: 'Variantes de l’outil' })).toHaveCount(0);
 
   await drop(page, [
     { name: 'devis.pdf', buffer: await makePdf(2, 200) },
@@ -59,6 +57,8 @@ test('merge two PDFs, rotate and copy a page, and save the result, all in the br
   await expect(page.getByText('2 fichiers ajoutés.')).toBeVisible();
   await expect(pages(page)).toHaveCount(3);
   // pdf.js drew the previews (only those on screen: the others wait until scrolled to).
+  // Thumbnails are drawn once in view; on a phone the pages start below the fold.
+  await page.locator('.output-page').first().scrollIntoViewIfNeeded();
   await expect(page.locator('.output-page .thumbnail.is-drawn').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Monter annexe.pdf' }).click();
@@ -126,16 +126,24 @@ test('split a PDF by ranges into a ZIP', async ({ page }) => {
   expect((await downloading).suggestedFilename()).toBe('rapport-decoupe.zip');
 });
 
-test('the tabs keep the loaded files', async ({ page }) => {
+test('keep pages typed by number from a long PDF, then split them page by page', async ({
+  page,
+}) => {
   await page.goto('/pdf/organiser');
-  await drop(page, [{ name: 'rapport.pdf', buffer: await makePdf(2, 100) }]);
-  await expect(pages(page)).toHaveCount(2);
+  await drop(page, [{ name: 'rapport.pdf', buffer: await makePdf(30, 100) }]);
+  await expect(pages(page)).toHaveCount(30);
 
-  await page.getByRole('link', { name: 'Extraire des pages' }).click();
+  await page.getByLabel('Sélectionner par numéros').fill('12-14');
+  await page.getByRole('button', { name: 'Sélectionner', exact: true }).click();
+  await page.getByRole('button', { name: 'Garder seulement' }).click();
+  await expect(pages(page)).toHaveCount(3);
 
-  await expect(page).toHaveURL(/\/pdf\/extraire$/);
-  await expect(pages(page)).toHaveCount(2);
-  await expect(page.getByText('rapport-extrait.pdf')).toBeVisible();
+  await page.getByRole('button', { name: 'Découper en plusieurs fichiers' }).click();
+  await page.getByRole('radio', { name: 'Page par page' }).check();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Enregistrer les parties' }).click();
+
+  expect((await downloading).suggestedFilename()).toBe('rapport-decoupe.zip');
 });
 
 test('refuses a file that is not a PDF, with a clear message', async ({ page }) => {
@@ -156,4 +164,16 @@ test('the example loads from the site itself', async ({ page }) => {
   await page.getByRole('button', { name: 'Essayer avec un exemple' }).first().click();
 
   await expect(pages(page)).toHaveCount(6);
+});
+
+test('on a short page the bottom bar sits right on the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1400 });
+  await page.goto('/pdf/organiser');
+  await page.getByRole('button', { name: 'Essayer avec un exemple' }).first().click();
+  await expect(pages(page)).toHaveCount(6);
+
+  const bar = await page.locator('.action-bar').boundingBox();
+  const footer = await page.locator('.site-footer').boundingBox();
+
+  expect(footer?.y).toBeCloseTo((bar?.y ?? 0) + (bar?.height ?? 0), 0);
 });

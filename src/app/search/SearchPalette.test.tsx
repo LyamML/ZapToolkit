@@ -74,7 +74,7 @@ describe('SearchPalette', () => {
     expect(field()).toHaveAttribute('aria-controls', list.id);
     expect(field()).toHaveAttribute('aria-expanded', 'true');
     expect(within(list).getAllByRole('option')).toHaveLength(4);
-    expect(within(list).getAllByRole('option')[0]).toHaveTextContent('Organiseur PDF');
+    expect(within(list).getAllByRole('option')[0]).toHaveTextContent('Réorganiser PDF');
     expect(within(list).getAllByRole('option')[0]).toHaveTextContent('PDF');
     expect(screen.getByRole('status')).toHaveTextContent('4 outils');
   });
@@ -112,7 +112,7 @@ describe('SearchPalette', () => {
     const user = userEvent.setup();
     const { onOpenTool } = renderPalette();
 
-    await user.type(field(), 'organiseur{Enter}');
+    await user.type(field(), 'réorganiser{Enter}');
 
     expect(onOpenTool).toHaveBeenCalledWith('/pdf/organiser');
   });
@@ -132,7 +132,7 @@ describe('SearchPalette', () => {
     const { onOpenTool } = renderPalette();
 
     await user.type(field(), 'pdf');
-    await user.click(screen.getByRole('option', { name: /Organiseur PDF/ }));
+    await user.click(screen.getByRole('option', { name: /Réorganiser PDF/ }));
 
     expect(onOpenTool).toHaveBeenCalledWith('/pdf/organiser');
   });

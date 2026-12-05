@@ -94,7 +94,7 @@ describe('the site catalogue', () => {
     );
 
     expect(shown['pdf']).toEqual([
-      'Organiseur PDF',
+      'Réorganiser PDF',
       'Tamponner un PDF',
       'PDF en images',
       'Images en PDF',

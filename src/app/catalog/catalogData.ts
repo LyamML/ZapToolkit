@@ -35,9 +35,9 @@ export const catalog = new Catalog([
     tools: [
       tool(
         'pdf-organizer',
-        'Organiseur PDF',
+        'Réorganiser PDF',
         'organize',
-        'pdf-organizer fusionner-des-pdf decouper-un-pdf extraire-des-pages supprimer-des-pages reordonner pivoter pdf-merge pdf-split pdf-extract pdf-delete-pages pdf-delete-blank pdf-reorder pdf-rotate pdf-duplicate pdf-reverse pdf-extract-odd-even pdf-interleave',
+        'pdf-organizer organiseur fusionner-des-pdf decouper-un-pdf extraire-des-pages supprimer-des-pages reordonner pivoter pdf-merge pdf-split pdf-extract pdf-delete-pages pdf-delete-blank pdf-reorder pdf-rotate pdf-duplicate pdf-reverse pdf-extract-odd-even pdf-interleave',
         '/pdf/organiser',
       ),
       tool(

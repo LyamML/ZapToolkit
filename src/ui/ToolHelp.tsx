@@ -9,7 +9,7 @@ interface ToolHelpProps {
 
 /**
  * The short user guide every tool page carries (ux-ui.md § 9, D-025), folded under the
- * tool so that it does not push the work area down (D-035).
+ * tool so that it does not push the work area down (D-038).
  */
 export function ToolHelp({ steps, tips, action }: ToolHelpProps): React.JSX.Element {
   return (
