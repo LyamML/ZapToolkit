@@ -23,6 +23,20 @@ describe('PageRef', () => {
     expect(PageRef.of('a', 3).key).not.toBe(PageRef.of('b', 3).key);
   });
 
+  it('tells apart two copies of the same page, which share their origin', () => {
+    const page = PageRef.of('a', 3);
+    const copy = page.withCopy(1);
+
+    expect(copy.key).not.toBe(page.key);
+    expect(copy.origin).toBe(page.origin);
+    expect(copy.rotated(1).key).toBe(copy.key);
+  });
+
+  it('rejects a negative or fractional copy number', () => {
+    expect(() => PageRef.of('a', 0).withCopy(-1)).toThrow(RangeError);
+    expect(() => PageRef.of('a', 0).withCopy(0.5)).toThrow(RangeError);
+  });
+
   it('rejects a negative or fractional page index', () => {
     expect(() => PageRef.of('a', -1)).toThrow(RangeError);
     expect(() => PageRef.of('a', 1.5)).toThrow(RangeError);

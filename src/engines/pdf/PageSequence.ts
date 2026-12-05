@@ -47,8 +47,37 @@ export class PageSequence {
     return this.items.map((page) => page.toData());
   }
 
+  /** Adds the pages of `other` at the end; a page already present becomes a new copy. */
   append(other: PageSequence): PageSequence {
-    return new PageSequence([...this.items, ...other.items]);
+    const items = [...this.items];
+    for (const page of other.items) {
+      items.push(unique(items, page));
+    }
+    return new PageSequence(items);
+  }
+
+  /** Puts `page` at position `at` (0 to length); it becomes a new copy if already present. */
+  insert(page: PageRef, at: number): PageSequence {
+    if (!Number.isInteger(at) || at < 0 || at > this.items.length) {
+      throw new RangeError(
+        `Cannot insert at ${String(at)} in a sequence of ${String(this.items.length)} pages`,
+      );
+    }
+    const items = [...this.items];
+    items.splice(at, 0, unique(items, page));
+    return new PageSequence(items);
+  }
+
+  /** Puts a copy of each selected page right after it, rotation included. */
+  duplicate(selection: PageSelection): PageSequence {
+    const items: PageRef[] = [];
+    this.items.forEach((page, position) => {
+      items.push(page);
+      if (selection.has(position)) {
+        items.push(page.withCopy(nextCopy([...this.items, ...items], page)));
+      }
+    });
+    return new PageSequence(items);
   }
 
   /** Moves one page so that it ends up at position `to`. */
@@ -114,6 +143,13 @@ export class PageSequence {
     return new PageSequence(this.items.filter((_, position) => position % 2 === 1));
   }
 
+  /** Indexes of the pages of a source that appear in the sequence. */
+  usedPageIndexes(sourceId: string): Set<number> {
+    return new Set(
+      this.items.filter((page) => page.sourceId === sourceId).map((page) => page.pageIndex),
+    );
+  }
+
   /** The source documents used, in order of first appearance. */
   sourceIds(): string[] {
     return [...new Set(this.items.map((page) => page.sourceId))];
@@ -141,6 +177,18 @@ export class PageSequence {
       );
     }
   }
+}
+
+/** The page itself if its key is free in `items`, a new copy of it otherwise. */
+function unique(items: readonly PageRef[], page: PageRef): PageRef {
+  return items.some((other) => other.key === page.key)
+    ? page.withCopy(nextCopy(items, page))
+    : page;
+}
+
+function nextCopy(items: readonly PageRef[], page: PageRef): number {
+  const copies = items.filter((other) => other.origin === page.origin).map((other) => other.copy);
+  return Math.max(-1, ...copies) + 1;
 }
 
 function swap(items: unknown[], a: number, b: number): void {

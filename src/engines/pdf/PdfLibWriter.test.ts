@@ -64,6 +64,18 @@ describe('PdfLibWriter', () => {
     expect(await pagesOf(await writer.write([a], sequence))).toHaveLength(2);
   });
 
+  it('rotates one copy of a page without turning the other', async () => {
+    const a = await source('a', 1, 100);
+    const sequence = PageSequence.fromSource('a', 1)
+      .duplicate(PageSelection.of([0]))
+      .rotate(PageSelection.of([1]), 1);
+
+    expect(await pagesOf(await writer.write([a], sequence))).toEqual([
+      { width: 100, rotation: 0 },
+      { width: 100, rotation: 90 },
+    ]);
+  });
+
   it('does not carry over the metadata of the sources', async () => {
     const a = await source('a', 1, 100, { title: 'Secret plan', author: 'Jane Doe' });
 
