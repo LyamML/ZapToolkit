@@ -67,6 +67,14 @@ const ICONS = {
   undo: <path d="M9 7H4V2M4.5 7A8 8 0 1 1 6 17" />,
   redo: <path d="M15 7h5V2M19.5 7A8 8 0 1 0 18 17" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,
+  expand: <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />,
+  collapse: <path d="M8 5l4 4 4-4M8 19l4-4 4 4" />,
+  folder: (
+    <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+  ),
+  wrench: (
+    <path d="M14.5 5.5a4 4 0 0 0 4.9 4.9l-8.6 8.6a2.1 2.1 0 0 1-3-3l8.6-8.6a4 4 0 0 0-1.9-1.9z" />
+  ),
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-right': <path d="M9 6l6 6-6 6" />,
   'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,

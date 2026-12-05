@@ -27,6 +27,8 @@ export interface ToolDefinition {
   readonly aliases: readonly ToolAlias[];
   /** Other names people search for (backlog slugs without a page of their own). */
   readonly keywords: readonly string[];
+  /** False when the files the tool opens must never go into the recent files. */
+  readonly recentFiles?: boolean;
   /** The page, loaded on demand (`React.lazy`) so each tool only downloads its own code. */
   readonly page: LazyExoticComponent<ComponentType<ToolPageProps>>;
 }
