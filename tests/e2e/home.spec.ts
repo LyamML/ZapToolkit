@@ -274,6 +274,26 @@ test('on a phone, the bottom bar opens the families in a sheet (D-049)', async (
   await tools.click();
   const sheet = page.getByRole('dialog', { name: 'Tools' });
   await expect(sheet).toBeVisible();
+  // The sheet rises above the bar, which stays visible and usable (D-049).
+  const dockedBar = sheet.getByRole('navigation', { name: 'Quick access' });
+  await expect(dockedBar).toBeInViewport();
+  const cards = await sheet.getByRole('list').boundingBox();
+  const barBox = await dockedBar.boundingBox();
+  expect((cards?.y ?? 0) + (cards?.height ?? 0)).toBeLessThanOrEqual(barBox?.y ?? 0);
+  expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeCloseTo(page.viewportSize()?.height ?? 0, 0);
+  // A tap in the sheet's margin keeps it; a tap on the backdrop closes it.
+  const body = await sheet.locator('.tools-sheet-body').boundingBox();
+  await page.mouse.click((body?.x ?? 0) + 6, (body?.y ?? 0) + 30);
+  await expect(sheet).toBeVisible();
+  await page.mouse.click(180, 40);
+  await expect(sheet).toBeHidden();
+  await expect(tools).toBeFocused();
+
+  await tools.click();
+  await dockedBar.getByRole('button', { name: 'Tools' }).click();
+  await expect(sheet).toBeHidden();
+
+  await tools.click();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(tools).toBeFocused();

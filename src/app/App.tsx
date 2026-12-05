@@ -31,6 +31,9 @@ import { ThemePreference } from './theme/ThemePreference';
 
 const SITE_NAME = 'zap';
 
+/** From this width the sidebar replaces the bottom bar and its sheet (shell.css). */
+const WIDE_SCREEN = '(min-width: 900px)';
+
 const messages = defineMessages({
   en: {
     home: 'Home',
@@ -106,8 +109,9 @@ export function App({
   const pathname = usePathname();
   const main = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
-  /** Where the focus goes back when the search palette closes. */
-  const beforeSearch = useRef<Element | null>(null);
+  /** The search button of the bottom bar: the focus goes back there after a search
+   *  opened from the sheet, whose copy of the bar is gone by then. */
+  const barSearch = useRef<HTMLButtonElement>(null);
   const [favorites] = useState(() => favoritesStore ?? FavoritesStore.forBrowser());
   const [history] = useState(() => historyStore ?? LocalHistory.forBrowser());
   const [preference] = useState(() => themePreference ?? ThemePreference.forBrowser());
@@ -120,15 +124,15 @@ export function App({
     () => folding.get(),
   );
   // The sheet of families (phone) remembers the page it was opened on: it closes on
-  // navigation. The focus goes back where it was, unless a family was chosen.
+  // navigation.
   const [sheetPath, setSheetPath] = useState<string | null>(null);
   const sheetOpen = sheetPath === pathname;
-  const beforeSheet = useRef<Element | null>(null);
   const [theme, setTheme] = useState(() => preference.current());
-  const [search, setSearch] = useState<{ open: boolean; initialQuery: string }>({
-    open: false,
-    initialQuery: '',
-  });
+  const [search, setSearch] = useState<{
+    open: boolean;
+    initialQuery: string;
+    returnFocusTo?: HTMLElement | null;
+  }>({ open: false, initialQuery: '' });
   const match = registry.resolve(pathname);
   const category = catalog.findCategoryByPath(pathname);
   const pageTitle = PAGE_TITLES[locale][pathname];
@@ -160,11 +164,8 @@ export function App({
   }, [pathname]);
 
   const openSearch = useCallback((initialQuery: string): void => {
-    if (beforeSearch.current !== null) {
-      return; // Already open.
-    }
-    beforeSearch.current = document.activeElement ?? document.body;
-    setSearch({ open: true, initialQuery });
+    // Already open: leave it as it is.
+    setSearch((shown) => (shown.open ? shown : { open: true, initialQuery }));
   }, []);
 
   // Ctrl K (⌘ K on a Mac) opens the search from anywhere.
@@ -181,53 +182,43 @@ export function App({
     };
   }, [openSearch]);
 
-  // Give the focus back once the palette has left the page: while the modal window is
-  // open, the rest of the page is inert and the browser refuses to focus it.
+  // The sheet is a phone's: it closes once the window grows to a computer's width.
   useEffect(() => {
-    if (search.open || beforeSearch.current === null) {
-      return;
+    if (!sheetOpen || typeof window.matchMedia !== 'function') {
+      return undefined;
     }
-    const target = beforeSearch.current;
-    beforeSearch.current = null;
-    if (target instanceof HTMLElement && target.isConnected) {
-      target.focus();
+    const wide = window.matchMedia(WIDE_SCREEN);
+    function closeWhenWide(): void {
+      if (wide.matches) {
+        setSheetPath(null);
+      }
     }
-  }, [search.open]);
-
-  // Same for the sheet of families.
-  useEffect(() => {
-    if (sheetOpen || beforeSheet.current === null) {
-      return;
-    }
-    const target = beforeSheet.current;
-    beforeSheet.current = null;
-    if (target instanceof HTMLElement && target.isConnected) {
-      target.focus();
-    }
+    closeWhenWide();
+    wide.addEventListener('change', closeWhenWide);
+    return () => {
+      wide.removeEventListener('change', closeWhenWide);
+    };
   }, [sheetOpen]);
 
-  function openSheet(): void {
-    beforeSheet.current = document.activeElement ?? document.body;
-    setSheetPath(pathname);
+  function toggleSheet(): void {
+    setSheetPath(sheetOpen ? null : pathname);
   }
 
   const closeSheet = useCallback((): void => {
     setSheetPath(null);
   }, []);
 
-  const leaveSheet = useCallback((): void => {
-    // The family's page takes the focus: nothing to give back.
-    beforeSheet.current = null;
+  /** Search from the copy of the bottom bar in the sheet: the sheet gives way. */
+  function searchFromSheet(): void {
     setSheetPath(null);
-  }, []);
+    setSearch({ open: true, initialQuery: '', returnFocusTo: barSearch.current });
+  }
 
   function closeSearch(): void {
     setSearch({ open: false, initialQuery: '' });
   }
 
   function openTool(path: string): void {
-    // The new page takes the focus: nothing to give back.
-    beforeSearch.current = null;
     closeSearch();
     navigate(path);
   }
@@ -339,7 +330,8 @@ export function App({
               theme={theme}
               onToggleTheme={toggleTheme}
               onChangeLocale={changeLocale}
-              onBrowseTools={isToolPage ? openSheet : undefined}
+              onBrowseTools={isToolPage ? toggleSheet : undefined}
+              toolsOpen={sheetOpen}
             />
             <main id="content" ref={main} tabIndex={-1}>
               {content}
@@ -349,20 +341,37 @@ export function App({
             <MobileNav
               pathname={pathname}
               toolsOpen={sheetOpen}
-              onOpenTools={openSheet}
+              onToggleTools={toggleSheet}
               onOpenSearch={() => {
                 openSearch('');
               }}
+              searchRef={barSearch}
             />
           )}
         </div>
-        <ToolsSheet catalog={catalog} open={sheetOpen} onClose={closeSheet} onLeave={leaveSheet} />
+        <ToolsSheet
+          catalog={catalog}
+          open={sheetOpen}
+          onClose={closeSheet}
+          dock={
+            isToolPage ? undefined : (
+              <MobileNav
+                pathname={pathname}
+                toolsOpen
+                onToggleTools={closeSheet}
+                onOpenSearch={searchFromSheet}
+                onNavigate={closeSheet}
+              />
+            )
+          }
+        />
         <SearchPalette
           catalog={catalog}
           open={search.open}
           initialQuery={search.initialQuery}
           onClose={closeSearch}
           onOpenTool={openTool}
+          returnFocusTo={search.returnFocusTo}
         />
       </FavoritesContext>
     </LocaleContext>

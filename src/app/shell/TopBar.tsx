@@ -45,6 +45,8 @@ interface TopBarProps {
    * bottom bar, so this button stands in for the site's (D-049). Hidden on a computer.
    */
   readonly onBrowseTools?: (() => void) | undefined;
+  /** Whether the sheet of families is open. */
+  readonly toolsOpen?: boolean;
 }
 
 /**
@@ -57,6 +59,7 @@ export function TopBar({
   onToggleTheme,
   onChangeLocale,
   onBrowseTools,
+  toolsOpen = false,
 }: TopBarProps): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
@@ -69,6 +72,7 @@ export function TopBar({
           className="icon-button topbar-menu"
           aria-label={t.tools}
           aria-haspopup="dialog"
+          aria-expanded={toolsOpen}
           onClick={onBrowseTools}
         >
           <Icon name="menu" size={20} />

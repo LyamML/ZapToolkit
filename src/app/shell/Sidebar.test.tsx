@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
@@ -178,6 +178,30 @@ describe('Sidebar, collapsed into a rail (D-049)', () => {
 
       await user.tab();
       expect(screen.getByText('Recent')).toBeVisible();
+    });
+
+    it('show one at a time: hovering an icon hides the tooltip of the focused one', async () => {
+      const user = userEvent.setup();
+      renderSidebar();
+      act(() => {
+        within(bar()).getByRole('link', { name: 'Home' }).focus();
+      });
+      expect(screen.getByText('Home')).toBeVisible();
+
+      await user.hover(within(bar()).getByRole('link', { name: 'PDF' }));
+
+      expect(screen.getByText('PDF')).toBeVisible();
+      expect(screen.queryByText('Home')).not.toBeInTheDocument();
+    });
+
+    it('close when something scrolls, which would leave them behind', async () => {
+      const user = userEvent.setup();
+      renderSidebar();
+      await user.hover(within(bar()).getByRole('link', { name: 'PDF' }));
+
+      fireEvent.scroll(within(bar()).getByRole('navigation', { name: 'Tools' }));
+
+      expect(screen.queryByText('PDF')).not.toBeInTheDocument();
     });
 
     it('give the name alone, without a count of tools', async () => {

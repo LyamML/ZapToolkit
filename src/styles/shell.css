@@ -489,7 +489,8 @@ a.sidebar-tool:hover,
 .rail-families {
   flex: 1;
   min-height: 0;
-  padding: 2px;
+  /* Room for the focus ring (2 px, 2 px away), which the scrolling list would cut. */
+  padding: 4px;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -696,12 +697,17 @@ a.sidebar-tool:hover,
     display: inline-flex;
   }
 
+  /* The logo keeps its size, so the empty width around it does not lead home. */
   .topbar .topbar-brand {
     display: flex;
+    flex: none;
   }
 
+  /* No trail on a phone (mock-up); its empty box still pushes the controls right. */
   .topbar .topbar-trail {
-    display: none;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
 
   .page {
@@ -781,20 +787,42 @@ a.sidebar-tool:hover,
 }
 
 /* Sheet of families (D-049): a modal window rising from the bottom of a phone. */
+/* The window holds the sheet and, under it, a copy of the bottom bar, so the bar stays
+   visible above the backdrop (D-049). No padding: a click outside its box is a backdrop
+   click (useModalDialog). */
 .tools-sheet {
   position: fixed;
   inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: none;
-  max-height: 85dvh;
+  max-height: 100dvh;
   margin: 0;
-  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
-  overflow-y: auto;
+  padding: 0;
+  overflow: visible;
   border: 0;
+  background: transparent;
+  color: var(--zap-ink);
+}
+
+.tools-sheet-body {
+  min-height: 0;
+  padding: 8px 16px 20px;
+  overflow-y: auto;
   border-radius: 20px 20px 0 0;
   background: var(--zap-surface);
-  color: var(--zap-ink);
   box-shadow: var(--zap-shadow-dialog);
+}
+
+/* Without a bar under it (tool pages), the sheet reaches the bottom edge. */
+.tools-sheet-body:last-child {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.tools-sheet .mobile-nav {
+  position: static;
+  display: grid;
 }
 
 .tools-sheet::backdrop {

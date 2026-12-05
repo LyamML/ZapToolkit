@@ -270,6 +270,13 @@ describe('App', () => {
     expect(sidebar().parentElement).toHaveClass('is-folded');
   });
 
+  it('keeps the sidebar open when the stored value makes no sense', () => {
+    window.localStorage.setItem('zap.sidebar', '"sideways"');
+    renderApp();
+
+    expect(sidebar()).not.toHaveClass('is-rail');
+  });
+
   it('forgets the collapsed rail with the other local data', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem('zap.sidebar', '"folded"');
@@ -534,6 +541,113 @@ describe('App', () => {
       expect(screen.getByRole('main')).toHaveFocus();
     });
 
+    it('keeps the bottom bar usable above the sheet: Tools closes it again', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      const tools = within(bottomBar()).getByRole('button', { name: 'Tools' });
+      await user.click(tools);
+      const sheet = screen.getByRole('dialog', { name: 'Tools' });
+
+      const dockedBar = within(sheet).getByRole('navigation', { name: 'Quick access' });
+      const dockedTools = within(dockedBar).getByRole('button', { name: 'Tools' });
+      expect(dockedTools).toHaveAttribute('aria-expanded', 'true');
+      await user.click(dockedTools);
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(tools).toHaveFocus();
+    });
+
+    it('searches from the bar under the sheet, focus back on the bar afterwards', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(within(bottomBar()).getByRole('button', { name: 'Tools' }));
+      const dockedBar = within(screen.getByRole('dialog', { name: 'Tools' })).getByRole(
+        'navigation',
+        { name: 'Quick access' },
+      );
+
+      await user.click(within(dockedBar).getByRole('button', { name: 'Search for a tool' }));
+
+      expect(screen.getByRole('dialog', { name: 'Search for a tool' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Tools' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(within(bottomBar()).getByRole('button', { name: 'Search for a tool' })).toHaveFocus();
+    });
+
+    it('closes the sheet from a link of the bar under it, even to the page shown', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      const tools = within(bottomBar()).getByRole('button', { name: 'Tools' });
+      await user.click(tools);
+      const dockedBar = within(screen.getByRole('dialog', { name: 'Tools' })).getByRole(
+        'navigation',
+        { name: 'Quick access' },
+      );
+
+      await user.click(within(dockedBar).getByRole('link', { name: 'Home' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(tools).toHaveFocus();
+    });
+
+    it('gives the focus back to Tools when the family chosen is the page shown', async () => {
+      const user = userEvent.setup();
+      window.history.replaceState(null, '', '/pdf');
+      renderApp();
+      const tools = within(bottomBar()).getByRole('button', { name: 'Tools' });
+      await user.click(tools);
+
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Tools' })).getByRole('link', { name: /PDF/ }),
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(tools).toHaveFocus();
+    });
+
+    it('lets the new page take the focus when the address changes under the sheet', async () => {
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(within(bottomBar()).getByRole('button', { name: 'Tools' }));
+
+      // The browser's Back button, or any change of address.
+      act(() => {
+        navigate('/pdf');
+      });
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
+
+    it('closes the sheet once the window grows to a computer width', async () => {
+      const user = userEvent.setup();
+      const listeners = new Set<() => void>();
+      const query = {
+        matches: false,
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      };
+      vi.stubGlobal('matchMedia', (media: string) =>
+        media === '(min-width: 900px)' ? query : { ...query, matches: false },
+      );
+      try {
+        renderApp();
+        await user.click(within(bottomBar()).getByRole('button', { name: 'Tools' }));
+        expect(screen.getByRole('dialog', { name: 'Tools' })).toBeInTheDocument();
+
+        query.matches = true;
+        act(() => {
+          for (const listener of listeners) {
+            listener();
+          }
+        });
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('leaves tool pages their own bottom bar, with the families still one tap away', async () => {
       const user = userEvent.setup();
       window.history.replaceState(null, '', '/test/tool');
@@ -545,8 +659,11 @@ describe('App', () => {
       expect(within(banner).getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
 
       const tools = within(banner).getByRole('button', { name: 'Tools' });
+      expect(tools).toHaveAttribute('aria-expanded', 'false');
       await user.click(tools);
-      expect(screen.getByRole('dialog', { name: 'Tools' })).toBeInTheDocument();
+      const sheet = screen.getByRole('dialog', { name: 'Tools' });
+      expect(tools).toHaveAttribute('aria-expanded', 'true');
+      expect(within(sheet).queryByRole('navigation')).not.toBeInTheDocument();
       await user.keyboard('{Escape}');
       expect(tools).toHaveFocus();
     });

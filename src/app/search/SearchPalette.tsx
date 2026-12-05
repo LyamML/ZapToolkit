@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { Icon } from '../../ui/icons';
-import { keepFocusInside } from '../../ui/keepFocusInside';
+import { useModalDialog } from '../../ui/useModalDialog';
 import { Catalog } from '../catalog/Catalog';
 import { ToolSearch } from '../catalog/ToolSearch';
 import { useLocale } from '../i18n/LocaleContext';
@@ -48,6 +48,8 @@ interface SearchPaletteProps {
   readonly onClose: () => void;
   /** Called with the address of the chosen tool. */
   readonly onOpenTool: (path: string) => void;
+  /** Where the focus goes back on close, when not the control that opened the palette. */
+  readonly returnFocusTo?: HTMLElement | null | undefined;
 }
 
 /**
@@ -61,53 +63,16 @@ export function SearchPalette({
   initialQuery,
   onClose,
   onOpenTool,
+  returnFocusTo,
 }: SearchPaletteProps): React.JSX.Element | null {
   const t = useMessages(messages);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  // A click on the dialog itself, not on its content, lands on the backdrop: close.
-  // Tab stays inside the window.
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) {
-      return undefined;
-    }
-    function handleClick(event: MouseEvent): void {
-      if (event.target === element) {
-        onClose();
-      }
-    }
-    element.addEventListener('click', handleClick);
-    element.addEventListener('keydown', keepFocusInside);
-    return () => {
-      element.removeEventListener('click', handleClick);
-      element.removeEventListener('keydown', keepFocusInside);
-    };
-  }, [open, onClose]);
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (open && element !== null && !element.open) {
-      element.showModal();
-      // Browsers focus the first field on their own; jsdom does not.
-      element.querySelector('input')?.focus();
-    }
-  }, [open]);
+  const dialog = useModalDialog({ open, onClose, returnFocusTo });
 
   if (!open) {
     return null;
   }
   return (
-    <dialog
-      ref={dialog}
-      className="palette"
-      aria-label={t.title}
-      onCancel={(event) => {
-        // Escape: the parent decides, so the window and its state close together.
-        event.preventDefault();
-        onClose();
-      }}
-    >
+    <dialog ref={dialog} className="palette" aria-label={t.title}>
       <PaletteContent
         catalog={catalog}
         initialQuery={initialQuery}
@@ -162,10 +127,6 @@ function PaletteContent({
       case 'Enter':
         event.preventDefault();
         openAt(active);
-        break;
-      case 'Escape':
-        event.preventDefault();
-        onClose();
         break;
     }
   }

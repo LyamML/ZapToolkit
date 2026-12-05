@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Catalog } from '../catalog/Catalog';
@@ -164,13 +164,16 @@ describe('SearchPalette', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('closes when clicking outside its box', async () => {
-    const user = userEvent.setup();
+  it('closes when clicking outside its box, not in its padding', () => {
     const { onClose } = renderPalette();
+    const dialog = screen.getByRole('dialog');
+    dialog.getBoundingClientRect = () => new DOMRect(100, 100, 400, 300);
 
-    await user.click(screen.getByRole('dialog'));
+    fireEvent.click(dialog, { clientX: 110, clientY: 110 });
+    expect(onClose).not.toHaveBeenCalled();
 
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.click(dialog, { clientX: 50, clientY: 50 });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('speaks French and shows French names when the page is in French', async () => {
