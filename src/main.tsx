@@ -9,6 +9,7 @@ import './styles/global.css';
 import './styles/components.css';
 import './styles/shell.css';
 import './styles/home.css';
+import './styles/settings.css';
 import './styles/organizer.css';
 
 import { StrictMode } from 'react';

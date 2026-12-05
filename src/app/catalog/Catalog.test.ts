@@ -25,6 +25,12 @@ describe('Catalog', () => {
     expect(small.findTool('nope')).toBeUndefined();
   });
 
+  it('finds several tools in the order asked, skipping the ids it does not know', () => {
+    const found = small.findTools(['pdf-sign', 'nope', 'pdf-organizer']);
+
+    expect(found.map((entry) => entry.tool.id)).toEqual(['pdf-sign', 'pdf-organizer']);
+  });
+
   it('finds a family by its id', () => {
     expect(small.findCategory('pdf')).toBe(pdf);
     expect(small.findCategory('nope')).toBeUndefined();

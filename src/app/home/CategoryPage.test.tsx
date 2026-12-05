@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 import { pdfCategory } from '../catalog/testing';
 import { FavoritesContext } from '../favorites/favoritesContext';
@@ -45,13 +45,5 @@ describe('CategoryPage', () => {
       screen.getByRole('button', { name: 'Ajouter Réorganiser PDF aux favoris' }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('bientôt')).toHaveLength(3);
-  });
-
-  it('leads back to the home page', () => {
-    renderPage();
-    const trail = screen.getByRole('navigation', { name: 'Fil d’Ariane' });
-
-    expect(within(trail).getByRole('link', { name: 'Accueil' })).toHaveAttribute('href', '/');
-    expect(within(trail).getByText('PDF')).toHaveAttribute('aria-current', 'page');
   });
 });

@@ -42,6 +42,16 @@ export class ThemePreference {
     return this.saved;
   }
 
+  /** Forgets the choice: the system setting decides again. */
+  reset(): void {
+    this.saved = null;
+    try {
+      this.storage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage blocked: nothing was saved anyway.
+    }
+  }
+
   apply(root: HTMLElement): void {
     if (this.saved === null) {
       delete root.dataset['theme'];

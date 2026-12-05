@@ -4,8 +4,8 @@
  * Colours come only from tokens.css.
  */
 
-/* On a short page the organiser fills the space down to the footer, so that its bottom
-   bar sits right on the footer instead of floating above an empty strip. */
+/* On a short page the organiser fills the space down to the bottom of the window, so that
+   its bottom bar sits there instead of floating above an empty strip. */
 #contenu:has(> .organizer) {
   display: flex;
   flex-direction: column;

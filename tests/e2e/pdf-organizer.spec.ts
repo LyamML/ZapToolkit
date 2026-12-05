@@ -99,7 +99,10 @@ test('drag a page of a file into the new PDF', async ({ page, isMobile }) => {
   );
   await page.goto('/pdf/organiser');
   await drop(page, [{ name: 'rapport.pdf', buffer: await makePdf(3, 100) }]);
-  await page.getByRole('button', { name: 'Retirer la page 3' }).click({ force: true });
+  // A real click, not a forced one: Playwright then scrolls the page out from under the
+  // sticky bottom bar, which may cover the last row on a short window.
+  await page.getByRole('button', { name: 'Page 3 : page 3 d’origine' }).hover();
+  await page.getByRole('button', { name: 'Retirer la page 3' }).click();
   await expect(pages(page)).toHaveCount(2);
 
   const sourcePage = page
@@ -166,14 +169,13 @@ test('the example loads from the site itself', async ({ page }) => {
   await expect(pages(page)).toHaveCount(6);
 });
 
-test('on a short page the bottom bar sits right on the footer', async ({ page }) => {
+test('on a short page the bottom bar sits at the bottom of the window', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1400 });
   await page.goto('/pdf/organiser');
   await page.getByRole('button', { name: 'Essayer avec un exemple' }).first().click();
   await expect(pages(page)).toHaveCount(6);
 
   const bar = await page.locator('.action-bar').boundingBox();
-  const footer = await page.locator('.site-footer').boundingBox();
 
-  expect(footer?.y).toBeCloseTo((bar?.y ?? 0) + (bar?.height ?? 0), 0);
+  expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeCloseTo(1400, 0);
 });

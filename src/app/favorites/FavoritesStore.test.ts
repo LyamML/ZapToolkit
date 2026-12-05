@@ -34,6 +34,19 @@ describe('FavoritesStore', () => {
     ]);
   });
 
+  it('forgets every favourite on clear', () => {
+    const store = new FavoritesStore(storage);
+    store.add('qr-codes', day('2026-11-28'));
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.clear();
+
+    expect(store.list()).toEqual([]);
+    expect(storage.getItem(KEY)).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('lists the most recent first', () => {
     const store = new FavoritesStore(storage);
     store.add('a', day('2026-11-25'));

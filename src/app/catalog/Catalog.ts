@@ -81,6 +81,14 @@ export class Catalog {
     return this.byId.get(id);
   }
 
+  /** The tools of these ids, in order, skipping any the catalogue lacks. */
+  findTools(ids: readonly string[]): CatalogEntry[] {
+    return ids.flatMap((id) => {
+      const entry = this.findTool(id);
+      return entry === undefined ? [] : [entry];
+    });
+  }
+
   findCategory(id: string): CatalogCategory | undefined {
     return this.categoriesById.get(id);
   }

@@ -30,6 +30,27 @@ describe('router', () => {
     expect(window.location.pathname).toBe('/pdf/fusionner');
   });
 
+  it('scrolls to the part of the page named after #', async () => {
+    const scrollIntoView = vi.fn();
+    render(
+      <>
+        <CurrentPath />
+        <h2 id="a-propos">À propos</h2>
+      </>,
+    );
+    const heading = screen.getByRole('heading', { name: 'À propos' });
+    heading.scrollIntoView = scrollIntoView;
+
+    act(() => {
+      navigate('/#a-propos');
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('/');
+    await vi.waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalled();
+    });
+  });
+
   it('follows the back button', () => {
     render(<CurrentPath />);
     act(() => {

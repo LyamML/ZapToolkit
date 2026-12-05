@@ -38,6 +38,18 @@ describe('ThemePreference', () => {
     expect(document.documentElement.dataset['theme']).toBe('dark');
   });
 
+  it('goes back to the system theme on reset', () => {
+    const theme = new ThemePreference(window.localStorage, system(false));
+    theme.toggle();
+
+    theme.reset();
+    theme.apply(document.documentElement);
+
+    expect(theme.current()).toBe('light');
+    expect(window.localStorage.getItem('zap.theme')).toBeNull();
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
+  });
+
   it('ignores an unknown saved value', () => {
     window.localStorage.setItem('zap.theme', 'purple');
 

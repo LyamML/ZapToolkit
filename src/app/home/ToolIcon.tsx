@@ -1,19 +1,21 @@
 import { Icon, type IconName } from '../../ui/icons';
 import type { Tint } from '../catalog/Catalog';
 
+/** Icon size for each square: tiny 26 px, small 32, medium 36, regular 40 (home.css). */
+const GLYPH = { tiny: 15, small: 18, medium: 20, regular: 22 } as const;
+
 interface ToolIconProps {
   readonly icon: IconName;
   readonly tint: Tint;
-  /** `small`: the 32 px square in front of a family title. */
-  readonly size?: 'regular' | 'small';
+  /** `tiny`: the sidebar; `small`: lists; `medium`: cards; `regular`: tiles. */
+  readonly size?: keyof typeof GLYPH;
 }
 
 /** A line icon in a rounded square tinted with the colour of its family. */
 export function ToolIcon({ icon, tint, size = 'regular' }: ToolIconProps): React.JSX.Element {
-  const small = size === 'small';
   return (
-    <span className={`tool-icon tint-${tint}${small ? ' tool-icon-small' : ''}`}>
-      <Icon name={icon} size={small ? 18 : 22} />
+    <span className={`tool-icon tool-icon-${size} tint-${tint}`}>
+      <Icon name={icon} size={GLYPH[size]} />
     </span>
   );
 }

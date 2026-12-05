@@ -38,6 +38,18 @@ const ICONS = {
   'chevron-down': <path d="M6 9l6 6 6-6" />,
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-right': <path d="M9 6l6 6-6 6" />,
+  'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
+  home: <path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" />,
+  panel: <path d="M4 5h16v14H4zM9.5 5v14" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  sliders: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />,
+  'no-upload': <path d="M4 4l16 16M7 7H5v12h14v-2M10 5h9v9" />,
+  'no-account': (
+    <>
+      <circle cx="9" cy="7.5" r="3.5" />
+      <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 8l4 4M20 8l-4 4" />
+    </>
+  ),
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />
