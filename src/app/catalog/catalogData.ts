@@ -814,7 +814,8 @@ export const catalog = new Catalog([
         'qr-codes',
         { en: 'QR codes', fr: 'QR codes' },
         'qr',
-        'qr-generator wifi-qr vcard-qr qr-scanner',
+        'qr-generator wifi-qr vcard-qr qr-scanner email-qr sms-qr event-qr phone-qr url-qr creer-un-qr-code lire-un-qr-code read-a-qr-code scanner',
+        '/everyday/qr-code',
       ),
       tool(
         'barcodes',

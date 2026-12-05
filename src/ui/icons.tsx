@@ -301,6 +301,45 @@ const ICONS = {
       <path d="M11 3.5v2M11 7.5v2M11 11.5v2M10 15h2v3h-2z" />
     </>
   ),
+  // QR codes
+  link: (
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  ),
+  wifi: (
+    <path d="M3 9.5a13 13 0 0 1 18 0M6 12.8a8.5 8.5 0 0 1 12 0M9 16a4 4 0 0 1 6 0M12 19.5h.01" />
+  ),
+  mail: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="M4 7l8 6 8-6" />
+    </>
+  ),
+  phone: (
+    <path d="M6.5 3.5h3l1.5 4-2 1.5a10 10 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" />
+  ),
+  paste: (
+    <>
+      <path d="M9 4.5H6.5v16h11v-16H15" />
+      <rect x="9" y="3" width="6" height="3" rx="1" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </>
+  ),
+  external: <path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v5.5H4.5V7H10" />,
+  'scan-code': (
+    <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15M7 12h10" />
+  ),
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
+  edit: (
+    <>
+      <path d="M4.5 19.5l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3l-10 10z" />
+      <path d="M13.5 7.5l3 3" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

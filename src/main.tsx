@@ -11,6 +11,7 @@ import './styles/shell.css';
 import './styles/home.css';
 import './styles/settings.css';
 import './styles/organizer.css';
+import './styles/qr-codes.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

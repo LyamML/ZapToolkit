@@ -213,10 +213,20 @@ describe('HomePage', () => {
       renderHome();
       const quick = screen.getByRole('region', { name: 'Quick access' });
 
-      expect(within(quick).getByText('QR codes').parentElement).toHaveTextContent(
-        'QR codescoming soon',
+      expect(within(quick).getByText('JSON workshop').parentElement).toHaveTextContent(
+        'JSON workshopcoming soon',
       );
-      expect(within(quick).queryByRole('link', { name: /QR codes/ })).not.toBeInTheDocument();
+      expect(within(quick).queryByRole('link', { name: /JSON workshop/ })).not.toBeInTheDocument();
+    });
+
+    it('leads to the QR codes tool, now built', () => {
+      renderHome();
+      const quick = screen.getByRole('region', { name: 'Quick access' });
+
+      expect(within(quick).getByRole('link', { name: /QR codes/ })).toHaveAttribute(
+        'href',
+        '/everyday/qr-code',
+      );
     });
 
     it('ranks the most used tools, leading to the alias people search for', () => {

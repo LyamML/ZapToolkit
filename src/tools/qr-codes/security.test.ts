@@ -1,0 +1,51 @@
+import caddyfile from '../../../Caddyfile?raw';
+
+/** Every source file of the site but the tests, as text. */
+const SOURCES = Object.entries(
+  import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+);
+
+function filesContaining(pattern: RegExp): string[] {
+  return SOURCES.filter(([, text]) => pattern.test(text)).map(([path]) => path);
+}
+
+function header(name: string): string | undefined {
+  return new RegExp(`${name} "([^"]+)"`).exec(caddyfile)?.[1];
+}
+
+describe('QR tool security rules (D-043 § 2)', () => {
+  it('reads the source files', () => {
+    expect(SOURCES.length).toBeGreaterThan(50);
+  });
+
+  it('asks for the camera in one place only: CameraSession', () => {
+    const calls = SOURCES.flatMap(([path, text]) =>
+      [...text.matchAll(/\.getUserMedia\(/g)].map(() => path),
+    );
+
+    expect(calls).toEqual(['/src/tools/qr-codes/CameraSession.ts']);
+  });
+
+  it('never renders HTML from a string, nor evaluates code', () => {
+    expect(filesContaining(/dangerouslySetInnerHTML|\.innerHTML\b|\.outerHTML\b/)).toEqual([]);
+    expect(filesContaining(/\beval\(|new Function\(/)).toEqual([]);
+  });
+
+  it('allows the camera to the site itself, and nothing else changes', () => {
+    expect(header('Permissions-Policy')).toBe(
+      'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
+    );
+  });
+
+  it('keeps a CSP without eval or WebAssembly, and no connection elsewhere', () => {
+    const csp = header('Content-Security-Policy') ?? '';
+
+    expect(csp).not.toMatch(/unsafe-eval|wasm-unsafe-eval|unsafe-inline/);
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("worker-src 'self' blob:");
+  });
+});
