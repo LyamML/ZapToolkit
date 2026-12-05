@@ -221,8 +221,10 @@ describe('App', () => {
     await user.click(within(families).getByRole('link', { name: /PDF/ }));
 
     expect(window.location.pathname).toBe('/pdf');
-    expect(screen.getByRole('heading', { level: 1, name: 'PDF' })).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByText('Sign a PDF')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'PDF tools' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Coming soon' }),
+    ).toBeInTheDocument();
     expect(document.title).toBe('PDF – zap');
     expect(screen.getByRole('main')).toHaveFocus();
   });
@@ -275,7 +277,12 @@ describe('App', () => {
     window.history.replaceState(null, '', '/pdf');
     const { favorites } = renderApp();
 
-    await user.click(screen.getByRole('button', { name: 'Add Test tool to favorites' }));
+    // The tool is both featured and in the grid: either star does.
+    const [star] = screen.getAllByRole('button', { name: 'Add Test tool to favorites' });
+    await user.click(star ?? document.body);
+    expect(screen.getAllByRole('button', { name: 'Remove Test tool from favorites' })).toHaveLength(
+      2,
+    );
     await user.click(within(trail()).getByRole('link', { name: 'Home' }));
 
     expect(favorites.has('fake')).toBe(true);

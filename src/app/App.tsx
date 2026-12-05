@@ -6,7 +6,7 @@ import { catalog as siteCatalog } from './catalog/catalogData';
 import { FavoritesContext } from './favorites/favoritesContext';
 import { FavoritesStore } from './favorites/FavoritesStore';
 import { fileHandoff as siteHandoff, toolPathFor, type FileHandoff } from './handoff/FileHandoff';
-import { CategoryPage } from './home/CategoryPage';
+import { CategoryPage } from './category/CategoryPage';
 import { HomePage } from './home/HomePage';
 import type { Locale } from './i18n/Locale';
 import { LocaleContext } from './i18n/LocaleContext';
@@ -279,7 +279,10 @@ export function App({
     );
   } else if (category !== undefined) {
     trail = [home, { label: category.name[locale] }];
-    content = <CategoryPage category={category} />;
+    // Keyed: the filter and the sort start afresh on each family.
+    content = (
+      <CategoryPage key={category.id} category={category} catalog={catalog} history={history} />
+    );
   } else if (pageTitle !== undefined) {
     trail = [home, { label: pageTitle }];
     if (pathname === SETTINGS_PATH) {

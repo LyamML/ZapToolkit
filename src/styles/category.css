@@ -1,0 +1,614 @@
+/* Family pages (D-048), after the mock-up docs/mockups/category-pages.html. */
+.cat {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+}
+
+/* Band: the family tint, its title, one line, its icon as a watermark. */
+.cat-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 196px;
+  padding: 36px 40px;
+  overflow: hidden;
+  border-radius: var(--zap-radius-lg);
+}
+
+.cat-hero h1 {
+  position: relative;
+  margin: 0;
+  font-size: clamp(40px, 3.4vw, 56px);
+}
+
+.cat-hero p {
+  position: relative;
+  max-width: 46ch;
+  margin: 0;
+  font-size: 17px;
+}
+
+.cat-hero-mark {
+  position: absolute;
+  top: 50%;
+  right: 36px;
+  display: flex;
+  width: 190px;
+  height: 190px;
+  color: var(--zap-ink);
+  opacity: 0.12;
+  translate: 0 -50%;
+}
+
+.cat-hero-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Sections: title, a rule to the right, the filter at its end. */
+.cat-section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cat-section-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.cat-section-head h2 {
+  flex: none;
+  margin: 0;
+  font-size: clamp(22px, 1.6vw, 26px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.cat-section-head::after {
+  flex: 1;
+  order: 1;
+  height: 1px;
+  margin-bottom: 8px;
+  background: var(--zap-line);
+  content: '';
+}
+
+.cat-section-head .cat-filter {
+  order: 2;
+}
+
+/* Featured: large cards; a single one spreads, its picture on the left. */
+.feat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feat-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.feat-card-wrap {
+  position: relative;
+  display: flex;
+}
+
+.feat-card {
+  display: grid;
+  flex: 1;
+  grid-template-rows: 160px auto;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.is-single .feat-card {
+  grid-template-rows: none;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 230px;
+}
+
+.feat-card:hover {
+  border-color: var(--zap-ink);
+  box-shadow: var(--zap-shadow-lift);
+}
+
+.feat-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--zap-ink) 5%, transparent) 0 2px,
+    transparent 2px 12px
+  );
+}
+
+.feat-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 70px;
+  height: 96px;
+  padding: 14px 10px;
+  border-radius: 4px;
+  background: var(--zap-paper);
+  box-shadow: var(--zap-shadow-paper);
+}
+
+.feat-sheet i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: #e2ddcd;
+}
+
+.feat-sheet i:nth-child(2) {
+  width: 70%;
+}
+
+.feat-sheet b {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  color: #5e5a4e;
+  font-size: 11px;
+}
+
+.feat-sheet.is-turned {
+  margin: 0 12px;
+  rotate: 90deg;
+}
+
+.feat-turn {
+  position: absolute;
+  right: 18%;
+  bottom: 20px;
+  display: flex;
+  color: var(--zap-ink);
+}
+
+.feat-mark {
+  display: flex;
+  color: var(--zap-ink);
+  opacity: 0.55;
+}
+
+.feat-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 26px 28px 22px;
+  font-size: 15px;
+}
+
+.feat-body strong {
+  font: 800 clamp(24px, 1.9vw, 30px) / 1.08 var(--zap-font-display);
+  letter-spacing: -0.015em;
+}
+
+.feat-body > span:not(.tool-icon) {
+  color: var(--zap-muted);
+}
+
+.feat-body > .feat-open {
+  align-self: flex-end;
+  margin-top: auto;
+  color: var(--zap-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.feat-card-wrap > .favorite-toggle-tile {
+  top: 10px;
+  right: 10px;
+}
+
+/* Filter, right of the section title. */
+.cat-filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: 300px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 12px;
+  background: var(--zap-surface);
+  color: var(--zap-muted);
+}
+
+.cat-filter:focus-within {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.cat-filter input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: 500 15px var(--zap-font-body);
+}
+
+.cat-filter input::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.cat-filter input:focus,
+.cat-filter input:focus-visible {
+  outline: none;
+}
+
+.cat-filter input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.cat-filter-clear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--zap-muted);
+  cursor: pointer;
+}
+
+.cat-filter-clear:hover {
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+}
+
+/* Sort: chips, one choice at a time. */
+.cat-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cat-sort-label {
+  margin-right: 4px;
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 999px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--zap-ink);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--zap-ink);
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+/* Grid: tall cards, the icon on top, the name and the sentence at the bottom. */
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cat-grid[hidden] {
+  display: none;
+}
+
+.cat-card-wrap {
+  position: relative;
+  display: flex;
+}
+
+.cat-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 148px;
+  padding: 16px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.cat-card:hover {
+  border-color: var(--zap-ink);
+  box-shadow: var(--zap-shadow-lift);
+}
+
+.cat-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.cat-card-text strong {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cat-card-text > span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cat-card-text > .cat-card-alias {
+  color: var(--zap-accent-text);
+  font-weight: 600;
+}
+
+.cat-card mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+.cat-card-wrap > .favorite-toggle-tile {
+  top: 6px;
+  right: 6px;
+}
+
+/* Not built yet: not a link, a dashed border, no star (D-032). */
+.cat-card.is-soon {
+  border-style: dashed;
+  border-color: var(--zap-line-strong);
+  background: transparent;
+}
+
+.cat-card.is-soon .tool-icon {
+  color: var(--zap-muted);
+}
+
+/* Announced while filtering; out of the flow when empty, still read by screen readers. */
+.cat-result {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.cat-result:empty {
+  position: absolute;
+}
+
+/* "Coming soon" (D-048 § 2): folded at the bottom, compact cards once open. */
+.cat-soon {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.cat-soon h3 {
+  margin: 0;
+}
+
+.cat-soon-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px dashed var(--zap-line-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--zap-ink);
+  font: 700 16px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.cat-soon-toggle:hover {
+  border-color: var(--zap-ink);
+}
+
+.cat-grid-soon {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.cat-grid-soon > .cat-card {
+  flex-direction: row;
+  min-height: 0;
+  padding: 14px;
+}
+
+.cat-grid-soon .cat-card-text {
+  margin-top: 0;
+}
+
+/* Other families: links, not filters (D-033 § 1). */
+.cat-others {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.cat-others-label {
+  margin: 0;
+  color: var(--zap-muted);
+  font: 700 12px var(--zap-font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cat-others ul,
+.cat-strip ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cat-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px 0 7px;
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cat-other:hover {
+  border-color: var(--zap-ink);
+}
+
+.cat-other[aria-current='page'] {
+  border-color: var(--zap-ink);
+  background: var(--zap-tint);
+}
+
+/* The strip of families, on top of the page where the sidebar is hidden (D-048 § 3). */
+.cat-strip {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .cat-strip {
+    display: block;
+    margin: -28px -32px -12px;
+    padding: 12px 32px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--zap-line);
+    scrollbar-width: none;
+  }
+
+  .cat-strip ul {
+    flex-wrap: nowrap;
+  }
+
+  .cat-section-head {
+    flex-wrap: wrap;
+  }
+
+  .cat-section-head h2 {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .cat-section-head::after {
+    display: none;
+  }
+
+  .cat-section-head .cat-filter {
+    width: 100%;
+  }
+}
+
+@media (max-width: 820px) {
+  .is-single .feat-card {
+    grid-template-rows: 160px auto;
+    grid-template-columns: none;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .cat {
+    gap: 28px;
+    padding: 0 16px 32px;
+  }
+
+  .cat-strip {
+    margin: 0 -16px -8px;
+    padding: 12px 16px;
+  }
+
+  .cat-hero {
+    min-height: 0;
+    padding: 26px 22px;
+  }
+
+  /* Long single words ("développeur") must fit a 375 px screen. */
+  .cat-hero h1 {
+    font-size: clamp(28px, 8vw, 38px);
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  .cat-hero p {
+    font-size: 16px;
+  }
+
+  .cat-hero-mark {
+    top: auto;
+    right: -18px;
+    bottom: -34px;
+    width: 130px;
+    height: 130px;
+    opacity: 0.1;
+    translate: none;
+  }
+
+  .cat-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .cat-card {
+    min-height: 116px;
+  }
+}

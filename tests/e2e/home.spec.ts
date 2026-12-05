@@ -143,16 +143,22 @@ test('a family card opens the page of the family', async ({ page }) => {
     .click();
 
   await expect(page).toHaveURL(/\/pdf$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'PDF' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('Sign a PDF')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'PDF tools' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Featured' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByText('Merge, split, reorder and rotate pages.').first(),
+  ).toBeVisible();
   await expect(page).toHaveTitle('PDF – zap');
 });
 
 test('a family page opens from its address, with a trail back home', async ({ page }) => {
   await page.goto('/data');
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Data' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('6 tools')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Data tools' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Filter tools' })).toHaveAttribute(
+    'placeholder',
+    'Filter 6 tools',
+  );
   await expect(page).toHaveTitle('Data – zap');
   await page
     .getByRole('navigation', { name: 'Breadcrumb' })
@@ -167,7 +173,7 @@ test('the sidebar leads to a family and unfolds its first tools', async ({ page 
 
   await bar.getByRole('link', { name: /^Images/ }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Images' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Image tools' })).toBeVisible();
   const reopened = await sidebar(page);
   await expect(reopened.getByRole('button', { name: 'Fold Images' })).toHaveAttribute(
     'aria-expanded',
@@ -274,7 +280,8 @@ test('the palette keeps the focus inside while open', async ({ page }) => {
 
 test('the star of a tile adds the tool to the favourites of the home page', async ({ page }) => {
   await page.goto('/pdf');
-  const star = page.getByRole('button', { name: 'Add Organize PDF to favorites' });
+  // Featured and in the grid: two stars for the same favourite.
+  const star = page.getByRole('button', { name: 'Add Organize PDF to favorites' }).first();
 
   // Always shown, not only on hover (D-033).
   await expect(star).toBeVisible();
@@ -305,4 +312,68 @@ test('turning the recent files off removes them from the home page, after a relo
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Your favorites' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Recent files' })).toHaveCount(0);
+});
+
+test('a family page filters its tools by alias and opens "Coming soon" for a match', async ({
+  page,
+}) => {
+  await page.goto('/developer');
+  const toggle = page.getByRole('button', { name: 'Coming soon' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // Nothing built in this family yet: no featured section.
+  await expect(page.getByRole('heading', { name: 'Featured' })).toHaveCount(0);
+
+  await page.getByRole('searchbox', { name: 'Filter tools' }).fill('base32');
+
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const card = page.locator('#cat-soon-list li');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Encoder ⇄ decoder');
+  await expect(card).toContainText('Also: base32 encoder');
+  await expect(page.getByRole('status')).toHaveText('1 of 31 tools');
+
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByRole('status')).toHaveText('');
+});
+
+test('a family page sorts its tools, one order at a time', async ({ page }) => {
+  await page.goto('/pdf');
+  await page.getByRole('button', { name: 'Coming soon' }).click();
+  const names = page.locator('#cat-soon-list strong');
+  await expect(names.first()).toHaveText('Stamp a PDF');
+
+  await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'A–Z' }).click();
+
+  await expect(page.getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(names.first()).toHaveText('Flatten a PDF form');
+});
+
+test('on a phone, a strip of families scrolls on top of a family page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/developer');
+
+  const strip = page.getByRole('navigation', { name: 'Categories', exact: true });
+  await expect(strip).toBeVisible();
+  await expect(strip.getByRole('link', { name: 'Developer' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // The strip scrolls; the page itself does not get wider than the screen.
+  const pageWidth = await page.evaluate(
+    () =>
+      (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document
+        .documentElement.scrollWidth,
+  );
+  expect(pageWidth).toBeLessThanOrEqual(375);
+  await strip.getByRole('link', { name: 'PDF' }).click();
+  await expect(page).toHaveURL(/\/pdf$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'PDF tools' })).toBeVisible();
+});
+
+test('on a computer, the strip stays hidden: the sidebar lists the families', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/pdf');
+
+  await expect(page.getByRole('navigation', { name: 'Categories', exact: true })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Other categories' })).toBeVisible();
 });
