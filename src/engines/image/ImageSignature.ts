@@ -159,16 +159,92 @@ function ftypBrands(bytes: Uint8Array): string[] {
   return brands;
 }
 
+/** An ISO-BMFF box: its type, where its content starts and where it ends. */
+interface IsoBox {
+  readonly type: string;
+  readonly body: number;
+  readonly end: number;
+}
+
+/** The box at `offset`, or `undefined` when it is malformed or runs past `limit`. */
+function boxAt(bytes: Uint8Array, offset: number, limit: number): IsoBox | undefined {
+  const read = new Reader(bytes);
+  const declared = read.uint32be(offset);
+  if (declared === undefined || offset + 8 > limit) {
+    return undefined;
+  }
+  let header = 8;
+  let length = declared;
+  if (declared === 1) {
+    // A 64-bit size: anything past 4 GB cannot be in the head anyway.
+    const high = read.uint32be(offset + 8);
+    const low = read.uint32be(offset + 12);
+    if (high !== 0 || low === undefined) {
+      return undefined;
+    }
+    header = 16;
+    length = low;
+  } else if (declared === 0) {
+    length = limit - offset; // Up to the end of the parent.
+  }
+  if (length < header || offset + length > limit) {
+    return undefined;
+  }
+  const type = String.fromCharCode(...bytes.slice(offset + 4, offset + 8));
+  return { type, body: offset + header, end: offset + length };
+}
+
+/** The boxes between `start` and `end`, in order; `undefined` when one is broken. */
+function isoBoxes(bytes: Uint8Array, start: number, end: number): IsoBox[] | undefined {
+  const found: IsoBox[] = [];
+  for (let offset = start; offset < end;) {
+    const box = boxAt(bytes, offset, end);
+    if (box === undefined) {
+      return undefined;
+    }
+    found.push(box);
+    offset = box.end;
+  }
+  return found;
+}
+
+/** The first box of a type among `boxes`, read inside; `undefined` when missing or broken. */
+function childrenOf(
+  bytes: Uint8Array,
+  boxes: readonly IsoBox[] | undefined,
+  type: string,
+  fullBox = false,
+): IsoBox[] | undefined {
+  const parent = boxes?.find((candidate) => candidate.type === type);
+  return parent && isoBoxes(bytes, parent.body + (fullBox ? 4 : 0), parent.end);
+}
+
 /**
- * The size of an AVIF, from its `ispe` (image spatial extent) properties. A file may hold
- * several (thumbnail, alpha plane): the largest one counts, so a bomb cannot hide behind a
- * small thumbnail.
+ * The size of an AVIF, from the `ispe` (image spatial extent) properties found where the
+ * format puts them: `meta` → `iprp` → `ipco`. A file may hold several (thumbnail, alpha
+ * plane): the largest counts, so a bomb cannot hide behind a small thumbnail. When `meta`
+ * runs past the head read, the size is unknown and the image is refused as unreadable.
  */
 function avifSize(bytes: Uint8Array, read: Reader): ImageSize | undefined {
+  const top: IsoBox[] = [];
+  // The top level is read up to `meta`: the media data after it may run past the head.
+  for (let offset = 0; top.at(-1)?.type !== 'meta';) {
+    const box = boxAt(bytes, offset, bytes.length);
+    if (box === undefined) {
+      return undefined;
+    }
+    top.push(box);
+    offset = box.end;
+  }
+  const ipco = childrenOf(
+    bytes,
+    childrenOf(bytes, childrenOf(bytes, top, 'meta', true), 'iprp'),
+    'ipco',
+  );
   let largest: ImageSize | undefined;
-  for (let offset = 4; offset + 16 <= bytes.length; offset += 1) {
-    if (startsWith(bytes, [0x69, 0x73, 0x70, 0x65], offset)) {
-      const found = size(read.uint32be(offset + 8), read.uint32be(offset + 12));
+  for (const box of ipco ?? []) {
+    if (box.type === 'ispe') {
+      const found = size(read.uint32be(box.body + 4), read.uint32be(box.body + 8));
       if (found && (!largest || found.width * found.height > largest.width * largest.height)) {
         largest = found;
       }

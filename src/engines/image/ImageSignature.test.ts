@@ -313,6 +313,69 @@ describe('ImageSignature, AVIF and HEIC', () => {
     expect(ImageSignature.dimensions(cut.slice(0, cut.length - 6))).toBeUndefined();
   });
 
+  it('reads ispe only inside meta, iprp, ipco: a fake one elsewhere does not count', () => {
+    const fake = box('ispe', [0, 0, 0, 0, ...uint32be(60_000), ...uint32be(60_000)]);
+    const real = box('ispe', [0, 0, 0, 0, ...uint32be(640), ...uint32be(480)]);
+    const file = bytes(
+      ...box('ftyp', [...ascii('avif'), 0, 0, 0, 0]),
+      ...box('free', fake),
+      ...box('meta', [0, 0, 0, 0, ...box('iinf', fake), ...box('iprp', box('ipco', real))]),
+    );
+
+    expect(ImageSignature.dimensions(file)).toEqual({ width: 640, height: 480 });
+  });
+
+  it('gives no size when meta runs past the bytes read, or a box size lies', () => {
+    const file = isoImage('avif', [], [[100, 100]]);
+    const longer = file.slice();
+    // The meta box claims 4 bytes more than there are.
+    new DataView(longer.buffer).setUint32(16, new DataView(file.buffer).getUint32(16) + 4);
+
+    expect(ImageSignature.dimensions(longer)).toBeUndefined();
+    expect(
+      ImageSignature.dimensions(bytes(...box('ftyp', [...ascii('avif'), 0, 0, 0, 0]), 0, 0, 0, 2)),
+    ).toBeUndefined();
+  });
+
+  it('reads 64-bit and open-ended box sizes', () => {
+    const ipco = box('ipco', box('ispe', [0, 0, 0, 0, ...uint32be(64), ...uint32be(32)]));
+    const iprp = box('iprp', ipco);
+    const meta = [
+      ...uint32be(1),
+      ...ascii('meta'),
+      ...uint32be(0),
+      ...uint32be(16 + 4 + iprp.length),
+      0,
+      0,
+      0,
+      0,
+      ...iprp,
+    ];
+    const file = bytes(...box('ftyp', [...ascii('avif'), 0, 0, 0, 0]), ...meta);
+    expect(ImageSignature.dimensions(file)).toEqual({ width: 64, height: 32 });
+
+    const open = bytes(
+      ...box('ftyp', [...ascii('avif'), 0, 0, 0, 0]),
+      ...uint32be(0),
+      ...ascii('meta'),
+      0,
+      0,
+      0,
+      0,
+      ...iprp,
+    );
+    expect(ImageSignature.dimensions(open)).toEqual({ width: 64, height: 32 });
+
+    const huge = bytes(
+      ...box('ftyp', [...ascii('avif'), 0, 0, 0, 0]),
+      ...uint32be(1),
+      ...ascii('meta'),
+      ...uint32be(1),
+      ...uint32be(0),
+    );
+    expect(ImageSignature.dimensions(huge)).toBeUndefined();
+  });
+
   it('ignores a ftyp box too short to hold brands', () => {
     expect(ImageSignature.isHeic(bytes(0, 0, 0, 8, ...ascii('ftyp')))).toBe(false);
   });
