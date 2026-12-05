@@ -16,7 +16,7 @@ const GROUPS: readonly { readonly title: string; readonly shortcuts: readonly Sh
     shortcuts: [{ keys: ['Ctrl', 'V'], action: 'Ouvrir un fichier copié.' }],
   },
   {
-    title: 'Organiseur PDF',
+    title: 'Réorganiser PDF',
     shortcuts: [
       { keys: ['Ctrl', 'V'], action: 'Ajouter des PDF copiés.' },
       { keys: ['Ctrl', 'Z'], action: 'Annuler la dernière modification des pages.' },

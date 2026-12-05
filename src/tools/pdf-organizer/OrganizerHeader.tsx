@@ -2,16 +2,14 @@ import { FavoriteToggle } from '../../app/favorites/FavoriteToggle';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { Link } from '../../app/router/Link';
 import { Icon } from '../../ui/icons';
-import { ORGANIZER_ALIASES } from './aliases';
-import { PRESETS } from './presets';
 
 /** Id of the organiser in the registry and the catalogue: its favourite is shared by all aliases. */
 export const PDF_ORGANIZER_ID = 'pdf-organizer';
-const TOOL_NAME = 'Organiseur PDF';
+const TOOL_NAME = 'Réorganiser PDF';
 
 /**
- * The dark band on top of the organiser: where it sits in the site, its name, its
- * favourite star, and one tab per entry point (merge, split…), each with its own address.
+ * The dark band on top of the organiser: where it sits in the site, its name and its
+ * favourite star. Every entry point (merge, split…) opens the same screen: no tabs (D-039).
  */
 export function OrganizerHeader({ alias }: { readonly alias: ToolAlias }): React.JSX.Element {
   return (
@@ -35,17 +33,6 @@ export function OrganizerHeader({ alias }: { readonly alias: ToolAlias }): React
           </div>
           <FavoriteToggle toolId={PDF_ORGANIZER_ID} toolName={TOOL_NAME} variant="band" />
         </div>
-        <nav aria-label="Variantes de l’outil" className="tool-band-tabs">
-          {ORGANIZER_ALIASES.map((entry) => (
-            <Link
-              key={entry.path}
-              to={entry.path}
-              aria-current={entry.path === alias.path ? 'page' : undefined}
-            >
-              {PRESETS[entry.preset].tabLabel}
-            </Link>
-          ))}
-        </nav>
       </div>
     </div>
   );

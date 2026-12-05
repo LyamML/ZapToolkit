@@ -99,7 +99,7 @@ describe('HomePage', () => {
       renderHome({ favorites });
       const panel = screen.getByRole('complementary', { name: 'Tes favoris' });
 
-      const link = within(panel).getByRole('link', { name: /Organiseur PDF/ });
+      const link = within(panel).getByRole('link', { name: /Réorganiser PDF/ });
       expect(link).toHaveAttribute('href', '/pdf/organiser');
       expect(link).toHaveTextContent('hier');
       expect(within(panel).getByText('Gardés dans ce navigateur.')).toBeInTheDocument();
@@ -152,12 +152,12 @@ describe('HomePage', () => {
       renderHome();
       const pdf = screen.getByRole('region', { name: 'PDF' });
 
-      expect(within(pdf).getByRole('link', { name: 'Organiseur PDF' })).toHaveAttribute(
+      expect(within(pdf).getByRole('link', { name: 'Réorganiser PDF' })).toHaveAttribute(
         'href',
         '/pdf/organiser',
       );
       expect(
-        within(pdf).getByRole('button', { name: 'Ajouter Organiseur PDF aux favoris' }),
+        within(pdf).getByRole('button', { name: 'Ajouter Réorganiser PDF aux favoris' }),
       ).toBeInTheDocument();
     });
 

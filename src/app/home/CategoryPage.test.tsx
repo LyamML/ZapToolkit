@@ -28,7 +28,7 @@ describe('CategoryPage', () => {
   it('shows every tool of the family, those the home page hides included', () => {
     renderPage();
 
-    for (const name of ['Organiseur PDF', 'Tamponner un PDF', 'Signer un PDF', 'PDF en texte']) {
+    for (const name of ['Réorganiser PDF', 'Tamponner un PDF', 'Signer un PDF', 'PDF en texte']) {
       expect(screen.getByText(name)).toBeInTheDocument();
     }
     expect(screen.queryByText(/Voir les/)).not.toBeInTheDocument();
@@ -37,12 +37,12 @@ describe('CategoryPage', () => {
   it('links the built tools, with their star, and marks the others as coming soon', () => {
     renderPage();
 
-    expect(screen.getByRole('link', { name: 'Organiseur PDF' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Réorganiser PDF' })).toHaveAttribute(
       'href',
       '/pdf/organiser',
     );
     expect(
-      screen.getByRole('button', { name: 'Ajouter Organiseur PDF aux favoris' }),
+      screen.getByRole('button', { name: 'Ajouter Réorganiser PDF aux favoris' }),
     ).toBeInTheDocument();
     expect(screen.getAllByText('bientôt')).toHaveLength(3);
   });

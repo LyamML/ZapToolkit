@@ -45,7 +45,7 @@ describe('ToolSearch', () => {
 
   it('finds every tool of a family through its name, hidden ones included', () => {
     expect(names(search, 'pdf')).toEqual([
-      'Organiseur PDF',
+      'Réorganiser PDF',
       'Tamponner un PDF',
       'Signer un PDF',
       'PDF en texte',
@@ -76,8 +76,12 @@ describe('ToolSearch', () => {
     });
 
     it('reaches the PDF organiser from what it does, in French', () => {
-      expect(names(site, 'découper')).toContain('Organiseur PDF');
-      expect(names(site, 'fusionner')).toContain('Organiseur PDF');
+      expect(names(site, 'découper')).toContain('Réorganiser PDF');
+      expect(names(site, 'fusionner')).toContain('Réorganiser PDF');
+    });
+
+    it('still reaches the PDF tool by its former name (D-039)', () => {
+      expect(names(site, 'organiseur')).toContain('Réorganiser PDF');
     });
 
     it('finds the 22 image tools by their family name', () => {

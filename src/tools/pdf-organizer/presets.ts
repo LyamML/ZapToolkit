@@ -1,24 +1,22 @@
-/** What changes from one entry point of the organiser to another (D-025, D-027, D-035). */
+/**
+ * What changes from one entry point of the organiser to another (D-025, D-027, D-039).
+ * Every entry point shows the same screen: only the guide, the name of the new file and
+ * whether the split choices are open at first differ.
+ */
 export interface OrganizerPreset {
-  /** Name of the entry point in the tabs under the title. */
-  readonly tabLabel: string;
   /** Added to the output file name: "devis-fusionne.pdf". */
   readonly suffix: string;
   readonly steps: readonly string[];
-  /** The split form is shown on the page and drives the main button. */
+  /** The split choices are open from the start, and the main button saves the parts. */
   readonly splitFirst: boolean;
-  /** "Garder" next to the actions on the selected pages (extract). */
-  readonly keepSelection: boolean;
 }
 
 const SAVE_STEP = 'Clique sur « Enregistrer » : le PDF est créé dans ton navigateur.';
 
 export const PRESETS = {
   organize: {
-    tabLabel: 'Tout organiser',
     suffix: 'organise',
     splitFirst: false,
-    keepSelection: false,
     steps: [
       'Dépose un ou plusieurs PDF.',
       'Compose ton nouveau PDF : glisse les pages, clique pour les choisir, ou utilise les boutons qui apparaissent sur une page.',
@@ -26,10 +24,8 @@ export const PRESETS = {
     ],
   },
   merge: {
-    tabLabel: 'Fusionner',
     suffix: 'fusionne',
     splitFirst: false,
-    keepSelection: false,
     steps: [
       'Dépose les PDF à réunir.',
       'Range les fichiers avec leurs flèches, ou glisse les pages une à une.',
@@ -37,10 +33,8 @@ export const PRESETS = {
     ],
   },
   split: {
-    tabLabel: 'Découper',
     suffix: 'organise',
     splitFirst: true,
-    keepSelection: false,
     steps: [
       'Dépose le PDF à découper.',
       'Choisis comment le découper : par plages, toutes les N pages ou page par page.',
@@ -48,21 +42,17 @@ export const PRESETS = {
     ],
   },
   extract: {
-    tabLabel: 'Extraire des pages',
     suffix: 'extrait',
     splitFirst: false,
-    keepSelection: true,
     steps: [
       'Dépose le PDF.',
-      'Clique sur les pages à garder, ou tape leurs numéros dans « Plus d’options ».',
-      'Clique sur « Garder », puis sur « Enregistrer ».',
+      'Clique sur les pages à garder, ou tape leurs numéros dans « Sélectionner par numéros ».',
+      'Clique sur « Garder seulement », puis sur « Enregistrer ».',
     ],
   },
   delete: {
-    tabLabel: 'Retirer des pages',
     suffix: 'organise',
     splitFirst: false,
-    keepSelection: false,
     steps: [
       'Dépose le PDF.',
       'Clique sur les pages en trop, puis sur « Retirer » ; ou utilise la corbeille d’une page.',

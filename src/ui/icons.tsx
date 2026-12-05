@@ -23,6 +23,14 @@ const ICONS = {
   upload: <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  scissors: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M8.6 7.6 20 18M8.6 16.4 20 6" />
+    </>
+  ),
   rotate: <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />,
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />,
   undo: <path d="M9 7H4V2M4.5 7A8 8 0 1 1 6 17" />,
