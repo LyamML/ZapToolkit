@@ -22,4 +22,18 @@ describe('ImageOutputName.for', () => {
     expect(ImageOutputName.for(' .png', 'png', '')).toBe('image.png');
     expect(ImageOutputName.for('...', 'avif', '')).toBe('image.avif');
   });
+
+  it('never gives a name Windows keeps for a device', () => {
+    expect(ImageOutputName.for('CON.jpg', 'png', '')).toBe('_CON.png');
+    expect(ImageOutputName.for('nul.tar.gif', 'png', '')).toBe('_nul.tar.png');
+    expect(ImageOutputName.for('com1.bmp', 'webp', '')).toBe('_com1.webp');
+    expect(ImageOutputName.for('Lpt9.png', 'png', '')).toBe('_Lpt9.png');
+    expect(ImageOutputName.for('con.png', 'png', '-web')).toBe('con-web.png');
+    expect(ImageOutputName.for('console.png', 'png', '')).toBe('console.png');
+  });
+
+  it('removes the characters that reverse the reading direction', () => {
+    expect(ImageOutputName.for('photo‮gnp.exe.jpg', 'png', '')).toBe('photognp.exe.png');
+    expect(ImageOutputName.for('a‏b⁦c⁩.png', 'png', '')).toBe('abc.png');
+  });
 });

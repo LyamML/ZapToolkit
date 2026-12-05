@@ -1,6 +1,18 @@
 import type { OutputFormat } from './EncodeSettings';
 import { EncoderRouter, type PixelEncoder } from './EncoderRouter';
-import { concat, contains, forgedJpeg, forgedPng, forgedWebp, jpegMarkers } from './forgedFiles';
+import {
+  concat,
+  contains,
+  exifTiff,
+  forgedGif,
+  forgedJpeg,
+  forgedPng,
+  forgedWebp,
+  jpegMarkers,
+  jpegSegment,
+  pngWith,
+  webpWith,
+} from './forgedFiles';
 import { ImageLimits } from './ImageLimits';
 import { ImagePipeline, type ImageRenderer, type PipelineJob } from './ImagePipeline';
 import type { ByteSource } from './ImageSignature';
@@ -153,6 +165,80 @@ describe('ImagePipeline', () => {
     expect(result.kept).toBe(false);
   });
 
+  it('re-encodes a PNG or WebP whose EXIF turns it sideways, or a JPEG cut before its data', async () => {
+    const { pipeline } = setup({ size: 10_000 });
+    const same = { ...job, size: { kind: 'original' } } as const;
+
+    const png = await pipeline.process({
+      ...same,
+      sourceFormat: 'png',
+      output: 'png',
+      original: original(pngWith([['eXIf', exifTiff(6)]])),
+    });
+    const webp = await pipeline.process({
+      ...same,
+      sourceFormat: 'webp',
+      output: 'webp',
+      original: original(
+        webpWith([
+          ['VP8L', [0x2f, 1]],
+          ['EXIF', exifTiff(8)],
+        ]),
+      ),
+    });
+    const cut = await pipeline.process({
+      ...same,
+      output: 'jpeg',
+      original: original(forgedJpeg().subarray(0, 40)),
+    });
+
+    expect([png.kept, webp.kept, cut.kept]).toEqual([false, false, false]);
+  });
+
+  it('never keeps an animated original, and says only its first frame was written (A7)', async () => {
+    const { pipeline } = setup({ size: 10_000 });
+    const same = { ...job, size: { kind: 'original' } } as const;
+
+    const gif = await pipeline.process({
+      ...same,
+      sourceFormat: 'gif',
+      output: 'png',
+      original: original(forgedGif(3)),
+    });
+    const apng = await pipeline.process({
+      ...same,
+      sourceFormat: 'png',
+      output: 'png',
+      original: original(pngWith([['acTL', [0, 0, 0, 2, 0, 0, 0, 0]]])),
+    });
+
+    expect(gif).toMatchObject({ kept: false, animated: true });
+    expect(apng).toMatchObject({ kept: false, animated: true });
+    const still = await pipeline.process({
+      ...same,
+      sourceFormat: 'gif',
+      output: 'png',
+      original: original(forgedGif(1)),
+    });
+    expect(still.animated).toBe(false);
+  });
+
+  it('gives the encoded result when the original cannot be cleaned', async () => {
+    const { pipeline } = setup({ size: 10_000 });
+    // Upright by its EXIF, but a broken segment follows: the stripper cannot walk it.
+    const exif = jpegSegment(0xe1, [...new TextEncoder().encode('Exif\0\0'), ...exifTiff(1)]);
+    const broken = concat([0xff, 0xd8], exif, [0x12, 0x34, 0x56, 0x78, 0x9a]);
+
+    const result = await pipeline.process({
+      ...job,
+      output: 'jpeg',
+      size: { kind: 'original' },
+      original: original(broken),
+    });
+
+    expect(result).toMatchObject({ kept: false, heavier: true, format: 'jpeg' });
+  });
+
   it('never compares pixels drawn by the page (SVG) with an original', async () => {
     const { pipeline } = setup({ size: 10_000 });
 
@@ -161,7 +247,7 @@ describe('ImagePipeline', () => {
     expect(result).toMatchObject({ kept: false, heavier: false });
   });
 
-  it('enlarges a vector drawing up to 8 192 px', async () => {
+  it('enlarges a vector drawing up to 8 192 px a side and 50 Mpx', async () => {
     const { pipeline } = setup();
 
     const result = await pipeline.process({
@@ -170,7 +256,8 @@ describe('ImagePipeline', () => {
       enlarge: true,
     });
 
-    expect(result).toMatchObject({ width: 8192, height: 6144 });
+    expect(result).toMatchObject({ width: 8164, height: 6123 });
+    expect(result.width * result.height).toBeLessThanOrEqual(50_000_000);
   });
 
   it('says when the AVIF encoder downloads, the first time only (A4)', async () => {

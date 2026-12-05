@@ -7,6 +7,7 @@ const heavierPng: EncodingFacts = {
   encodedBytes: 1200,
   resized: false,
   orientation: 1,
+  animated: false,
 };
 
 describe('ResultChooser.choose', () => {

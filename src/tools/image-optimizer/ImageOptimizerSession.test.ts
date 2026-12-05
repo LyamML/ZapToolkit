@@ -64,6 +64,7 @@ class FakeProcessor implements ImageProcessor {
             sourceHeight: 3000,
             kept: false,
             heavier: false,
+            animated: false,
             ...result,
           });
         },

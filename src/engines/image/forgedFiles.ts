@@ -196,3 +196,41 @@ export function contains(bytes: Uint8Array, needle: string): boolean {
   }
   return false;
 }
+
+/** A PNG with the chunks given, each with its own data, between its header and its image data. */
+export function pngWith(
+  chunks: readonly (readonly [string, readonly number[]])[],
+): Uint8Array<ArrayBuffer> {
+  return concat(
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    pngChunk('IHDR', [...u32be(2), ...u32be(3), 8, 6, 0, 0, 0]),
+    ...chunks.map(([type, data]) => pngChunk(type, data)),
+    pngChunk('IDAT', [1, 2, 3]),
+    pngChunk('IEND', []),
+  );
+}
+
+/** A WebP made of the chunks given, each with its own data. */
+export function webpWith(
+  chunks: readonly (readonly [string, readonly number[]])[],
+): Uint8Array<ArrayBuffer> {
+  const body = [...ascii('WEBP'), ...chunks.flatMap(([type, data]) => riffChunk(type, data))];
+  return concat(ascii('RIFF'), u32le(body.length), body);
+}
+
+/** A 1 × 1 GIF with a global palette and the number of frames given, each after a GCE. */
+export function forgedGif(frames: number): Uint8Array<ArrayBuffer> {
+  const frame = [
+    ...[0x21, 0xf9, 4, 0, 10, 0, 0, 0], // Graphic control extension: delay, then its end.
+    ...[0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0], // Image descriptor, no local palette.
+    ...[2, 2, 0x4c, 0x01, 0], // LZW minimum size, one data sub-block, end.
+  ];
+  return concat(
+    ascii('GIF89a'),
+    [1, 0, 1, 0, 0x80, 0, 0], // 1 × 1, global palette of 2 colours.
+    [0, 0, 0, 255, 255, 255],
+    [0x21, 0xff, 11, ...ascii('NETSCAPE2.0'), 3, 1, 0, 0, 0], // Loop extension.
+    ...Array.from({ length: frames }, () => frame),
+    [0x3b],
+  );
+}

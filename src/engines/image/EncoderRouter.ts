@@ -49,9 +49,18 @@ export class EncoderRouter<I> {
     return formats;
   }
 
-  /** Whether writing this format first needs an encoder to download (A4). */
+  /**
+   * Whether writing this format first needs an encoder to download (A4): never when nothing
+   * would download (no WebAssembly, no encoder, or a load that already failed).
+   */
   needsLoading(format: OutputFormat): boolean {
-    return !this.options.native.has(format) && !this.loaded.has(format);
+    return (
+      !this.options.native.has(format) &&
+      this.options.wasmAvailable &&
+      this.options.wasm[format] !== undefined &&
+      !this.failed.has(format) &&
+      !this.loaded.has(format)
+    );
   }
 
   /** @throws ImageError `encoder-unavailable` (E14). */

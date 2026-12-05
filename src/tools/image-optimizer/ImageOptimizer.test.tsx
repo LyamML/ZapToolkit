@@ -55,6 +55,7 @@ class QuickProcessor implements ImageProcessor {
       sourceHeight: 3024,
       kept: false,
       heavier: false,
+      animated: false,
     });
   }
 

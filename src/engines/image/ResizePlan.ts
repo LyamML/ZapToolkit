@@ -19,6 +19,8 @@ export interface PlanOptions {
   readonly enlarge: boolean;
   /** No side of the result goes past this (8 192 px, D-050). */
   readonly maxSide: number;
+  /** Nor its area past this (50 Mpx): an 8 192 px square would weigh 268 MB of pixels. */
+  readonly maxPixels: number;
 }
 
 const whole = (value: number): number => Math.max(1, Math.round(value));
@@ -40,7 +42,7 @@ function centredCrop(source: ImageSize, target: ImageSize): CropBox {
   };
 }
 
-/** The factor of a rule, before the "never enlarge" and "8 192 px at most" limits. */
+/** The factor of a rule, before the "never enlarge", "8 192 px" and "50 Mpx" limits. */
 function factorOf(source: ImageSize, rule: SizeRule): number {
   switch (rule.kind) {
     case 'original':
@@ -76,6 +78,14 @@ export const ResizePlan = {
     const longest = Math.max(size.width, size.height);
     if (longest > options.maxSide) {
       size = scaled(size, options.maxSide / longest);
+    }
+    if (size.width * size.height > options.maxPixels) {
+      // Rounded down, so that rounding never takes the area back over the limit.
+      const factor = Math.sqrt(options.maxPixels / (size.width * size.height));
+      size = {
+        width: Math.max(1, Math.floor(size.width * factor)),
+        height: Math.max(1, Math.floor(size.height * factor)),
+      };
     }
     return { ...size, crop };
   },

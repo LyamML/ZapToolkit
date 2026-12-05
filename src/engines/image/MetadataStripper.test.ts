@@ -2,6 +2,7 @@ import { ExifOrientation } from './ExifOrientation';
 import {
   concat,
   contains,
+  exifTiff,
   forgedJpeg,
   forgedPng,
   forgedWebp,
@@ -63,6 +64,17 @@ describe('MetadataStripper, PNG', () => {
     expect(contains(clean, 'trailing')).toBe(false);
   });
 
+  it('keeps only the chunks it knows: C2PA, private and animation chunks go too', () => {
+    const colours = ['PLTE', 'tRNS', 'cHRM', 'gAMA', 'sBIT', 'sRGB', 'cICP', 'cLLI', 'mDCV'];
+    const png = forgedPng([...colours, 'caBX', 'C2PA', 'acTL', 'fcTL', 'prVt']);
+
+    const clean = MetadataStripper.strip(png, 'png');
+
+    expect(pngChunks(clean)).toEqual(['IHDR', ...colours, 'IDAT', 'IEND']);
+    expect(contains(clean, 'caBX')).toBe(false);
+    expect(contains(clean, 'C2PA')).toBe(false);
+  });
+
   it('refuses a PNG cut before its end', () => {
     const png = forgedPng(['tEXt']);
 
@@ -79,6 +91,26 @@ describe('MetadataStripper, WebP', () => {
     expect((clean[20] ?? 0) & 0x30).toBe(0x30); // ICC and alpha flags stay.
     expect(new DataView(clean.buffer).getUint32(4, true)).toBe(clean.length - 8);
     expect(ImageSignature.detect(clean)).toBe('webp');
+  });
+
+  it('keeps only the picture, alpha and ICC chunks: C2PA and unknown chunks go', () => {
+    const webp = forgedWebp();
+    const extra = concat(
+      new TextEncoder().encode('ALPH'),
+      [2, 0, 0, 0, 9, 9],
+      new TextEncoder().encode('C2PA'),
+      [4, 0, 0, 0, 1, 2, 3, 4],
+      new TextEncoder().encode('caBX'),
+      [1, 0, 0, 0, 7, 0],
+    );
+    const file = concat(webp, extra);
+    new DataView(file.buffer).setUint32(4, file.length - 8, true);
+
+    const clean = MetadataStripper.strip(file, 'webp');
+
+    expect(webpChunks(clean)).toEqual(['VP8X', 'ICCP', 'VP8L', 'ALPH']);
+    expect(contains(clean, 'C2PA')).toBe(false);
+    expect(contains(clean, 'caBX')).toBe(false);
   });
 
   it('refuses a chunk announcing more bytes than the file has', () => {
@@ -135,7 +167,21 @@ describe('ExifOrientation', () => {
     expect(ExifOrientation.read(cut)).toBe(1);
   });
 
-  it('stops at the image data, and on a broken segment', () => {
-    expect(ExifOrientation.read(concat([0xff, 0xd8, 0xff, 0xe1, 0, 0]))).toBe(1);
+  it('says unknown on a broken segment, or when the bytes stop before the image data', () => {
+    expect(ExifOrientation.read(concat([0xff, 0xd8, 0xff, 0xe1, 0, 0]))).toBeUndefined();
+    const photo = forgedJpeg({ metadata: false });
+    const scan = jpegMarkers(photo).indexOf(0xda);
+    expect(scan).toBeGreaterThan(0);
+    // A head cut inside the segments, before the first scan: an EXIF block may still follow.
+    expect(ExifOrientation.read(photo.subarray(0, 8))).toBeUndefined();
+    expect(ExifOrientation.read(concat([0xff, 0xd8], jpegSegment(0xe0, [1, 2])))).toBeUndefined();
+  });
+
+  it('reads the orientation of a PNG eXIf or WebP EXIF body, with or without its header', () => {
+    expect(ExifOrientation.fromExif(Uint8Array.from(exifTiff(6)))).toBe(6);
+    expect(
+      ExifOrientation.fromExif(concat(new TextEncoder().encode('Exif\0\0'), exifTiff(8))),
+    ).toBe(8);
+    expect(ExifOrientation.fromExif(Uint8Array.from([1, 2, 3]))).toBe(1);
   });
 });

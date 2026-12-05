@@ -46,19 +46,28 @@ function tiffOrientation(tiff: Uint8Array): number | undefined {
 }
 
 /**
- * The EXIF orientation of a JPEG (1 to 8; 1 is upright), as set by phones that store the
+ * The EXIF orientation of a file (1 to 8; 1 is upright), as set by phones that store the
  * picture sideways. The browser applies it when decoding; it matters when the original is kept
  * without re-encoding, because removing the EXIF block removes this tag too.
  */
 export const ExifOrientation = {
-  /** The orientation, 1 when the file says nothing. */
-  read(jpeg: Uint8Array): number {
+  /**
+   * The orientation of a JPEG from its first bytes: 1 when it says nothing before its image
+   * data, `undefined` when the bytes given stop before the image data (unknown).
+   */
+  read(jpeg: Uint8Array): number | undefined {
     let offset = 2;
-    while (offset + 4 <= jpeg.length && jpeg[offset] === 0xff) {
+    while (offset + 4 <= jpeg.length) {
+      if (jpeg[offset] !== 0xff) {
+        return undefined; // Broken: unknown.
+      }
       const marker = jpeg[offset + 1] ?? 0;
       const length = ((jpeg[offset + 2] ?? 0) << 8) | (jpeg[offset + 3] ?? 0);
-      if (marker === 0xda || length < 2) {
-        break; // Image data starts: no metadata after it.
+      if (marker === 0xda) {
+        return 1; // Image data starts: no metadata after it.
+      }
+      if (length < 2 || offset + 2 + length > jpeg.length) {
+        return undefined;
       }
       const body = jpeg.subarray(offset + 4, offset + 2 + length);
       if (marker === 0xe1 && EXIF_HEADER.every((byte, index) => body[index] === byte)) {
@@ -66,6 +75,17 @@ export const ExifOrientation = {
       }
       offset += 2 + length;
     }
-    return 1;
+    return undefined;
+  },
+
+  /**
+   * The orientation in the body of a PNG `eXIf` or WebP `EXIF` chunk: a TIFF block, sometimes
+   * after an "Exif\0\0" header. 1 when it holds no orientation tag.
+   */
+  fromExif(body: Uint8Array): number {
+    const tiff = EXIF_HEADER.every((byte, index) => body[index] === byte)
+      ? body.subarray(EXIF_HEADER.length)
+      : body;
+    return tiffOrientation(tiff) ?? 1;
   },
 };

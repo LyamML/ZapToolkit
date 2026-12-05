@@ -1,8 +1,8 @@
 import { ResizePlan } from './ResizePlan';
 
 const photo = { width: 4032, height: 3024 };
-const raster = { enlarge: false, maxSide: 8192 };
-const vector = { enlarge: true, maxSide: 8192 };
+const raster = { enlarge: false, maxSide: 8192, maxPixels: 50_000_000 };
+const vector = { enlarge: true, maxSide: 8192, maxPixels: 50_000_000 };
 const whole = { x: 0, y: 0, width: 4032, height: 3024 };
 
 describe('ResizePlan.plan', () => {
@@ -45,6 +45,15 @@ describe('ResizePlan.plan', () => {
       width: 8192,
       height: 4096,
     });
+  });
+
+  it('keeps an enlarged drawing under 50 Mpx, not only under 8 192 px a side', () => {
+    const square = { width: 100, height: 100 };
+
+    const plan = ResizePlan.plan(square, { kind: 'percent', percent: 100_000 }, vector);
+
+    expect(plan.width * plan.height).toBeLessThanOrEqual(50_000_000);
+    expect(plan).toMatchObject({ width: 7071, height: 7071 });
   });
 
   it('scales by a percentage, with at least 1 px a side', () => {

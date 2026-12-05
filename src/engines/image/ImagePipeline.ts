@@ -1,10 +1,10 @@
 import type { OutputFormat, SizeRule } from './EncodeSettings';
 import type { EncoderRouter } from './EncoderRouter';
-import { ExifOrientation } from './ExifOrientation';
 import { ImageError } from './ImageError';
 import type { SourceFormat } from './ImageInspector';
 import type { ImageLimits } from './ImageLimits';
 import { ImageSignature, type ByteSource, type ImageSize } from './ImageSignature';
+import { ImageTraitsReader } from './ImageTraits';
 import { MetadataStripper } from './MetadataStripper';
 import { ResizePlan, type DrawPlan } from './ResizePlan';
 import { ResultChooser } from './ResultChooser';
@@ -53,6 +53,8 @@ export interface PipelineResult {
   readonly kept: boolean;
   /** The result weighs more than the original (the user changed its format or size). */
   readonly heavier: boolean;
+  /** The original was animated: only its first frame was written (A7). */
+  readonly animated: boolean;
 }
 
 export interface PipelineHooks {
@@ -94,6 +96,7 @@ export class ImagePipeline<S, R> {
     const plan = ResizePlan.plan(source, job.size, {
       enlarge: job.enlarge,
       maxSide: this.limits.maxOutputSide,
+      maxPixels: this.limits.maxPixels,
     });
     let rendered: R;
     try {
@@ -116,26 +119,36 @@ export class ImagePipeline<S, R> {
       sourceHeight: source.height,
     };
     if (job.original === undefined) {
-      return { ...result, bytes, kept: false, heavier: false };
+      return { ...result, bytes, kept: false, heavier: false, animated: false };
     }
+    // A JPEG says its orientation in its head; the other formats are read whole.
+    const original = await bytesOf(
+      job.original,
+      job.sourceFormat === 'jpeg' ? HEAD_BYTES : job.original.size,
+    );
+    const traits = ImageTraitsReader.read(original, job.sourceFormat);
     const outcome = ResultChooser.choose({
       source: job.sourceFormat,
       originalBytes: job.original.size,
       output: job.output,
       encodedBytes: bytes.length,
       resized: ResizePlan.changesSize(source, plan),
-      orientation:
-        job.sourceFormat === 'jpeg'
-          ? ExifOrientation.read(await bytesOf(job.original, HEAD_BYTES))
-          : 1,
+      orientation: traits.orientation,
+      animated: traits.animated,
     });
+    const encoded = { ...result, bytes, kept: false, animated: traits.animated };
     if (outcome.use === 'encoded') {
-      return { ...result, bytes, kept: false, heavier: outcome.heavier };
+      return { ...encoded, heavier: outcome.heavier };
     }
-    const original = await bytesOf(job.original);
-    // `choose` keeps only a format the stripper handles, unchanged by the settings.
-    const cleaned = MetadataStripper.strip(original, job.output as 'jpeg' | 'png' | 'webp');
-    return { ...result, bytes: cleaned, kept: true, heavier: false };
+    try {
+      const whole = job.sourceFormat === 'jpeg' ? await bytesOf(job.original) : original;
+      // `choose` keeps only a format the stripper handles, unchanged by the settings.
+      const cleaned = MetadataStripper.strip(whole, job.output as 'jpeg' | 'png' | 'webp');
+      return { ...result, bytes: cleaned, kept: true, heavier: false, animated: false };
+    } catch {
+      // An original the stripper cannot walk: the encoded result is clean, give it instead.
+      return { ...encoded, heavier: true };
+    }
   }
 
   private async encode(

@@ -29,6 +29,16 @@ describe('ZipBundle', () => {
     expect(Object.keys(unzipSync(zip))).toEqual(['a.pdf', 'a (2).pdf', 'noext', 'noext (2)']);
   });
 
+  it('sees names that differ only by case as duplicates', () => {
+    const zip = new ZipBundle().pack([
+      { name: 'Photo.png', bytes: bytes('1') },
+      { name: 'photo.png', bytes: bytes('2') },
+      { name: 'PHOTO.PNG', bytes: bytes('3') },
+    ]);
+
+    expect(Object.keys(unzipSync(zip))).toEqual(['Photo.png', 'photo (2).png', 'PHOTO (3).PNG']);
+  });
+
   it('refuses an empty list', () => {
     expect(() => new ZipBundle().pack([])).toThrow(RangeError);
   });

@@ -64,6 +64,7 @@ describe('EncoderRouter', () => {
     expect(routing.writable()).toEqual(new Set(['jpeg', 'png', 'webp']));
     await expect(routing.encoderFor('avif')).rejects.toMatchObject({ code: 'encoder-unavailable' });
     expect(avif).not.toHaveBeenCalled();
+    expect(routing.needsLoading('avif')).toBe(false);
   });
 
   it('remembers an encoder that failed to load, and does not try again (E14)', async () => {
@@ -77,6 +78,7 @@ describe('EncoderRouter', () => {
     expect(first).toMatchObject({ code: 'encoder-unavailable', format: 'avif' });
     expect(avif).toHaveBeenCalledTimes(1);
     expect(routing.writable().has('avif')).toBe(false);
+    expect(routing.needsLoading('avif')).toBe(false);
     expect(await origin(routing.encoderFor('png'))).toBe('native:png:x');
   });
 
@@ -84,5 +86,6 @@ describe('EncoderRouter', () => {
     const { routing } = router({ native: new Set<OutputFormat>(['jpeg']), wasm: {} });
 
     await expect(routing.encoderFor('png')).rejects.toMatchObject({ code: 'encoder-unavailable' });
+    expect(routing.needsLoading('png')).toBe(false);
   });
 });

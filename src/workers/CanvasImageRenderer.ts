@@ -32,10 +32,9 @@ export class CanvasImageRenderer implements ImageRenderer<ProcessSource, Offscre
     const bitmap =
       source.kind === 'pixels'
         ? source.image
-        : await createImageBitmap(source.file, {
-            imageOrientation: 'from-image',
-            colorSpaceConversion: 'default',
-          });
+        : // The EXIF orientation is applied by default; older browsers refuse the value
+          // `imageOrientation: 'from-image'` itself, so it is not written.
+          await createImageBitmap(source.file, { colorSpaceConversion: 'default' });
     const decoded: Decoded = {
       bitmap,
       width: bitmap.width,

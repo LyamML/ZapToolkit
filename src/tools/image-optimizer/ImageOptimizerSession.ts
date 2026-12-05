@@ -409,6 +409,7 @@ export class ImageOptimizerSession {
     const plan = ResizePlan.plan(image.size, this.state.settings.size, {
       enlarge: true,
       maxSide: this.limits.maxOutputSide,
+      maxPixels: this.limits.maxPixels,
     });
     try {
       return { kind: 'pixels', image: await this.options.svg.draw(file, image.size, plan) };

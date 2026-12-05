@@ -60,8 +60,26 @@ function stripJpeg(jpeg: Uint8Array): Uint8Array {
   throw new ImageError('unreadable', 'JPEG without image data');
 }
 
-/** PNG chunks that hold metadata: EXIF, texts (author, software, comments), date. */
-const PNG_METADATA = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME']);
+/**
+ * PNG chunks kept: the picture and how to show its colours. Everything else goes, known or not
+ * (EXIF, texts, date, C2PA `caBX`, animation frames…): a whitelist leaves nothing new behind.
+ */
+const PNG_KEPT = new Set([
+  'IHDR',
+  'PLTE',
+  'IDAT',
+  'IEND',
+  'tRNS',
+  'cHRM',
+  'gAMA',
+  'iCCP',
+  'sBIT',
+  'sRGB',
+  'cICP',
+  'cLLI',
+  'mDCV',
+  'pHYs',
+]);
 
 function stripPng(png: Uint8Array): Uint8Array {
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
@@ -72,7 +90,7 @@ function stripPng(png: Uint8Array): Uint8Array {
     if (end > png.length) {
       break;
     }
-    if (!PNG_METADATA.has(type)) {
+    if (PNG_KEPT.has(type)) {
       parts.push(png.subarray(offset, end)); // CRCs cover each chunk alone: they stay right.
     }
     if (type === 'IEND') {
@@ -83,7 +101,8 @@ function stripPng(png: Uint8Array): Uint8Array {
   throw new ImageError('unreadable', 'PNG without its end');
 }
 
-const WEBP_METADATA = new Set(['EXIF', 'XMP ']);
+/** WebP chunks kept: the picture, its transparency and its colour profile (whitelist). */
+const WEBP_KEPT = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ICCP']);
 /** Flags of the VP8X chunk that announce EXIF and XMP chunks. */
 const VP8X_EXIF = 0x08;
 const VP8X_XMP = 0x04;
@@ -99,7 +118,7 @@ function stripWebp(webp: Uint8Array): Uint8Array {
       throw new ImageError('unreadable', 'Broken WebP chunk');
     }
     const type = ascii(webp.subarray(offset, offset + 4));
-    if (!WEBP_METADATA.has(type)) {
+    if (WEBP_KEPT.has(type)) {
       const chunk = webp.slice(offset, Math.min(end, webp.length));
       if (type === 'VP8X') {
         chunk[8] = (chunk[8] ?? 0) & ~(VP8X_EXIF | VP8X_XMP);

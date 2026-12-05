@@ -322,7 +322,7 @@ function OtherSize({
   const planned =
     source === undefined
       ? undefined
-      : ResizePlan.plan(source, size, { enlarge: false, maxSide: 8192 });
+      : ResizePlan.plan(source, size, { enlarge: false, maxSide: 8192, maxPixels: 50_000_000 });
   const [width, setWidth] = useState(
     size.kind === 'exact' ? String(size.width) : planned ? String(planned.width) : '',
   );
@@ -467,7 +467,7 @@ function OtherSize({
                 ResizePlan.plan(
                   source,
                   { kind: 'percent', percent: Math.min(100, SettingValues.side(percent) ?? 100) },
-                  { enlarge: false, maxSide: 8192 },
+                  { enlarge: false, maxSide: 8192, maxPixels: 50_000_000 },
                 ),
               )}
               &nbsp;px
