@@ -42,6 +42,14 @@ export interface OutputFile {
   readonly type: 'application/pdf' | 'application/zip';
 }
 
+/** The words of the split files' names, in the language of the page. */
+export interface SplitWords {
+  /** "quote-part-01.pdf" */
+  readonly part: string;
+  /** "quote-split.zip" */
+  readonly archive: string;
+}
+
 export type SplitMode =
   | { readonly kind: 'ranges'; readonly input: string }
   | { readonly kind: 'every'; readonly size: number }
@@ -250,7 +258,7 @@ export class PdfOrganizerSession {
     this.change(PageSequence.empty(), { clearSelection: true });
   }
 
-  /** Builds the PDF of the whole sequence. `suffix` depends on the entry point ("fusionne"…). */
+  /** Builds the PDF of the whole sequence. `suffix` depends on the entry point ("merged"…). */
   async exportPdf(suffix: string): Promise<OutputFile> {
     return this.whileBusy(async () => ({
       bytes: await this.gateway.build(this.sequence),
@@ -260,14 +268,14 @@ export class PdfOrganizerSession {
   }
 
   /** Splits the sequence: one PDF if there is a single part, a ZIP otherwise. */
-  async split(mode: SplitMode): Promise<OutputFile> {
+  async split(mode: SplitMode, words: SplitWords): Promise<OutputFile> {
     const parts = this.plan(mode);
     const base = this.baseName();
     const named = parts.map((part, index) => ({
       name:
         mode.kind === 'ranges'
           ? OutputName.rangePart(base, part.label)
-          : OutputName.part(base, index, parts.length),
+          : OutputName.part(base, index, parts.length, words.part),
       sequence: part.sequence,
     }));
     const [single] = named;
@@ -280,7 +288,7 @@ export class PdfOrganizerSession {
     }
     return this.whileBusy(async () => ({
       bytes: await this.gateway.split(named),
-      name: OutputName.zip(base, 'decoupe'),
+      name: OutputName.zip(base, words.archive),
       type: 'application/zip' as const,
     }));
   }

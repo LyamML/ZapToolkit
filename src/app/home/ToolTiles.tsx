@@ -1,7 +1,9 @@
 import { Catalog, type CatalogCategory, type CatalogTool } from '../catalog/Catalog';
 import { FavoriteToggle } from '../favorites/FavoriteToggle';
+import { useLocale } from '../i18n/LocaleContext';
 import { Link } from '../router/Link';
 import { ToolIcon } from './ToolIcon';
+import { useSoonLabel } from './soon';
 
 /** A tool's tile: a link with its star when built, a "coming soon" card otherwise (D-032). */
 export function ToolTile({
@@ -11,11 +13,14 @@ export function ToolTile({
   readonly tool: CatalogTool;
   readonly category: CatalogCategory;
 }): React.JSX.Element {
+  const locale = useLocale();
+  const soon = useSoonLabel();
+  const name = tool.name[locale];
   const content = (
     <>
       <ToolIcon icon={tool.icon} tint={category.tint} />
       <span className="tile-name">
-        <strong>{tool.name}</strong>
+        <strong>{name}</strong>
       </span>
     </>
   );
@@ -23,7 +28,7 @@ export function ToolTile({
     return (
       <div className="tile is-soon">
         {content}
-        <span className="tile-soon">bientôt</span>
+        <span className="tile-soon">{soon}</span>
       </div>
     );
   }
@@ -33,7 +38,7 @@ export function ToolTile({
       <Link to={tool.path} className="tile">
         {content}
       </Link>
-      <FavoriteToggle toolId={tool.id} toolName={tool.name} variant="tile" />
+      <FavoriteToggle toolId={tool.id} toolName={name} variant="tile" />
     </div>
   );
 }

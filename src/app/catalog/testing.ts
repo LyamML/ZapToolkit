@@ -5,21 +5,36 @@ export function pdfCategory(overrides: Partial<CatalogCategory> = {}): CatalogCa
   return {
     id: 'pdf',
     path: '/pdf',
-    name: 'PDF',
+    name: { en: 'PDF', fr: 'PDF' },
     icon: 'file',
     tint: 'coral',
     shownOnHome: 2,
     tools: [
       {
         id: 'pdf-organizer',
-        name: 'Réorganiser PDF',
+        name: { en: 'Organize PDF', fr: 'Réorganiser PDF' },
         icon: 'organize',
         aliases: ['pdf-merge'],
-        path: '/pdf/organiser',
+        path: '/pdf/organize',
       },
-      { id: 'pdf-stamp', name: 'Tamponner un PDF', icon: 'stamp', aliases: ['pdf-watermark'] },
-      { id: 'pdf-sign', name: 'Signer un PDF', icon: 'file', aliases: ['pdf-sign'] },
-      { id: 'pdf-to-text', name: 'PDF en texte', icon: 'file', aliases: ['pdf-to-text'] },
+      {
+        id: 'pdf-stamp',
+        name: { en: 'Stamp a PDF', fr: 'Tamponner un PDF' },
+        icon: 'stamp',
+        aliases: ['pdf-watermark'],
+      },
+      {
+        id: 'pdf-sign',
+        name: { en: 'Sign a PDF', fr: 'Signer un PDF' },
+        icon: 'file',
+        aliases: ['pdf-sign'],
+      },
+      {
+        id: 'pdf-to-text',
+        name: { en: 'PDF to text', fr: 'PDF en texte' },
+        icon: 'file',
+        aliases: ['pdf-to-text'],
+      },
     ],
     ...overrides,
   };

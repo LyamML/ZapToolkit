@@ -1,5 +1,21 @@
 import { Icon } from '../../ui/icons';
+import { defineMessages, useMessages } from '../i18n/translations';
 import { useFavorite } from './favoritesContext';
+
+const messages = defineMessages({
+  en: {
+    remove: (tool: string) => `Remove ${tool} from favorites`,
+    add: (tool: string) => `Add ${tool} to favorites`,
+    isFavorite: 'In your favorites',
+    addShort: 'Add to favorites',
+  },
+  fr: {
+    remove: (tool: string) => `Retirer ${tool} des favoris`,
+    add: (tool: string) => `Ajouter ${tool} aux favoris`,
+    isFavorite: 'Dans tes favoris',
+    addShort: 'Ajouter aux favoris',
+  },
+});
 
 interface FavoriteToggleProps {
   readonly toolId: string;
@@ -17,6 +33,7 @@ export function FavoriteToggle({
   toolName,
   variant,
 }: FavoriteToggleProps): React.JSX.Element | null {
+  const t = useMessages(messages);
   const favorite = useFavorite(toolId);
   if (favorite === null) {
     return null;
@@ -29,9 +46,7 @@ export function FavoriteToggle({
         type="button"
         className="favorite-toggle favorite-toggle-tile"
         aria-pressed={isFavorite}
-        aria-label={
-          isFavorite ? `Retirer ${toolName} des favoris` : `Ajouter ${toolName} aux favoris`
-        }
+        aria-label={isFavorite ? t.remove(toolName) : t.add(toolName)}
         onClick={toggle}
       >
         <Icon name="star" size={18} />
@@ -46,7 +61,7 @@ export function FavoriteToggle({
       onClick={toggle}
     >
       <Icon name="star" size={18} />
-      {isFavorite ? 'Dans tes favoris' : 'Ajouter aux favoris'}
+      {isFavorite ? t.isFavorite : t.addShort}
     </button>
   );
 }

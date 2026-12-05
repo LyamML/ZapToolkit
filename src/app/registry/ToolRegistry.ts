@@ -1,5 +1,7 @@
 import type { ComponentType, LazyExoticComponent } from 'react';
 
+import type { LocalText } from '../i18n/Locale';
+
 /**
  * One way into a tool: its own address, title and preset options (D-025).
  * "Merge PDF" and "Split PDF" are two aliases of the same PDF organiser.
@@ -7,10 +9,10 @@ import type { ComponentType, LazyExoticComponent } from 'react';
 export interface ToolAlias {
   /** Stable internal id, from the backlog (e.g. `pdf-merge`). */
   readonly slug: string;
-  /** Public address, in French (D-030). */
+  /** Public address, in English (D-042). */
   readonly path: string;
-  readonly title: string;
-  readonly description: string;
+  readonly title: LocalText;
+  readonly description: LocalText;
   /** Tells the tool page which options to start with. */
   readonly preset: string;
 }

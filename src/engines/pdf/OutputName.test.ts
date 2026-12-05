@@ -27,8 +27,8 @@ describe('OutputName', () => {
   });
 
   it('numbers split parts with at least two digits', () => {
-    expect(OutputName.part('devis.pdf', 0, 3)).toBe('devis-partie-01.pdf');
-    expect(OutputName.part('devis.pdf', 99, 120)).toBe('devis-partie-100.pdf');
+    expect(OutputName.part('quote.pdf', 0, 3, 'part')).toBe('quote-part-01.pdf');
+    expect(OutputName.part('devis.pdf', 99, 120, 'partie')).toBe('devis-partie-100.pdf');
   });
 
   it('names a range part after its pages', () => {

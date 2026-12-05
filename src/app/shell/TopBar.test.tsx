@@ -1,29 +1,39 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import type { Locale } from '../i18n/Locale';
+import { LocaleContext } from '../i18n/LocaleContext';
 import { TopBar, type Crumb } from './TopBar';
 
 function renderBar(
   trail: readonly Crumb[],
-  handlers: { onToggleTheme?: () => void; onOpenSidebar?: () => void } = {},
+  handlers: {
+    onToggleTheme?: () => void;
+    onOpenSidebar?: () => void;
+    onChangeLocale?: (locale: Locale) => void;
+  } = {},
+  locale: Locale = 'en',
 ): void {
   render(
-    <TopBar
-      trail={trail}
-      theme="light"
-      onToggleTheme={handlers.onToggleTheme ?? (() => undefined)}
-      onOpenSidebar={handlers.onOpenSidebar ?? (() => undefined)}
-    />,
+    <LocaleContext value={locale}>
+      <TopBar
+        trail={trail}
+        theme="light"
+        onToggleTheme={handlers.onToggleTheme ?? (() => undefined)}
+        onOpenSidebar={handlers.onOpenSidebar ?? (() => undefined)}
+        onChangeLocale={handlers.onChangeLocale ?? (() => undefined)}
+      />
+    </LocaleContext>,
   );
 }
 
 describe('TopBar', () => {
   it('links every step of the trail but the page shown', () => {
-    renderBar([{ label: 'Accueil', to: '/' }, { label: 'Paramètres' }]);
-    const trail = screen.getByRole('navigation', { name: 'Fil d’Ariane' });
+    renderBar([{ label: 'Home', to: '/' }, { label: 'Settings' }]);
+    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
 
-    expect(within(trail).getByRole('link', { name: 'Accueil' })).toHaveAttribute('href', '/');
-    expect(within(trail).getByText('Paramètres')).toHaveAttribute('aria-current', 'page');
+    expect(within(trail).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(within(trail).getByText('Settings')).toHaveAttribute('aria-current', 'page');
     expect(within(trail).getAllByRole('link')).toHaveLength(1);
   });
 
@@ -31,7 +41,7 @@ describe('TopBar', () => {
     renderBar([]);
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(screen.getByText('Tout reste sur cet appareil')).toBeInTheDocument();
+    expect(screen.getByText('Everything stays on this device')).toBeInTheDocument();
   });
 
   it('switches the theme and shows the sidebar again on demand', async () => {
@@ -40,10 +50,36 @@ describe('TopBar', () => {
     const onOpenSidebar = vi.fn();
     renderBar([], { onToggleTheme, onOpenSidebar });
 
-    await user.click(screen.getByRole('button', { name: 'Passer en mode sombre' }));
-    await user.click(screen.getByRole('button', { name: 'Afficher la barre latérale' }));
+    await user.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+    await user.click(screen.getByRole('button', { name: 'Show the sidebar' }));
 
     expect(onToggleTheme).toHaveBeenCalledOnce();
     expect(onOpenSidebar).toHaveBeenCalledOnce();
+  });
+
+  it('offers English and French in a menu showing the current language (D-042)', async () => {
+    const user = userEvent.setup();
+    const onChangeLocale = vi.fn();
+    renderBar([], { onChangeLocale });
+    const menu = screen.getByRole('combobox', { name: 'Language' });
+
+    expect(menu).toHaveValue('en');
+    expect(
+      within(menu)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['EN', 'FR']);
+
+    await user.selectOptions(menu, 'fr');
+
+    expect(onChangeLocale).toHaveBeenCalledWith('fr');
+  });
+
+  it('speaks French when the page is in French', () => {
+    renderBar([], {}, 'fr');
+
+    expect(screen.getByRole('combobox', { name: 'Langue' })).toHaveValue('fr');
+    expect(screen.getByText('Tout reste sur cet appareil')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Passer en mode sombre' })).toBeInTheDocument();
   });
 });

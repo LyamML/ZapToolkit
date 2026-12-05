@@ -9,16 +9,16 @@ const organizer: ToolDefinition = {
   aliases: [
     {
       slug: 'pdf-organizer',
-      path: '/pdf/organiser',
-      title: 'Organiser un PDF',
-      description: 'd',
+      path: '/pdf/organize',
+      title: { en: 'Organize a PDF', fr: 'Organiser un PDF' },
+      description: { en: 'd', fr: 'd' },
       preset: 'organize',
     },
     {
       slug: 'pdf-merge',
-      path: '/pdf/fusionner',
-      title: 'Fusionner des PDF',
-      description: 'd',
+      path: '/pdf/merge',
+      title: { en: 'Merge PDF files', fr: 'Fusionner des PDF' },
+      description: { en: 'd', fr: 'd' },
       preset: 'merge',
     },
   ],
@@ -30,22 +30,22 @@ describe('ToolRegistry', () => {
   const registry = new ToolRegistry([organizer]);
 
   it('finds a tool by the path of its main page', () => {
-    const match = registry.resolve('/pdf/organiser');
+    const match = registry.resolve('/pdf/organize');
 
     expect(match?.tool.id).toBe('pdf-organizer');
     expect(match?.alias.preset).toBe('organize');
   });
 
   it('finds a tool by the path of an alias, with that alias preset', () => {
-    expect(registry.resolve('/pdf/fusionner')?.alias.slug).toBe('pdf-merge');
+    expect(registry.resolve('/pdf/merge')?.alias.slug).toBe('pdf-merge');
   });
 
   it('ignores a trailing slash and letter case', () => {
-    expect(registry.resolve('/PDF/Fusionner/')?.alias.slug).toBe('pdf-merge');
+    expect(registry.resolve('/PDF/Merge/')?.alias.slug).toBe('pdf-merge');
   });
 
   it('returns nothing for an unknown path', () => {
-    expect(registry.resolve('/pdf/inconnu')).toBeUndefined();
+    expect(registry.resolve('/pdf/unknown')).toBeUndefined();
   });
 
   it('lists the tools with their main alias first', () => {

@@ -1,60 +1,110 @@
+import type { Locale } from '../../app/i18n/Locale';
+import { defineMessages } from '../../app/i18n/translations';
 import { InvalidRangeError } from '../../engines/pdf/PageRangeParser';
-import { PdfError } from '../../engines/pdf/PdfError';
+import { PdfError, type PdfErrorCode } from '../../engines/pdf/PdfError';
 import type { PdfLimits } from '../../engines/pdf/PdfLimits';
+import { formatFor } from './format';
 
-const numbers = new Intl.NumberFormat('fr-FR');
 const MB = 1024 * 1024;
 const NBSP = String.fromCharCode(0xa0);
 
-/** French quotation marks with non-breaking spaces. */
-function quoted(text: string): string {
-  return `«${NBSP}${text}${NBSP}»`;
+/** The values a sentence may need, already formatted. */
+interface Values {
+  /** The file name or the range typed, between quotation marks. */
+  readonly quoted: string;
+  readonly pageCount: string;
+  readonly maxFiles: string;
+  readonly maxFileMb: string;
+  readonly maxTotalMb: string;
+  readonly maxTotalPages: string;
 }
 
-function rangeMessage(error: InvalidRangeError): string {
-  switch (error.reason) {
-    case 'empty':
-      return 'Indique au moins une page, par exemple 1-3, 7.';
-    case 'syntax':
-      return `${quoted(error.token)} n’est pas un numéro de page.`;
-    case 'zero':
-      return 'Les pages commencent à 1.';
-    case 'reversed':
-      return `${quoted(error.token)} : le début doit précéder la fin.`;
-    case 'out-of-bounds':
-      return `${quoted(error.token)} : le document n’a que ${numbers.format(error.pageCount)} pages.`;
-  }
+type Sentence = (values: Values) => string;
+
+interface Sentences {
+  readonly quote: (text: string) => string;
+  readonly thisFile: string;
+  readonly unexpected: string;
+  readonly range: Readonly<Record<InvalidRangeError['reason'], Sentence>>;
+  readonly pdf: Readonly<Record<PdfErrorCode, Sentence>>;
 }
 
-/** Turns an engine error into a sentence for the user. Never shows technical details. */
-export function messageFor(error: unknown, limits: PdfLimits): string {
+const sentences = defineMessages<Sentences>({
+  en: {
+    quote: (text) => `“${text}”`,
+    thisFile: 'This file',
+    unexpected: 'Something went wrong. Try again.',
+    range: {
+      empty: () => 'Enter at least one page, for example 1-3, 7.',
+      syntax: (v) => `${v.quoted} is not a page number.`,
+      zero: () => 'Pages start at 1.',
+      reversed: (v) => `${v.quoted}: the start must come before the end.`,
+      'out-of-bounds': (v) => `${v.quoted}: the document only has ${v.pageCount} pages.`,
+    },
+    pdf: {
+      'not-a-pdf': (v) => `${v.quoted} is not a PDF.`,
+      'file-too-large': (v) => `${v.quoted} is larger than ${v.maxFileMb} MB.`,
+      encrypted: (v) => `${v.quoted} is password-protected. Remove the protection, then try again.`,
+      unreadable: (v) => `${v.quoted} is damaged or unreadable.`,
+      'too-many-files': (v) => `${v.quoted} was not added: ${v.maxFiles} files at most.`,
+      'total-too-large': (v) => `${v.quoted} was not added: ${v.maxTotalMb} MB in all at most.`,
+      'too-many-pages': (v) =>
+        `${v.quoted} was not added: ${v.maxTotalPages} pages in all at most.`,
+      'invalid-range': () => 'These pages are not valid.',
+      'empty-sequence': () => 'There are no pages to save.',
+      'write-failed': () => 'The PDF could not be created.',
+    },
+  },
+  fr: {
+    quote: (text) => `«${NBSP}${text}${NBSP}»`,
+    thisFile: 'Ce fichier',
+    unexpected: 'Quelque chose s’est mal passé. Réessaie.',
+    range: {
+      empty: () => 'Indique au moins une page, par exemple 1-3, 7.',
+      syntax: (v) => `${v.quoted} n’est pas un numéro de page.`,
+      zero: () => 'Les pages commencent à 1.',
+      reversed: (v) => `${v.quoted} : le début doit précéder la fin.`,
+      'out-of-bounds': (v) => `${v.quoted} : le document n’a que ${v.pageCount} pages.`,
+    },
+    pdf: {
+      'not-a-pdf': (v) => `${v.quoted} n’est pas un PDF.`,
+      'file-too-large': (v) => `${v.quoted} dépasse ${v.maxFileMb} Mo.`,
+      encrypted: (v) =>
+        `${v.quoted} est protégé par un mot de passe. Retire la protection, puis réessaie.`,
+      unreadable: (v) => `${v.quoted} est abîmé ou illisible.`,
+      'too-many-files': (v) =>
+        `${v.quoted} n’a pas été ajouté : ${v.maxFiles} fichiers au maximum.`,
+      'total-too-large': (v) =>
+        `${v.quoted} n’a pas été ajouté : ${v.maxTotalMb} Mo au total au maximum.`,
+      'too-many-pages': (v) =>
+        `${v.quoted} n’a pas été ajouté : ${v.maxTotalPages} pages au total au maximum.`,
+      'invalid-range': () => 'Ces pages ne sont pas valides.',
+      'empty-sequence': () => 'Il n’y a aucune page à enregistrer.',
+      'write-failed': () => 'Le PDF n’a pas pu être créé.',
+    },
+  },
+});
+
+/**
+ * Turns an engine error into a sentence for the user, in the language of the page.
+ * Never shows technical details.
+ */
+export function messageFor(error: unknown, limits: PdfLimits, locale: Locale): string {
+  const t = sentences[locale];
+  const format = formatFor(locale);
+  const values = (text: string, pageCount = 0): Values => ({
+    quoted: t.quote(text),
+    pageCount: format.number(pageCount),
+    maxFiles: format.number(limits.maxFiles),
+    maxFileMb: format.number(limits.maxFileBytes / MB),
+    maxTotalMb: format.number(limits.maxTotalBytes / MB),
+    maxTotalPages: format.number(limits.maxTotalPages),
+  });
   if (error instanceof InvalidRangeError) {
-    return rangeMessage(error);
+    return t.range[error.reason](values(error.token, error.pageCount));
   }
   if (!(error instanceof PdfError)) {
-    return 'Quelque chose s’est mal passé. Réessaie.';
+    return t.unexpected;
   }
-  const file = quoted(error.fileName ?? 'Ce fichier');
-  switch (error.code) {
-    case 'not-a-pdf':
-      return `${file} n’est pas un PDF.`;
-    case 'file-too-large':
-      return `${file} dépasse ${numbers.format(limits.maxFileBytes / MB)} Mo.`;
-    case 'encrypted':
-      return `${file} est protégé par un mot de passe. Retire la protection, puis réessaie.`;
-    case 'unreadable':
-      return `${file} est abîmé ou illisible.`;
-    case 'too-many-files':
-      return `${file} n’a pas été ajouté : ${numbers.format(limits.maxFiles)} fichiers au maximum.`;
-    case 'total-too-large':
-      return `${file} n’a pas été ajouté : ${numbers.format(limits.maxTotalBytes / MB)} Mo au total au maximum.`;
-    case 'too-many-pages':
-      return `${file} n’a pas été ajouté : ${numbers.format(limits.maxTotalPages)} pages au total au maximum.`;
-    case 'invalid-range':
-      return 'Ces pages ne sont pas valides.';
-    case 'empty-sequence':
-      return 'Il n’y a aucune page à enregistrer.';
-    case 'write-failed':
-      return 'Le PDF n’a pas pu être créé.';
-  }
+  return t.pdf[error.code](values(error.fileName ?? t.thisFile));
 }

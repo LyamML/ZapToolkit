@@ -27,7 +27,7 @@ function looksLikePdf(file: File): boolean {
 /** The tool that opens these files, when there is one yet. */
 export function toolPathFor(files: readonly File[]): string | undefined {
   if (files.length > 0 && files.every(looksLikePdf)) {
-    return '/pdf/organiser';
+    return '/pdf/organize';
   }
   return undefined;
 }

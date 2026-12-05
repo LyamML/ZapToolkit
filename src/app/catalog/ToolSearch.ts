@@ -1,3 +1,4 @@
+import { LOCALES, type LocalText } from '../i18n/Locale';
 import type { Catalog, CatalogEntry } from './Catalog';
 
 /** Lower case, without accents, dashes read as spaces: "Éditeur" and "jpg-to-png" become searchable. */
@@ -13,15 +14,21 @@ function fold(text: string): string {
 
 interface IndexedEntry {
   readonly entry: CatalogEntry;
-  /** The tool's name alone, to rank name matches first. */
+  /** The tool's names alone, to rank name matches first. */
   readonly name: string;
-  /** Name, aliases and family name. */
+  /** Names, aliases and family names. */
   readonly text: string;
+}
+
+/** A name in every language: the search finds a tool whatever the language shown (D-042). */
+function allLanguages(text: LocalText): string {
+  return LOCALES.map((locale) => text[locale]).join(' ');
 }
 
 /**
  * Finds tools among all of the catalogue (D-032): by name, by alias (D-025) and by family
- * name. Every word of the query must appear; case and accents do not matter.
+ * name, in English and in French (D-042). Every word of the query must appear; case and
+ * accents do not matter.
  */
 export class ToolSearch {
   private readonly index: readonly IndexedEntry[];
@@ -30,8 +37,10 @@ export class ToolSearch {
     this.index = catalog.categories.flatMap((category) =>
       category.tools.map((tool) => ({
         entry: { tool, category },
-        name: fold(tool.name),
-        text: fold([category.name, tool.name, ...tool.aliases].join(' ')),
+        name: fold(allLanguages(tool.name)),
+        text: fold(
+          [allLanguages(category.name), allLanguages(tool.name), ...tool.aliases].join(' '),
+        ),
       })),
     );
   }

@@ -1,4 +1,5 @@
-/** Addresses of the site's own pages, in French (D-030). */
-export const RECENTS_PATH = '/recents';
-export const FAVORITES_PATH = '/favoris';
-export const SETTINGS_PATH = '/parametres';
+/** Addresses of the site's own pages, in English (D-042). */
+export const RECENTS_PATH = '/recent';
+export const FAVORITES_PATH = '/favorites';
+export const SETTINGS_PATH = '/settings';
+export const SHORTCUTS_PATH = '/keyboard-shortcuts';

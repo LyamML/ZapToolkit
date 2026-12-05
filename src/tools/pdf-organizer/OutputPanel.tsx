@@ -1,15 +1,66 @@
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 
+import { useLocale } from '../../app/i18n/LocaleContext';
+import { defineMessages, useMessages } from '../../app/i18n/translations';
 import type { PageRef } from '../../engines/pdf/PageRef';
 import type { PageSelection } from '../../engines/pdf/PageSelection';
 import type { PageSequence } from '../../engines/pdf/PageSequence';
 import { Icon } from '../../ui/icons';
 import type { DragControl } from './dragging';
-import { plural } from './format';
+import { formatFor } from './format';
 import { PagePicker } from './PagePicker';
 import { PageThumbnail } from './PageThumbnail';
 import type { PdfOrganizerSession, SourceInfo } from './PdfOrganizerSession';
 import type { ThumbnailRenderer } from './thumbnails';
+
+const messages = defineMessages({
+  en: {
+    dropHere: 'Drag a page here to insert it',
+    title: 'Your new PDF',
+    selectedOne: 'page selected',
+    selectedMany: 'pages selected',
+    selectedGroup: 'Selected pages',
+    rotate: 'Rotate',
+    duplicate: 'Duplicate',
+    keepOnly: 'Keep only',
+    remove: 'Remove',
+    hint: 'Drag the pages, or Alt + arrows',
+    empty:
+      'No pages yet. Add the pages of your files with “Add all”, or drag them here. “Undo” brings back removed pages.',
+    pages: 'Pages of the new PDF',
+    fromFile: (page: number, file: string) => `page ${String(page)} of ${file}`,
+    original: (page: number) => `original page ${String(page)}`,
+    turned: (degrees: number) => `, rotated ${String(degrees)}°`,
+    sheet: (page: number, origin: string) => `Page ${String(page)}: ${origin}`,
+    page: (page: number) => `Page ${String(page)}`,
+    rotatePage: (page: number) => `Rotate page ${String(page)}`,
+    duplicatePage: (page: number) => `Duplicate page ${String(page)}`,
+    removePage: (page: number) => `Remove page ${String(page)}`,
+  },
+  fr: {
+    dropHere: 'Glisse une page ici pour l’insérer',
+    title: 'Ton nouveau PDF',
+    selectedOne: 'page sélectionnée',
+    selectedMany: 'pages sélectionnées',
+    selectedGroup: 'Pages sélectionnées',
+    rotate: 'Pivoter',
+    duplicate: 'Dupliquer',
+    keepOnly: 'Garder seulement',
+    remove: 'Retirer',
+    hint: 'Glisse les pages, ou Alt + flèches',
+    empty:
+      'Aucune page pour l’instant. Ajoute celles de tes fichiers avec « Tout ajouter », ou glisse-les ici. « Annuler » fait revenir les pages retirées.',
+    pages: 'Pages du nouveau PDF',
+    fromFile: (page: number, file: string) => `page ${String(page)} de ${file}`,
+    original: (page: number) => `page ${String(page)} d’origine`,
+    turned: (degrees: number) => `, pivotée de ${String(degrees)}°`,
+    sheet: (page: number, origin: string) => `Page ${String(page)} : ${origin}`,
+    page: (page: number) => `Page ${String(page)}`,
+    rotatePage: (page: number) => `Pivoter la page ${String(page)}`,
+    duplicatePage: (page: number) => `Dupliquer la page ${String(page)}`,
+    removePage: (page: number) => `Retirer la page ${String(page)}`,
+  },
+});
 
 interface OutputPanelProps {
   readonly session: PdfOrganizerSession;
@@ -35,6 +86,9 @@ export function OutputPanel({
   onSelectPages,
   children,
 }: OutputPanelProps): React.JSX.Element {
+  const locale = useLocale();
+  const t = messages[locale];
+  const format = formatFor(locale);
   const titleId = useId();
   const sourceById = new Map(sources.map((source) => [source.id, source]));
   const lastClicked = useRef<number | undefined>(undefined);
@@ -136,7 +190,7 @@ export function OutputPanel({
       }}
       onDrop={handleDrop}
     >
-      <span>Glisse une page ici pour l’insérer</span>
+      <span>{t.dropHere}</span>
     </li>
   );
   const shown =
@@ -146,14 +200,14 @@ export function OutputPanel({
     <section className="output-panel" aria-labelledby={titleId}>
       <div className="output-panel-head">
         <h2 id={titleId} className="display-title">
-          Ton nouveau PDF
+          {t.title}
         </h2>
         {!selection.isEmpty && (
           <>
             <span className="output-selected">
-              <strong>{plural(selection.size, 'page sélectionnée', 'pages sélectionnées')}</strong>
+              <strong>{format.plural(selection.size, t.selectedOne, t.selectedMany)}</strong>
             </span>
-            <span role="group" aria-label="Pages sélectionnées" className="output-selected-actions">
+            <span role="group" aria-label={t.selectedGroup} className="output-selected-actions">
               <button
                 type="button"
                 className="outline-button"
@@ -162,7 +216,7 @@ export function OutputPanel({
                 }}
               >
                 <Icon name="rotate" size={15} />
-                Pivoter
+                {t.rotate}
               </button>
               <button
                 type="button"
@@ -172,7 +226,7 @@ export function OutputPanel({
                 }}
               >
                 <Icon name="copy" size={15} />
-                Dupliquer
+                {t.duplicate}
               </button>
               <button
                 type="button"
@@ -182,7 +236,7 @@ export function OutputPanel({
                 }}
               >
                 <Icon name="check" size={15} />
-                Garder seulement
+                {t.keepOnly}
               </button>
               <button
                 type="button"
@@ -192,12 +246,12 @@ export function OutputPanel({
                 }}
               >
                 <Icon name="trash" size={15} />
-                Retirer
+                {t.remove}
               </button>
             </span>
           </>
         )}
-        <span className="output-hint">Glisse les pages, ou Alt + flèches</span>
+        <span className="output-hint">{t.hint}</span>
       </div>
       {children}
       {!sequence.isEmpty && <PagePicker onSelect={onSelectPages} />}
@@ -214,17 +268,14 @@ export function OutputPanel({
           }}
           onDrop={handleDrop}
         >
-          <p>
-            Aucune page pour l’instant. Ajoute celles de tes fichiers avec « Tout ajouter », ou
-            glisse-les ici. « Annuler » fait revenir les pages retirées.
-          </p>
+          <p>{t.empty}</p>
         </div>
       ) : (
         // Dropping after the last page: the list itself takes the drop.
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
         <ol
           className="output-pages"
-          aria-label="Pages du nouveau PDF"
+          aria-label={t.pages}
           onDragOver={(event) => {
             if (drag.current() !== undefined && event.target === event.currentTarget) {
               event.preventDefault();
@@ -271,12 +322,13 @@ function OutputPage({
   onDragOver,
   onDrop,
 }: OutputPageProps): React.JSX.Element {
+  const t = useMessages(messages);
   const number = position + 1;
   const degrees = page.rotation.degrees;
   const origin = multipleSources
-    ? `page ${String(page.pageIndex + 1)} de ${source.name}`
-    : `page ${String(page.pageIndex + 1)} d’origine`;
-  const turned = degrees === 0 ? '' : `, pivotée de ${String(degrees)}°`;
+    ? t.fromFile(page.pageIndex + 1, source.name)
+    : t.original(page.pageIndex + 1);
+  const turned = degrees === 0 ? '' : t.turned(degrees);
   const sideways = degrees === 90 || degrees === 270;
 
   return (
@@ -297,7 +349,7 @@ function OutputPage({
         type="button"
         className="output-page-sheet"
         aria-pressed={selected}
-        aria-label={`Page ${String(number)} : ${origin}${turned}`}
+        aria-label={t.sheet(number, `${origin}${turned}`)}
         onClick={(event) => {
           onClick(position, event.shiftKey);
         }}
@@ -317,10 +369,10 @@ function OutputPage({
       <span className="output-page-number" aria-hidden="true">
         {number}
       </span>
-      <span className="output-page-tools" role="group" aria-label={`Page ${String(number)}`}>
+      <span className="output-page-tools" role="group" aria-label={t.page(number)}>
         <button
           type="button"
-          aria-label={`Pivoter la page ${String(number)}`}
+          aria-label={t.rotatePage(number)}
           onClick={() => {
             session.rotatePage(position, 1);
           }}
@@ -329,7 +381,7 @@ function OutputPage({
         </button>
         <button
           type="button"
-          aria-label={`Dupliquer la page ${String(number)}`}
+          aria-label={t.duplicatePage(number)}
           onClick={() => {
             session.duplicatePage(position);
           }}
@@ -338,7 +390,7 @@ function OutputPage({
         </button>
         <button
           type="button"
-          aria-label={`Retirer la page ${String(number)}`}
+          aria-label={t.removePage(number)}
           onClick={() => {
             session.removePage(position);
           }}

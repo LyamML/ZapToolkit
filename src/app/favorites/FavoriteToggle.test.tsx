@@ -24,18 +24,18 @@ describe('FavoriteToggle', () => {
   it('adds the tool to the favourites, then removes it', async () => {
     const user = userEvent.setup();
     renderToggle('band', store);
-    const button = screen.getByRole('button', { name: 'Ajouter aux favoris' });
+    const button = screen.getByRole('button', { name: 'Add to favorites' });
     expect(button).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(button);
 
     expect(store.has('qr-codes')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Dans tes favoris' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'In your favorites' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Dans tes favoris' }));
+    await user.click(screen.getByRole('button', { name: 'In your favorites' }));
     expect(store.has('qr-codes')).toBe(false);
   });
 
@@ -43,10 +43,10 @@ describe('FavoriteToggle', () => {
     const user = userEvent.setup();
     renderToggle('tile', store);
 
-    await user.click(screen.getByRole('button', { name: 'Ajouter QR codes aux favoris' }));
+    await user.click(screen.getByRole('button', { name: 'Add QR codes to favorites' }));
 
     expect(
-      screen.getByRole('button', { name: 'Retirer QR codes des favoris' }),
+      screen.getByRole('button', { name: 'Remove QR codes from favorites' }),
     ).toBeInTheDocument();
   });
 
@@ -54,7 +54,7 @@ describe('FavoriteToggle', () => {
     store.add('qr-codes', new Date());
     renderToggle('tile', store);
 
-    expect(screen.getByRole('button', { name: 'Retirer QR codes des favoris' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Remove QR codes from favorites' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

@@ -22,7 +22,7 @@ describe('FileHandoff', () => {
 
 describe('toolPathFor', () => {
   it('sends PDF files to the PDF organiser', () => {
-    expect(toolPathFor([file('a.pdf', 'application/pdf'), file('B.PDF')])).toBe('/pdf/organiser');
+    expect(toolPathFor([file('a.pdf', 'application/pdf'), file('B.PDF')])).toBe('/pdf/organize');
   });
 
   it('has no tool yet for other files', () => {

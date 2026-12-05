@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/Locale';
 import { Catalog } from './Catalog';
 import { catalog } from './catalogData';
 import { pdfCategory } from './testing';
@@ -5,19 +6,29 @@ import { ToolSearch } from './ToolSearch';
 
 const text = {
   id: 'text',
-  path: '/texte',
-  name: 'Texte',
+  path: '/text',
+  name: { en: 'Text', fr: 'Texte' },
   icon: 'type',
   tint: 'coral',
   shownOnHome: 1,
   tools: [
-    { id: 'md', name: 'Éditeur Markdown', icon: 'markdown', aliases: ['markdown-to-html'] },
-    { id: 'lorem', name: 'Faux texte', icon: 'type', aliases: ['lorem-ipsum'] },
+    {
+      id: 'md',
+      name: { en: 'Markdown editor', fr: 'Éditeur Markdown' },
+      icon: 'markdown',
+      aliases: ['markdown-to-html'],
+    },
+    {
+      id: 'lorem',
+      name: { en: 'Placeholder text', fr: 'Faux texte' },
+      icon: 'type',
+      aliases: ['lorem-ipsum'],
+    },
   ],
 } as const;
 
-function names(search: ToolSearch, query: string): string[] {
-  return search.find(query).map(({ tool }) => tool.name);
+function names(search: ToolSearch, query: string, locale: Locale = 'fr'): string[] {
+  return search.find(query).map(({ tool }) => tool.name[locale]);
 }
 
 describe('ToolSearch', () => {
@@ -30,6 +41,12 @@ describe('ToolSearch', () => {
   it('matches tool names without minding case or accents', () => {
     expect(names(search, 'EDITEUR')).toEqual(['Éditeur Markdown']);
     expect(names(search, 'tampon')).toEqual(['Tamponner un PDF']);
+  });
+
+  it('matches English names as well as French ones, whatever the language shown (D-042)', () => {
+    expect(names(search, 'stamp', 'en')).toEqual(['Stamp a PDF']);
+    expect(names(search, 'tamponner', 'en')).toEqual(['Stamp a PDF']);
+    expect(names(search, 'EDITOR', 'en')).toEqual(['Markdown editor']);
   });
 
   it('matches the aliases, with spaces or dashes', () => {
@@ -68,14 +85,19 @@ describe('ToolSearch', () => {
     const site = new ToolSearch(catalog);
 
     it('reaches tools the home page does not show', () => {
-      expect(names(site, 'gitignore')).toEqual(['Générateur de .gitignore']);
+      expect(names(site, 'gitignore', 'en')).toEqual(['.gitignore generator']);
     });
 
     it('reaches a tool from a Jellykit page name', () => {
-      expect(names(site, 'jpg to webp')).toContain('Optimiser et convertir');
+      expect(names(site, 'jpg to webp', 'en')).toContain('Optimize and convert');
     });
 
-    it('reaches the PDF organiser from what it does, in French', () => {
+    it('reaches the PDF organiser from what it does, in English', () => {
+      expect(names(site, 'merge', 'en')).toContain('Organize PDF');
+      expect(names(site, 'split', 'en')).toContain('Organize PDF');
+    });
+
+    it('still reaches the PDF organiser from what it does, in French', () => {
       expect(names(site, 'découper')).toContain('Réorganiser PDF');
       expect(names(site, 'fusionner')).toContain('Réorganiser PDF');
     });

@@ -1,9 +1,25 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 
 import { Icon } from '../../ui/icons';
+import { defineMessages, useMessages } from '../i18n/translations';
 
-/** Formats colleagues drop most often, shown on the zone. */
-const FORMATS = ['PDF', 'JPG', 'PNG', 'WebP', 'HEIC', 'CSV', 'JSON', 'ZIP', 'Texte'];
+const messages = defineMessages({
+  en: {
+    /** Formats colleagues drop most often, shown on the zone. */
+    formats: ['PDF', 'JPG', 'PNG', 'WebP', 'HEIC', 'CSV', 'JSON', 'ZIP', 'Text'],
+    title: 'Drop any file',
+    text: 'Zap recognizes the format and suggests the right tools.',
+    choose: 'Choose a file',
+    paste: 'Paste',
+  },
+  fr: {
+    formats: ['PDF', 'JPG', 'PNG', 'WebP', 'HEIC', 'CSV', 'JSON', 'ZIP', 'Texte'],
+    title: 'Dépose n’importe quel fichier',
+    text: 'Zap reconnaît le format et te propose les bons outils.',
+    choose: 'Choisir un fichier',
+    paste: 'Coller',
+  },
+});
 
 interface HeroDropProps {
   /** Receives the dropped, chosen or pasted files; returns a message when no tool takes them. */
@@ -15,6 +31,7 @@ interface HeroDropProps {
  * the file picker; dropping files on it or pasting them (Ctrl V) does the same.
  */
 export function HeroDrop({ onFiles }: HeroDropProps): React.JSX.Element {
+  const t = useMessages(messages);
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState('');
@@ -72,20 +89,20 @@ export function HeroDrop({ onFiles }: HeroDropProps): React.JSX.Element {
           <Icon name="upload" size={26} strokeWidth={2.2} />
         </span>
         <strong id={titleId} className="hero-drop-title">
-          Dépose n’importe quel fichier
+          {t.title}
         </strong>
         <span id={textId} className="hero-drop-text">
-          Zap reconnaît le format et te propose les bons outils.
+          {t.text}
         </span>
         <span className="hero-drop-formats" aria-hidden="true">
-          {FORMATS.map((format) => (
+          {t.formats.map((format) => (
             <span key={format}>{format}</span>
           ))}
         </span>
         <span className="hero-drop-actions">
-          <span className="btn btn-ink">Choisir un fichier</span>
+          <span className="btn btn-ink">{t.choose}</span>
           <span className="btn btn-soft">
-            Coller <span className="kbd">Ctrl V</span>
+            {t.paste} <span className="kbd">Ctrl V</span>
           </span>
         </span>
       </button>

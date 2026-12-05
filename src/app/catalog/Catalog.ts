@@ -1,4 +1,5 @@
 import type { IconName } from '../../ui/icons';
+import type { LocalText } from '../i18n/Locale';
 
 /** Background tint of a family: its icon squares and its "see all" tile. */
 export type Tint = 'coral' | 'blue' | 'green' | 'violet' | 'yellow';
@@ -6,20 +7,20 @@ export type Tint = 'coral' | 'blue' | 'green' | 'violet' | 'yellow';
 export interface CatalogTool {
   /** Same id as in the tool registry once the tool is built (e.g. `pdf-organizer`). */
   readonly id: string;
-  /** French name. Names marked provisional in catalogData.ts await the owner's review. */
-  readonly name: string;
+  /** Name in each language (D-042). Names marked provisional in catalogData.ts await review. */
+  readonly name: LocalText;
   readonly icon: IconName;
   /** Other names of the tool: the Jellykit pages it absorbs (D-025), found by the search. */
   readonly aliases: readonly string[];
-  /** Public address, in French (D-030). Only built tools have one. */
+  /** Public address, in English (D-042). Only built tools have one. */
   readonly path?: string;
 }
 
 export interface CatalogCategory {
   readonly id: string;
-  /** Address of the family's page, in French (D-030, D-033): `/pdf`, `/donnees`… */
+  /** Address of the family's page, in English (D-033, D-042): `/pdf`, `/data`… */
   readonly path: string;
-  readonly name: string;
+  readonly name: LocalText;
   readonly icon: IconName;
   readonly tint: Tint;
   /** How many of the first tools the home page shows; the others hide behind "+N". */

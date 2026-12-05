@@ -1,14 +1,51 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 
+import { useLocale } from '../../app/i18n/LocaleContext';
+import { defineMessages, useMessages } from '../../app/i18n/translations';
 import type { PageSequence } from '../../engines/pdf/PageSequence';
 import { Icon } from '../../ui/icons';
 import type { DragControl } from './dragging';
-import { formatBytes, plural, sourceLetter } from './format';
+import { formatFor, sourceLetter } from './format';
 import { PageThumbnail } from './PageThumbnail';
 import type { SourceInfo } from './PdfOrganizerSession';
 import type { ThumbnailRenderer } from './thumbnails';
 
 const TINTS = ['yellow', 'blue', 'green', 'violet', 'coral'] as const;
+
+const messages = defineMessages({
+  en: {
+    title: 'Your files',
+    page: 'page',
+    pages: 'pages',
+    moveUp: (file: string) => `Move ${file} up`,
+    moveDown: (file: string) => `Move ${file} down`,
+    remove: (file: string) => `Remove ${file}`,
+    pagesOf: (file: string) => `Pages of ${file}`,
+    addPage: (page: number, file: string) => `Add page ${String(page)} of ${file}`,
+    addAtEnd: 'Add at the end of the new PDF',
+    unused: ' (not in the new PDF)',
+    addAll: 'Add all',
+    choose: 'Choose pages',
+    pagesToAdd: 'Pages to add',
+    add: 'Add',
+  },
+  fr: {
+    title: 'Tes fichiers',
+    page: 'page',
+    pages: 'pages',
+    moveUp: (file: string) => `Monter ${file}`,
+    moveDown: (file: string) => `Descendre ${file}`,
+    remove: (file: string) => `Retirer ${file}`,
+    pagesOf: (file: string) => `Pages de ${file}`,
+    addPage: (page: number, file: string) => `Ajouter la page ${String(page)} de ${file}`,
+    addAtEnd: 'Ajouter à la fin du nouveau PDF',
+    unused: ' (pas dans le nouveau PDF)',
+    addAll: 'Tout ajouter',
+    choose: 'Choisir des pages',
+    pagesToAdd: 'Pages à ajouter',
+    add: 'Ajouter',
+  },
+});
 
 interface SourcePanelProps {
   readonly sources: readonly SourceInfo[];
@@ -27,6 +64,7 @@ interface SourcePanelProps {
 
 /** The left column: every loaded file, with its pages; those left out of the new PDF fade. */
 export function SourcePanel({ sources, ...props }: SourcePanelProps): React.JSX.Element {
+  const t = useMessages(messages);
   const titleId = useId();
   // Files in the order of their pages in the new PDF, the unused ones last.
   const order = props.sequence.sourceIds();
@@ -36,7 +74,7 @@ export function SourcePanel({ sources, ...props }: SourcePanelProps): React.JSX.
   return (
     <section className="source-panel" aria-labelledby={titleId}>
       <h2 id={titleId} className="source-panel-title">
-        Tes fichiers
+        {t.title}
       </h2>
       {sorted.map((source, index) => (
         <SourceCard
@@ -85,6 +123,9 @@ function SourceCard({
   onMove,
   onRemove,
 }: SourceCardProps): React.JSX.Element {
+  const locale = useLocale();
+  const t = messages[locale];
+  const format = formatFor(locale);
   const ids = { pages: useId(), field: useId(), error: useId() };
   const [choosing, setChoosing] = useState(false);
   const [input, setInput] = useState('');
@@ -110,7 +151,7 @@ function SourceCard({
         <span className="source-card-name">
           <strong>{source.name}</strong>
           <span>
-            {plural(source.pageCount, 'page', 'pages')}, {formatBytes(source.size)}
+            {format.plural(source.pageCount, t.page, t.pages)}, {format.bytes(source.size)}
           </span>
         </span>
         <span className="source-card-actions">
@@ -119,7 +160,7 @@ function SourceCard({
               <button
                 type="button"
                 className="icon-button"
-                aria-label={`Monter ${source.name}`}
+                aria-label={t.moveUp(source.name)}
                 disabled={first || used.size === 0}
                 onClick={() => {
                   onMove(source.id, -1);
@@ -130,7 +171,7 @@ function SourceCard({
               <button
                 type="button"
                 className="icon-button"
-                aria-label={`Descendre ${source.name}`}
+                aria-label={t.moveDown(source.name)}
                 disabled={last || used.size === 0}
                 onClick={() => {
                   onMove(source.id, 1);
@@ -143,7 +184,7 @@ function SourceCard({
           <button
             type="button"
             className="icon-button"
-            aria-label={`Retirer ${source.name}`}
+            aria-label={t.remove(source.name)}
             onClick={() => {
               onRemove(source.id);
             }}
@@ -153,7 +194,7 @@ function SourceCard({
         </span>
       </div>
 
-      <ol className="source-pages" id={ids.pages} aria-label={`Pages de ${source.name}`}>
+      <ol className="source-pages" id={ids.pages} aria-label={t.pagesOf(source.name)}>
         {Array.from({ length: source.pageCount }, (_, pageIndex) => {
           const unused = !used.has(pageIndex);
           return (
@@ -172,8 +213,8 @@ function SourceCard({
               <button
                 type="button"
                 className="source-page-add"
-                aria-label={`Ajouter la page ${String(pageIndex + 1)} de ${source.name}`}
-                title="Ajouter à la fin du nouveau PDF"
+                aria-label={t.addPage(pageIndex + 1, source.name)}
+                title={t.addAtEnd}
                 disabled={busy}
                 onClick={() => {
                   onAddPage(source.id, pageIndex);
@@ -193,7 +234,7 @@ function SourceCard({
               </button>
               <span className="source-page-number">
                 {pageIndex + 1}
-                {unused && <span className="visually-hidden"> (pas dans le nouveau PDF)</span>}
+                {unused && <span className="visually-hidden">{t.unused}</span>}
               </span>
             </li>
           );
@@ -210,7 +251,7 @@ function SourceCard({
           }}
         >
           <Icon name="plus" size={15} strokeWidth={2} />
-          Tout ajouter
+          {t.addAll}
         </button>
         <button
           type="button"
@@ -222,13 +263,13 @@ function SourceCard({
             setError('');
           }}
         >
-          Choisir des pages
+          {t.choose}
         </button>
       </div>
 
       {choosing && (
         <form className="source-choose" onSubmit={handleSubmit} noValidate>
-          <label htmlFor={ids.field}>Pages à ajouter</label>
+          <label htmlFor={ids.field}>{t.pagesToAdd}</label>
           <span className="source-choose-row">
             <input
               id={ids.field}
@@ -246,7 +287,7 @@ function SourceCard({
               }}
             />
             <button type="submit" className="soft-button">
-              Ajouter
+              {t.add}
             </button>
           </span>
           {error !== '' && (

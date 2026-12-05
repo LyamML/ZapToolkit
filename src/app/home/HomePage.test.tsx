@@ -7,7 +7,7 @@ import { FavoritesStore } from '../favorites/FavoritesStore';
 import { LocalHistory } from '../local/LocalHistory';
 import { HomePage } from './HomePage';
 
-const DROP_ZONE = { name: /Dépose n’importe quel fichier/ };
+const DROP_ZONE = { name: /Drop any file/ };
 const YESTERDAY = (): Date => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
 function renderHome(
@@ -39,11 +39,11 @@ describe('HomePage', () => {
     renderHome();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Qu’est-ce qu’on fait de ce fichier ?' }),
+      screen.getByRole('heading', { level: 1, name: 'What shall we do with this file?' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Voir les 145 outils' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'See the 145 tools' })).toHaveAttribute(
       'href',
-      '#familles',
+      '#families',
     );
   });
 
@@ -52,7 +52,7 @@ describe('HomePage', () => {
       renderHome();
 
       expect(screen.getByRole('button', DROP_ZONE)).toHaveAccessibleDescription(
-        'Zap reconnaît le format et te propose les bons outils.',
+        'Zap recognizes the format and suggests the right tools.',
       );
     });
 
@@ -82,14 +82,14 @@ describe('HomePage', () => {
     });
 
     it('takes pasted files', () => {
-      const onFiles = vi.fn(() => 'Pas encore.');
+      const onFiles = vi.fn(() => 'Not yet.');
       renderHome({ onFiles });
       const file = new File(['x'], 'a.csv');
 
       fireEvent.paste(document, { clipboardData: { files: [file] } });
 
       expect(onFiles).toHaveBeenCalledWith([file]);
-      expect(screen.getByRole('status')).toHaveTextContent('Pas encore.');
+      expect(screen.getByRole('status')).toHaveTextContent('Not yet.');
     });
 
     it('opens the file picker on click', async () => {
@@ -107,38 +107,36 @@ describe('HomePage', () => {
   describe('how files stay on the device', () => {
     it('lists the tools that protect privacy, each with what it does', () => {
       renderHome();
-      const band = screen.getByRole('region', { name: 'Tes fichiers restent sur ton appareil.' });
+      const band = screen.getByRole('region', { name: 'Your files stay on your device.' });
 
       expect(within(band).getAllByRole('listitem')).toHaveLength(3 + 8);
-      expect(
-        within(band).getByText('Masquer e-mails, numéros de téléphone et noms.'),
-      ).toBeInTheDocument();
+      expect(within(band).getByText('Hide emails, phone numbers and names.')).toBeInTheDocument();
     });
   });
 
   describe('recent files', () => {
     it('says where they will show up while there is none', () => {
       renderHome();
-      const panel = screen.getByRole('region', { name: 'Fichiers récents' });
+      const panel = screen.getByRole('region', { name: 'Recent files' });
 
       expect(
-        within(panel).getByText('Les fichiers que tu déposes sur cette page apparaîtront ici.'),
+        within(panel).getByText('The files you drop on this page will show up here.'),
       ).toBeInTheDocument();
-      expect(within(panel).queryByRole('link', { name: 'Tout voir →' })).not.toBeInTheDocument();
+      expect(within(panel).queryByRole('link', { name: 'See all →' })).not.toBeInTheDocument();
     });
 
     it('lists each file with its tool and the day, and leads to all of them', () => {
       const history = new LocalHistory(window.localStorage);
-      history.filesOpened(['contrat.pdf'], 'pdf-organizer', YESTERDAY());
+      history.filesOpened(['contract.pdf'], 'pdf-organizer', YESTERDAY());
       renderHome({ history });
-      const panel = screen.getByRole('region', { name: 'Fichiers récents' });
+      const panel = screen.getByRole('region', { name: 'Recent files' });
 
-      const link = within(panel).getByRole('link', { name: /contrat\.pdf/ });
-      expect(link).toHaveAttribute('href', '/pdf/organiser');
-      expect(link).toHaveTextContent('contrat.pdfRéorganiser PDFhier');
-      expect(within(panel).getByRole('link', { name: 'Tout voir →' })).toHaveAttribute(
+      const link = within(panel).getByRole('link', { name: /contract\.pdf/ });
+      expect(link).toHaveAttribute('href', '/pdf/organize');
+      expect(link).toHaveTextContent('contract.pdfOrganize PDFyesterday');
+      expect(within(panel).getByRole('link', { name: 'See all →' })).toHaveAttribute(
         'href',
-        '/recents',
+        '/recent',
       );
     });
 
@@ -147,18 +145,18 @@ describe('HomePage', () => {
       history.change('recentFiles', false);
       renderHome({ history });
 
-      expect(screen.queryByRole('region', { name: 'Fichiers récents' })).not.toBeInTheDocument();
-      expect(screen.getByRole('region', { name: 'Tes favoris' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Recent files' })).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Your favorites' })).toBeInTheDocument();
     });
   });
 
   describe('favourites', () => {
     it('says how to add one while there is none', () => {
       renderHome();
-      const panel = screen.getByRole('region', { name: 'Tes favoris' });
+      const panel = screen.getByRole('region', { name: 'Your favorites' });
 
       expect(
-        within(panel).getByText('Aucun favori pour l’instant. L’étoile d’un outil l’ajoute ici.'),
+        within(panel).getByText('No favorites yet. A tool’s star adds it here.'),
       ).toBeInTheDocument();
     });
 
@@ -166,15 +164,15 @@ describe('HomePage', () => {
       const favorites = new FavoritesStore(window.localStorage);
       favorites.add('pdf-organizer', YESTERDAY());
       renderHome({ favorites });
-      const panel = screen.getByRole('region', { name: 'Tes favoris' });
+      const panel = screen.getByRole('region', { name: 'Your favorites' });
 
-      expect(within(panel).getByRole('link', { name: /Réorganiser PDF/ })).toHaveAttribute(
+      expect(within(panel).getByRole('link', { name: /Organize PDF/ })).toHaveAttribute(
         'href',
-        '/pdf/organiser',
+        '/pdf/organize',
       );
-      expect(within(panel).getByRole('link', { name: 'Les 1 →' })).toHaveAttribute(
+      expect(within(panel).getByRole('link', { name: 'All 1 →' })).toHaveAttribute(
         'href',
-        '/favoris',
+        '/favorites',
       );
     });
 
@@ -184,10 +182,10 @@ describe('HomePage', () => {
         favorites.add(id, new Date());
       }
       renderHome({ favorites });
-      const panel = screen.getByRole('region', { name: 'Tes favoris' });
+      const panel = screen.getByRole('region', { name: 'Your favorites' });
 
       expect(within(panel).getAllByRole('listitem')).toHaveLength(5);
-      expect(within(panel).getByRole('link', { name: 'Les 6 →' })).toBeInTheDocument();
+      expect(within(panel).getByRole('link', { name: 'All 6 →' })).toBeInTheDocument();
     });
 
     it('skips favourites of tools the catalogue does not know', () => {
@@ -195,47 +193,45 @@ describe('HomePage', () => {
       favorites.add('gone', new Date());
       renderHome({ favorites });
 
-      expect(screen.getByText(/^Aucun favori pour l’instant/)).toBeInTheDocument();
+      expect(screen.getByText(/^No favorites yet/)).toBeInTheDocument();
     });
   });
 
   describe('tools', () => {
     it('offers twelve tools in quick access, a link once built', () => {
       renderHome();
-      const quick = screen.getByRole('region', { name: 'Accès rapide' });
+      const quick = screen.getByRole('region', { name: 'Quick access' });
 
       expect(within(quick).getAllByRole('listitem')).toHaveLength(12);
-      expect(within(quick).getByRole('link', { name: 'Réorganiser PDF' })).toHaveAttribute(
+      expect(within(quick).getByRole('link', { name: 'Organize PDF' })).toHaveAttribute(
         'href',
-        '/pdf/organiser',
+        '/pdf/organize',
       );
     });
 
     it('shows a tool that is not built yet as coming soon, without a link (D-032)', () => {
       renderHome();
-      const quick = screen.getByRole('region', { name: 'Accès rapide' });
+      const quick = screen.getByRole('region', { name: 'Quick access' });
 
       expect(within(quick).getByText('QR codes').parentElement).toHaveTextContent(
-        'QR codesbientôt',
+        'QR codescoming soon',
       );
       expect(within(quick).queryByRole('link', { name: /QR codes/ })).not.toBeInTheDocument();
     });
 
     it('ranks the most used tools, leading to the alias people search for', () => {
       renderHome();
-      const list = within(screen.getByRole('region', { name: 'Les plus utilisés' })).getByRole(
-        'list',
-      );
+      const list = within(screen.getByRole('region', { name: 'Most used' })).getByRole('list');
 
       expect(within(list).getAllByRole('listitem')).toHaveLength(16);
-      const merge = within(list).getByRole('link', { name: /Fusionner des PDF/ });
-      expect(merge).toHaveAttribute('href', '/pdf/fusionner');
-      expect(merge).toHaveTextContent('04Fusionner des PDFPDF · Réorganiser PDF');
+      const merge = within(list).getByRole('link', { name: /Merge PDF files/ });
+      expect(merge).toHaveAttribute('href', '/pdf/merge');
+      expect(merge).toHaveTextContent('04Merge PDF filesPDF · Organize PDF');
     });
 
     it('leads to the page of every family, with its number of tools', () => {
       renderHome();
-      const families = screen.getByRole('region', { name: 'Les 145 outils, par famille' });
+      const families = screen.getByRole('region', { name: 'The 145 tools, by family' });
 
       expect(within(families).getAllByRole('link')).toHaveLength(14);
       const pdf = within(families).getByRole('link', { name: /^13\s*PDF$/ });
@@ -244,25 +240,25 @@ describe('HomePage', () => {
 
     it('puts a few families forward, each ending with a link to all its tools', () => {
       renderHome();
-      const pdf = screen.getByRole('region', { name: 'Outils PDF' });
+      const pdf = screen.getByRole('region', { name: 'PDF tools' });
 
-      expect(within(pdf).getByRole('link', { name: 'Les 13 outils PDF' })).toHaveAttribute(
+      expect(within(pdf).getByRole('link', { name: 'All 13 PDF tools' })).toHaveAttribute(
         'href',
         '/pdf',
       );
-      expect(within(pdf).getByRole('link', { name: /^13\s*outils$/ })).toHaveAttribute(
+      expect(within(pdf).getByRole('link', { name: /^13\s*tools$/ })).toHaveAttribute(
         'href',
         '/pdf',
       );
-      expect(screen.getByRole('region', { name: 'Outils images' })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Image tools' })).toBeInTheDocument();
     });
   });
 
   it('says who makes Zap', () => {
     renderHome();
-    const author = screen.getByRole('region', { name: 'Fait par LyamML' });
+    const author = screen.getByRole('region', { name: 'Made by LyamML' });
 
-    expect(within(author).getByRole('link', { name: 'En voir plus' })).toHaveAttribute(
+    expect(within(author).getByRole('link', { name: 'See more' })).toHaveAttribute(
       'href',
       'https://lyamml.fr',
     );

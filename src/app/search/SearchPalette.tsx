@@ -3,6 +3,41 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../ui/icons';
 import { Catalog } from '../catalog/Catalog';
 import { ToolSearch } from '../catalog/ToolSearch';
+import { useLocale } from '../i18n/LocaleContext';
+import { defineMessages, useMessages } from '../i18n/translations';
+
+const messages = defineMessages({
+  en: {
+    title: 'Search for a tool',
+    placeholder: 'Search for a tool or a format',
+    escape: 'Esc',
+    close: 'Close (Esc)',
+    hint: 'A tool name, a format, an action…',
+    tools: 'Tools',
+    found: (count: number) => `${String(count)} ${count === 1 ? 'tool' : 'tools'}`,
+    nothing: (query: string) => `No tool matches “${query}”.`,
+    soon: 'coming soon',
+    enter: 'Enter',
+    choose: 'choose',
+    open: 'open',
+    closeHint: 'close',
+  },
+  fr: {
+    title: 'Chercher un outil',
+    placeholder: 'Chercher un outil ou un format',
+    escape: 'Échap',
+    close: 'Fermer (Échap)',
+    hint: 'Un nom d’outil, un format, une action…',
+    tools: 'Outils',
+    found: (count: number) => `${String(count)} ${count === 1 ? 'outil' : 'outils'}`,
+    nothing: (query: string) => `Aucun outil ne correspond à « ${query} ».`,
+    soon: 'bientôt',
+    enter: 'Entrée',
+    choose: 'choisir',
+    open: 'ouvrir',
+    closeHint: 'fermer',
+  },
+});
 
 interface SearchPaletteProps {
   readonly catalog: Catalog;
@@ -26,6 +61,7 @@ export function SearchPalette({
   onClose,
   onOpenTool,
 }: SearchPaletteProps): React.JSX.Element | null {
+  const t = useMessages(messages);
   const dialog = useRef<HTMLDialogElement>(null);
 
   // A click on the dialog itself, not on its content, lands on the backdrop: close.
@@ -64,7 +100,7 @@ export function SearchPalette({
     <dialog
       ref={dialog}
       className="palette"
-      aria-label="Chercher un outil"
+      aria-label={t.title}
       onCancel={(event) => {
         // Escape: the parent decides, so the window and its state close together.
         event.preventDefault();
@@ -108,6 +144,8 @@ function PaletteContent({
   onClose,
   onOpenTool,
 }: Omit<SearchPaletteProps, 'open'>): React.JSX.Element {
+  const t = useMessages(messages);
+  const locale = useLocale();
   const search = useMemo(() => new ToolSearch(catalog), [catalog]);
   const [query, setQuery] = useState(initialQuery);
   const results = useMemo(() => search.find(query), [search, query]);
@@ -159,9 +197,7 @@ function PaletteContent({
 
   let announcement = '';
   if (!blank) {
-    announcement = hasResults
-      ? `${String(results.length)} ${results.length === 1 ? 'outil' : 'outils'}`
-      : `Aucun outil ne correspond à « ${query.trim()} ».`;
+    announcement = hasResults ? t.found(results.length) : t.nothing(query.trim());
   }
 
   return (
@@ -170,12 +206,12 @@ function PaletteContent({
         <Icon name="search" size={22} />
         <input
           role="combobox"
-          aria-label="Chercher un outil"
+          aria-label={t.title}
           aria-autocomplete="list"
           aria-expanded={hasResults}
           aria-controls={listId}
           aria-activedescendant={hasResults ? optionId(active) : undefined}
-          placeholder="Chercher un outil ou un format"
+          placeholder={t.placeholder}
           autoComplete="off"
           spellCheck={false}
           value={query}
@@ -185,16 +221,16 @@ function PaletteContent({
           onKeyDown={handleKey}
         />
         <button type="button" className="kbd palette-close" onClick={onClose}>
-          <span aria-hidden="true">Échap</span>
-          <span className="visually-hidden">Fermer (Échap)</span>
+          <span aria-hidden="true">{t.escape}</span>
+          <span className="visually-hidden">{t.close}</span>
         </button>
       </div>
       <div className="palette-body">
-        {blank && <p className="palette-hint">Un nom d’outil, un format, une action…</p>}
+        {blank && <p className="palette-hint">{t.hint}</p>}
         {hasResults && (
           <>
             <p className="palette-section" id={`${listId}-label`}>
-              Outils
+              {t.tools}
             </p>
             <div id={listId} role="listbox" aria-labelledby={`${listId}-label`}>
               {results.map(({ tool, category }, index) => {
@@ -224,13 +260,13 @@ function PaletteContent({
                     }}
                   >
                     <span className="palette-option-name">
-                      <strong>{tool.name}</strong>
-                      {!available && <span className="palette-option-soon">bientôt</span>}
+                      <strong>{tool.name[locale]}</strong>
+                      {!available && <span className="palette-option-soon">{t.soon}</span>}
                     </span>
-                    <span className="palette-option-family">{category.name}</span>
+                    <span className="palette-option-family">{category.name[locale]}</span>
                     {isActive && available && (
                       <span className="kbd" aria-hidden="true">
-                        Entrée
+                        {t.enter}
                       </span>
                     )}
                   </div>
@@ -245,13 +281,13 @@ function PaletteContent({
       </div>
       <div className="palette-foot" aria-hidden="true">
         <span>
-          <span className="kbd">↑</span> <span className="kbd">↓</span> choisir
+          <span className="kbd">↑</span> <span className="kbd">↓</span> {t.choose}
         </span>
         <span>
-          <span className="kbd">Entrée</span> ouvrir
+          <span className="kbd">{t.enter}</span> {t.open}
         </span>
         <span>
-          <span className="kbd">Échap</span> fermer
+          <span className="kbd">{t.escape}</span> {t.closeHint}
         </span>
       </div>
     </div>

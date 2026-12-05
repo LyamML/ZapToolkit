@@ -6,7 +6,7 @@
 
 /* On a short page the organiser fills the space down to the bottom of the window, so that
    its bottom bar sits there instead of floating above an empty strip. */
-#contenu:has(> .organizer) {
+#content:has(> .organizer) {
   display: flex;
   flex-direction: column;
 }
@@ -234,7 +234,8 @@
   margin-left: auto;
 }
 
-.icon-button {
+/* The tool's own, smaller icon buttons: scoped, so the shell's 44 px buttons keep their look. */
+.organizer .icon-button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -248,12 +249,12 @@
   cursor: pointer;
 }
 
-.icon-button:hover:not(:disabled) {
+.organizer .icon-button:hover:not(:disabled) {
   background: var(--zap-bg);
   color: var(--zap-ink);
 }
 
-.icon-button:disabled {
+.organizer .icon-button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }

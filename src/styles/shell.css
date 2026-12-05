@@ -117,6 +117,39 @@
   color: var(--zap-ink);
 }
 
+/* Language menu (D-042): a native select dressed like the theme button next to it. */
+.locale-menu {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--zap-ink);
+}
+
+.locale-menu select {
+  height: 44px;
+  padding: 0 32px 0 14px;
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  appearance: none;
+  background: var(--zap-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.locale-menu select:hover {
+  background: var(--zap-bg);
+}
+
+.locale-menu svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+
 /* Page frame (new track): the sidebar on the left, the top bar and the page on the right. */
 .shell {
   display: grid;
@@ -404,8 +437,7 @@ a.sidebar-tool:hover,
   border-bottom: 1px solid var(--zap-line);
 }
 
-/* Shown only once the sidebar is folded (computer) or hidden (phone). Scoped to the bar so
-   that a later `.icon-button` rule (organizer.css) does not show it again. */
+/* Shown only once the sidebar is folded (computer) or hidden (phone). */
 .topbar .topbar-menu {
   display: none;
 }

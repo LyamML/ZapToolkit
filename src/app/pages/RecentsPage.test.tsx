@@ -17,25 +17,23 @@ describe('RecentsPage', () => {
   it('says plainly when nothing was opened yet', () => {
     renderRecents();
 
-    expect(screen.getByText('Aucun fichier pour l’instant.')).toBeInTheDocument();
-    expect(screen.getByText('Aucun outil pour l’instant.')).toBeInTheDocument();
+    expect(screen.getByText('No files yet.')).toBeInTheDocument();
+    expect(screen.getByText('No tools yet.')).toBeInTheDocument();
   });
 
   it('lists the recent files and tools, each leading to its tool', () => {
     const history = new LocalHistory(window.localStorage);
-    history.filesOpened(['contrat.pdf'], 'pdf-organizer', new Date());
+    history.filesOpened(['contract.pdf'], 'pdf-organizer', new Date());
     history.toolOpened('pdf-organizer', new Date());
     renderRecents(history);
 
-    const files = screen.getByRole('region', { name: 'Fichiers' });
-    expect(within(files).getByRole('link', { name: /contrat\.pdf/ })).toHaveAttribute(
+    const files = screen.getByRole('region', { name: 'Files' });
+    expect(within(files).getByRole('link', { name: /contract\.pdf/ })).toHaveAttribute(
       'href',
-      '/pdf/organiser',
+      '/pdf/organize',
     );
-    const tools = screen.getByRole('region', { name: 'Outils' });
-    expect(within(tools).getByRole('link', { name: /Réorganiser PDF/ })).toHaveTextContent(
-      'aujourd’hui',
-    );
+    const tools = screen.getByRole('region', { name: 'Tools' });
+    expect(within(tools).getByRole('link', { name: /Organize PDF/ })).toHaveTextContent('today');
   });
 
   it('skips tools the catalogue does not know', () => {
@@ -43,7 +41,7 @@ describe('RecentsPage', () => {
     history.toolOpened('gone', new Date());
     renderRecents(history);
 
-    expect(within(screen.getByRole('region', { name: 'Outils' })).queryAllByRole('link')).toEqual(
+    expect(within(screen.getByRole('region', { name: 'Tools' })).queryAllByRole('link')).toEqual(
       [],
     );
   });
@@ -54,10 +52,10 @@ describe('RecentsPage', () => {
     history.change('recentTools', false);
     renderRecents(history);
 
-    expect(screen.getByText(/Zap ne garde pas tes fichiers récents/)).toBeInTheDocument();
-    expect(screen.getByText(/Zap ne garde pas tes outils récents/)).toBeInTheDocument();
-    for (const link of screen.getAllByRole('link', { name: 'Changer ce réglage' })) {
-      expect(link).toHaveAttribute('href', '/parametres');
+    expect(screen.getByText(/Zap does not keep your recent files/)).toBeInTheDocument();
+    expect(screen.getByText(/Zap does not keep your recent tools/)).toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', { name: 'Change this setting' })) {
+      expect(link).toHaveAttribute('href', '/settings');
     }
   });
 });

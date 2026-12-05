@@ -13,9 +13,9 @@ test('the PDF tool runs under that policy without any violation', async ({ page 
       violations.push(message.text());
     }
   });
-  await page.goto('/pdf/organiser');
+  await page.goto('/pdf/organize');
 
-  await page.getByRole('button', { name: 'Essayer avec un exemple' }).first().click();
+  await page.getByRole('button', { name: 'Try with an example' }).first().click();
   await page.locator('.output-page').first().scrollIntoViewIfNeeded();
 
   await expect(page.locator('.thumbnail.is-drawn').first()).toBeVisible();
