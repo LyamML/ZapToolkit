@@ -225,7 +225,7 @@ test('the sidebar collapses into a rail that stays after a reload (D-049)', asyn
   await expect(bar.getByRole('link', { name: 'Settings', exact: true })).toBeInViewport();
 
   await bar.getByRole('link', { name: 'Images', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Images' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Image tools' })).toBeVisible();
   await expect(bar.getByRole('link', { name: 'Images', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
@@ -306,7 +306,7 @@ test('on a phone, the bottom bar opens the families in a sheet (D-049)', async (
 
   await tools.click();
   await sheet.getByRole('link', { name: /^Images/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Images' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Image tools' })).toBeVisible();
   await expect(sheet).toBeHidden();
 
   await bottomBar(page).getByRole('link', { name: 'Settings' }).click();
