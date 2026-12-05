@@ -10,13 +10,8 @@ import { useStore } from '../local/useStore';
 import { CategoryLinks } from './CategoryLinks';
 import { CategoryToolCard } from './CategoryToolCard';
 import { FeaturedTools } from './FeaturedTools';
+import { inSentence } from './inSentence';
 import { ToolFilterField } from './ToolFilterField';
-
-/** A title inside a sentence: "Outils PDF" becomes "outils PDF"; "PDF tools" stays. */
-function inSentence(title: string): string {
-  const [first = '', second = ''] = title;
-  return second === second.toUpperCase() ? title : first.toLowerCase() + title.slice(1);
-}
 
 const messages = defineMessages({
   en: {
@@ -76,11 +71,13 @@ export function CategoryPage({ category, catalog, history }: CategoryPageProps):
 
   function changeQuery(value: string): void {
     setQuery(value);
-    // A match among the tools to come must not stay hidden in the folded section.
-    if (
+    // A match among the tools to come must not stay hidden in the folded section: open it
+    // when such matches appear, but leave it closed if the user folded it since.
+    const hadSoonMatches = filtering && soonMatches.length > 0;
+    const hasSoonMatches =
       value.trim() !== '' &&
-      filter.match(value, locale).some(({ tool }) => !Catalog.isAvailable(tool))
-    ) {
+      filter.match(value, locale).some(({ tool }) => !Catalog.isAvailable(tool));
+    if (hasSoonMatches && !hadSoonMatches) {
       setSoonOpen(true);
     }
   }
@@ -91,7 +88,7 @@ export function CategoryPage({ category, catalog, history }: CategoryPageProps):
   }
 
   return (
-    <div className="cat">
+    <div className={filtering ? 'cat is-filtering' : 'cat'}>
       <nav className="cat-strip" aria-label={t.categories}>
         <CategoryLinks categories={catalog.categories} current={category} />
       </nav>
@@ -119,7 +116,7 @@ export function CategoryPage({ category, catalog, history }: CategoryPageProps):
             <button
               key={choice}
               type="button"
-              className="chip"
+              className="cat-chip"
               aria-pressed={order === choice}
               onClick={() => {
                 setOrder(choice);

@@ -329,7 +329,8 @@ test('a family page filters its tools by alias and opens "Coming soon" for a mat
   const card = page.locator('#cat-soon-list li');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('Encoder ⇄ decoder');
-  await expect(card).toContainText('Also: base32 encoder');
+  // Found by an alias, which is never shown.
+  await expect(card).not.toContainText('Also');
   await expect(page.getByRole('status')).toHaveText('1 of 31 tools');
 
   await page.getByRole('button', { name: 'Clear' }).click();

@@ -14,7 +14,8 @@ const messages = defineMessages({
 
 /**
  * A tool in the grid of a family page (D-048): icon, name and sentence, the names that
- * matched the filter when neither shows it. A link with its star once built; a plain card
+ * matched the filter in the
+ * other language when neither shows it. A link with its star once built; a plain card
  * in the "Coming soon" section until then.
  */
 export function CategoryToolCard({
@@ -28,27 +29,23 @@ export function CategoryToolCard({
 }): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
-  const { tool, also } = match;
+  const { tool, otherName } = match;
   const name = tool.name[locale];
+  const nameId = `cat-card-${tool.id}-name`;
+  const summaryId = `cat-card-${tool.id}-summary`;
   const content = (
     <>
       <ToolIcon icon={tool.icon} tint={category.tint} size="card" />
       <span className="cat-card-text">
-        <strong>
+        <strong id={nameId}>
           <Highlighted text={name} query={query} />
         </strong>
-        <span>
+        <span id={summaryId}>
           <Highlighted text={tool.summary[locale]} query={query} />
         </span>
-        {also.length > 0 && (
+        {otherName !== undefined && (
           <span className="cat-card-alias">
-            {t.also}{' '}
-            {also.map((other, index) => (
-              <span key={other}>
-                {index > 0 && ', '}
-                <Highlighted text={other} query={query} />
-              </span>
-            ))}
+            {t.also} <Highlighted text={otherName} query={query} />
           </span>
         )}
       </span>
@@ -60,7 +57,13 @@ export function CategoryToolCard({
   // The star sits next to the link, not inside it: a button cannot live in a link.
   return (
     <li className="cat-card-wrap">
-      <Link to={tool.path} className="cat-card">
+      {/* Named by the tool's name alone; the sentence describes it. */}
+      <Link
+        to={tool.path}
+        className="cat-card"
+        aria-labelledby={nameId}
+        aria-describedby={summaryId}
+      >
         {content}
       </Link>
       <FavoriteToggle toolId={tool.id} toolName={name} variant="tile" />

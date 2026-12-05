@@ -88,12 +88,17 @@ export function FeaturedTools({
           const name = tool.name[locale];
           return (
             <li key={tool.id} className="feat-card-wrap">
-              <Link to={tool.path} className="feat-card">
+              <Link
+                to={tool.path}
+                className="feat-card"
+                aria-labelledby={`feat-${tool.id}-name`}
+                aria-describedby={`feat-${tool.id}-summary`}
+              >
                 <FeaturedArt tool={tool} category={category} />
                 <span className="feat-body">
                   <ToolIcon icon={tool.icon} tint={category.tint} size="card" />
-                  <strong>{name}</strong>
-                  <span>{tool.summary[locale]}</span>
+                  <strong id={`feat-${tool.id}-name`}>{name}</strong>
+                  <span id={`feat-${tool.id}-summary`}>{tool.summary[locale]}</span>
                   <span className="feat-open" aria-hidden="true">
                     {t.open}
                   </span>

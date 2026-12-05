@@ -160,7 +160,7 @@
   display: block;
   height: 4px;
   border-radius: 2px;
-  background: #e2ddcd;
+  background: var(--zap-paper-line);
 }
 
 .feat-sheet i:nth-child(2) {
@@ -171,7 +171,7 @@
   position: absolute;
   bottom: 6px;
   left: 8px;
-  color: #5e5a4e;
+  color: var(--zap-paper-ink);
   font-size: 11px;
 }
 
@@ -232,8 +232,8 @@
   align-items: center;
   gap: 10px;
   width: 300px;
-  height: 44px;
-  padding: 0 6px 0 14px;
+  height: 48px;
+  padding: 0 1px 0 14px;
   border: 1px solid var(--zap-line-strong);
   border-radius: 12px;
   background: var(--zap-surface);
@@ -271,11 +271,12 @@
 
 .cat-filter-clear {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: none;
   color: var(--zap-muted);
   cursor: pointer;
@@ -301,8 +302,8 @@
   font-weight: 600;
 }
 
-.chip {
-  min-height: 36px;
+.cat-chip {
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--zap-line-strong);
   border-radius: 999px;
@@ -312,11 +313,11 @@
   cursor: pointer;
 }
 
-.chip:hover {
+.cat-chip:hover {
   border-color: var(--zap-ink);
 }
 
-.chip[aria-pressed='true'] {
+.cat-chip[aria-pressed='true'] {
   border-color: var(--zap-ink);
   background: var(--zap-ink);
   color: var(--zap-bg);
@@ -384,6 +385,12 @@ a.cat-card:hover {
   line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* While filtering, the whole sentence shows: a marked word must not be cut off. */
+.is-filtering .cat-card-text > span {
+  display: block;
+  overflow: visible;
 }
 
 .cat-card-text > .cat-card-alias {
@@ -500,8 +507,8 @@ a.cat-card:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 12px 0 7px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
   border: 1px solid var(--zap-line);
   border-radius: 12px;
   background: var(--zap-surface);

@@ -60,6 +60,9 @@
   --zap-line-strong: light-dark(#cfc9b6, #3a3e49);
   /* A page of a PDF: white paper in both themes. */
   --zap-paper: #ffffff;
+  /* Lines and page numbers drawn on that paper, in both themes. */
+  --zap-paper-line: #e2ddcd;
+  --zap-paper-ink: #5e5a4e;
 
   /* Shadows: a lifted tile, a sheet of paper in the drop zone. */
   --zap-shadow-lift: 0 10px 24px light-dark(rgb(28 26 20 / 12%), rgb(0 0 0 / 45%));

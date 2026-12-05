@@ -1,5 +1,7 @@
 import { foldCharacter, queryWords } from './fold';
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
 /** A piece of a text, marked when it matches a word of the query. */
 export interface Segment {
   readonly text: string;
@@ -16,7 +18,8 @@ export function highlight(text: string, query: string): Segment[] {
   // The folded text, and for each of its characters the original character it came from.
   let folded = '';
   const origin: number[] = [];
-  const characters = Array.from(text);
+  // By grapheme, so a letter and its combining accent stay in the same piece.
+  const characters = Array.from(GRAPHEMES.segment(text), ({ segment }) => segment);
   characters.forEach((character, index) => {
     const piece = foldCharacter(character);
     folded += piece;

@@ -34,4 +34,15 @@ describe('highlight', () => {
       { text: 'decode', marked: true },
     ]);
   });
+
+  it('keeps a letter with its combining accent, and folds letters that decompose', () => {
+    expect(highlight('Cafe\u0301 noir', 'cafe')).toEqual([
+      { text: 'Cafe\u0301', marked: true },
+      { text: ' noir', marked: false },
+    ]);
+    expect(highlight('İstanbul', 'ist')).toEqual([
+      { text: 'İst', marked: true },
+      { text: 'anbul', marked: false },
+    ]);
+  });
 });

@@ -81,9 +81,10 @@ describe('CategoryPage', () => {
     renderPage();
     const featured = section('Featured');
 
-    const link = within(featured).getByRole('link', { name: /Organize PDF/ });
+    // Named by the tool alone, described by its sentence.
+    const link = within(featured).getByRole('link', { name: 'Organize PDF' });
     expect(link).toHaveAttribute('href', '/pdf/organize');
-    expect(link).toHaveTextContent('Merge, split, reorder and rotate pages.');
+    expect(link).toHaveAccessibleDescription('Merge, split, reorder and rotate pages.');
     expect(
       within(featured).getByRole('button', { name: 'Add Organize PDF to favorites' }),
     ).toBeInTheDocument();
@@ -105,10 +106,9 @@ describe('CategoryPage', () => {
       throw new Error('No grid');
     }
     expect(cardNames(grid)).toEqual(['Organize PDF']);
-    expect(within(grid).getByRole('link', { name: /Organize PDF/ })).toHaveAttribute(
-      'href',
-      '/pdf/organize',
-    );
+    const link = within(grid).getByRole('link', { name: 'Organize PDF' });
+    expect(link).toHaveAttribute('href', '/pdf/organize');
+    expect(link).toHaveAccessibleDescription('Merge, split, reorder and rotate pages.');
     expect(within(grid).getByText('Merge, split, reorder and rotate pages.')).toBeInTheDocument();
     expect(
       within(grid).getByRole('button', { name: 'Add Organize PDF to favorites' }),
@@ -145,7 +145,7 @@ describe('CategoryPage', () => {
     );
   });
 
-  it('filters by alias, opens "Coming soon" when a match is there and says why', async () => {
+  it('filters by alias and opens "Coming soon" when a match is there', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -157,8 +157,8 @@ describe('CategoryPage', () => {
     );
     const soon = section('Coming soon');
     expect(cardNames(soon)).toEqual(['Stamp a PDF']);
-    expect(within(soon).getByText(/Also:/)).toHaveTextContent('Also: pdf bates');
-    expect(within(soon).getByText('bates', { selector: 'mark' })).toBeInTheDocument();
+    // An alias is a slug: it is searched, never shown.
+    expect(within(soon).queryByText(/Also:/)).not.toBeInTheDocument();
     expect(cardNames(section('All PDF tools'))).toEqual(['Stamp a PDF']);
     expect(screen.getByRole('status')).toHaveTextContent('1 of 4 tools');
   });
@@ -169,11 +169,33 @@ describe('CategoryPage', () => {
     const field = screen.getByRole('searchbox', { name: 'Filter tools' });
 
     await user.type(field, 'réorganiser');
-    expect(cardNames(section('All PDF tools'))).toEqual(['Organize PDF']);
+    const all = section('All PDF tools');
+    expect(cardNames(all)).toEqual(['Organize PDF']);
+    expect(within(all).getByText(/Also:/)).toHaveTextContent('Also: Réorganiser PDF');
+    expect(within(all).getByText('Réorganiser', { selector: 'mark' })).toBeInTheDocument();
 
     await user.clear(field);
     await user.type(field, 'every page');
     expect(cardNames(section('Coming soon'))).toEqual(['PDF to text']);
+  });
+
+  it('opens "Coming soon" when matches appear, not again once the user folded it', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const field = screen.getByRole('searchbox', { name: 'Filter tools' });
+    const toggle = (): HTMLElement => screen.getByRole('button', { name: 'Coming soon' });
+
+    await user.type(field, 'sign');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle());
+    await user.type(field, ' a');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+    await user.clear(field);
+    await user.type(field, 'zzz');
+    await user.clear(field);
+    await user.type(field, 'text');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('says when nothing matches, and clears the filter with its button', async () => {
@@ -250,9 +272,9 @@ describe('CategoryPage', () => {
       'Filtrer les 4 outils',
     );
 
-    await user.type(screen.getByRole('searchbox'), 'watermark');
+    await user.type(screen.getByRole('searchbox'), 'stamp');
 
-    expect(screen.getByText(/Aussi/).textContent).toBe('Aussi\u00a0: pdf watermark');
+    expect(screen.getByText(/Aussi/).textContent).toBe('Aussi\u00a0: Stamp a PDF');
     expect(screen.getByRole('status')).toHaveTextContent('1 outil sur 4');
   });
 });

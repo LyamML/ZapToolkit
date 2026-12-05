@@ -2,23 +2,20 @@ import { LOCALES, type Locale } from '../i18n/Locale';
 import { Catalog, type CatalogTool } from './Catalog';
 import { fold, queryWords } from './fold';
 
-/** How many other names a match shows under its sentence. */
-const ALSO_SHOWN = 3;
-
-/** A tool that matches the filter, with the other names that matched (D-032). */
+/** A tool that matches the filter (D-032). */
 export interface ToolMatch {
   readonly tool: CatalogTool;
   /**
-   * When neither the name nor the sentence shown matches: the name in the other language
-   * and the aliases that do, so the user sees why the tool is there.
+   * The tool's name in the other language, when that name matched and neither the name
+   * nor the sentence shown does: the user then sees why the tool is there.
    */
-  readonly also: readonly string[];
+  readonly otherName?: string;
 }
 
 interface IndexedTool {
   readonly tool: CatalogTool;
-  /** Names and sentences in every language, and the aliases. */
-  readonly text: string;
+  /** For each language shown: names in every language, that language's sentence, aliases. */
+  readonly text: Readonly<Record<Locale, string>>;
 }
 
 function containsAll(text: string, words: readonly string[]): boolean {
@@ -26,60 +23,45 @@ function containsAll(text: string, words: readonly string[]): boolean {
   return words.every((word) => folded.includes(word));
 }
 
-function containsAny(text: string, words: readonly string[]): boolean {
-  const folded = fold(text);
-  return words.some((word) => folded.includes(word));
-}
-
 /**
- * Filters the tools of one family page (D-048): by name and by sentence in English and in
- * French (D-042), and by alias (D-025). Every word of the query must appear.
+ * Filters the tools of one family page (D-048): by name in English and in French (D-042),
+ * by the sentence shown and by alias (D-025). Every word of the query must appear. The
+ * sentence of the other language is left out: a tool must not show up for no visible reason.
  */
 export class ToolFilter {
   private readonly index: readonly IndexedTool[];
 
   constructor(tools: readonly CatalogTool[]) {
-    this.index = tools.map((tool) => ({
-      tool,
-      text: fold(
-        [
-          ...LOCALES.flatMap((locale) => [tool.name[locale], tool.summary[locale]]),
-          ...tool.aliases,
-        ].join(' '),
-      ),
-    }));
+    this.index = tools.map((tool) => {
+      const names = LOCALES.map((locale) => tool.name[locale]);
+      const textFor = (locale: Locale): string =>
+        fold([...names, tool.summary[locale], ...tool.aliases].join(' '));
+      return { tool, text: { en: textFor('en'), fr: textFor('fr') } };
+    });
   }
 
   /** The matching tools in catalogue order; every tool for a blank query. */
   match(query: string, locale: Locale): readonly ToolMatch[] {
     const words = queryWords(query);
     return this.index
-      .filter(({ text }) => words.every((word) => text.includes(word)))
-      .map(({ tool }) => ({ tool, also: ToolFilter.otherNames(tool, words, locale) }));
+      .filter(({ text }) => words.every((word) => text[locale].includes(word)))
+      .map(({ tool }) => {
+        const otherName = ToolFilter.otherName(tool, words, locale);
+        return otherName === undefined ? { tool } : { tool, otherName };
+      });
   }
 
-  private static otherNames(
+  private static otherName(
     tool: CatalogTool,
     words: readonly string[],
     locale: Locale,
-  ): readonly string[] {
+  ): string | undefined {
     if (words.length === 0 || containsAll(`${tool.name[locale]} ${tool.summary[locale]}`, words)) {
-      return [];
+      return undefined;
     }
-    const candidates = [
-      ...LOCALES.filter((other) => other !== locale).map((other) => tool.name[other]),
-      ...tool.aliases.map((alias) => alias.replaceAll('-', ' ')),
-    ];
-    const seen = new Set<string>();
-    const names: string[] = [];
-    for (const candidate of candidates) {
-      const key = fold(candidate);
-      if (!seen.has(key) && containsAny(candidate, words)) {
-        seen.add(key);
-        names.push(candidate);
-      }
-    }
-    return names.slice(0, ALSO_SHOWN);
+    return LOCALES.filter((other) => other !== locale)
+      .map((other) => tool.name[other])
+      .find((name) => words.some((word) => fold(name).includes(word)));
   }
 }
 

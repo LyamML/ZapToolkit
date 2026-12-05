@@ -6,7 +6,13 @@ import { defineMessages, useMessages } from '../i18n/translations';
 import { Link } from '../router/Link';
 import { REPOSITORY } from '../shell/release';
 import { HeroDrop } from './HeroDrop';
-import { MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, type Showcase } from './homeContent';
+import {
+  MOST_USED,
+  PRIVACY_TOOLS,
+  QUICK_ACCESS,
+  SMALL_CARDS_WITHOUT_LINE,
+  type Showcase,
+} from './homeContent';
 import { ToolCard } from './ToolCard';
 import { ToolIcon } from './ToolIcon';
 
@@ -358,7 +364,9 @@ export function FamilyShowcase({
             <ToolCard entry={entry} className="small-card" iconSize="small">
               <span className="tool-card-text">
                 <strong>{entry.tool.name[locale]}</strong>
-                <span>{entry.tool.summary[locale]}</span>
+                {!SMALL_CARDS_WITHOUT_LINE.includes(entry.tool.id) && (
+                  <span>{entry.tool.summary[locale]}</span>
+                )}
               </span>
             </ToolCard>
           </li>

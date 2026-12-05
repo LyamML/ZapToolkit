@@ -126,7 +126,7 @@ export const catalog = new Catalog([
         'pdf-flatten',
         { en: 'Flatten a PDF form', fr: 'Aplatir un formulaire PDF' }, // provisional
         {
-          en: 'Fix the filled-in fields into the page.',
+          en: 'Lock filled-in fields into the page.',
           fr: 'Figer les champs remplis dans la page.',
         }, // provisional
         'file',
@@ -184,50 +184,35 @@ export const catalog = new Catalog([
       tool(
         'image-crop',
         { en: 'Crop and transform', fr: 'Recadrer et transformer' },
-        {
-          en: 'Rotate, flip, round the corners, add a border.',
-          fr: 'Pivoter, retourner, arrondir les coins, ajouter un cadre.',
-        }, // provisional
+        { en: 'Crop, rotate, flip.', fr: 'Recadrer, pivoter, retourner.' }, // provisional
         'crop',
         'image-crop image-rotate image-flip image-transform batch-rotate batch-crop circle-crop rounded-corners image-border',
       ),
       tool(
         'image-cutout',
         { en: 'Remove background', fr: 'Détourer' },
-        {
-          en: 'Keep the subject of a photo, drop what is behind.',
-          fr: 'Retirer le fond d’une photo, garder le sujet.',
-        }, // provisional
+        { en: 'Remove the background of a photo.', fr: 'Retirer le fond d’une photo.' }, // provisional
         'image',
         'remove-background remove-white-background signature-extractor green-screen-remover',
       ),
       tool(
         'image-effects',
         { en: 'Effects and filters', fr: 'Effets et filtres' },
-        {
-          en: 'Blur, black and white, sepia, brightness.',
-          fr: 'Flou, noir et blanc, sépia, luminosité.',
-        }, // provisional
+        { en: 'Blur, black and white, brightness.', fr: 'Flou, noir et blanc, luminosité.' }, // provisional
         'circles',
         'image-filters image-effects grayscale-image sepia-filter invert-image duotone-generator posterize-image threshold-image emboss-image edge-detection photo-to-sketch halftone-generator pixel-art-maker colorize-image vignette-effect film-grain blur-image sharpen-image gamma-correction hue-shift solarize-image',
       ),
       tool(
         'image-text',
         { en: 'Text on image', fr: 'Texte sur image' },
-        {
-          en: 'A caption, a meme or a watermark on a photo.',
-          fr: 'Une légende, un mème ou un filigrane sur une photo.',
-        }, // provisional
+        { en: 'Write a caption on a photo.', fr: 'Écrire une légende sur une photo.' }, // provisional
         'type',
         'meme-generator add-caption add-text-to-image image-watermark',
       ),
       tool(
         'gif-workshop',
         { en: 'GIF workshop', fr: 'Atelier GIF' },
-        {
-          en: 'Images or a video turned into an animation.',
-          fr: 'Des images ou une vidéo transformées en animation.',
-        }, // provisional
+        { en: 'Make, cut, speed up a GIF.', fr: 'Créer, découper, accélérer un GIF.' }, // provisional
         'image',
         'gif-maker gif-frames gif-maker-media',
       ),
@@ -244,10 +229,7 @@ export const catalog = new Catalog([
       tool(
         'image-dimensions',
         { en: 'Image dimensions', fr: 'Dimensions d’image' },
-        {
-          en: 'Size, aspect ratio, DPI and print size.',
-          fr: 'Taille, proportions, DPI et taille d’impression.',
-        }, // provisional
+        { en: 'Size, weight and format of an image.', fr: 'Taille, poids et format d’une image.' }, // provisional
         'image',
         'image-dimensions aspect-ratio resolution-calculator dpi-calculator',
       ),
@@ -293,7 +275,7 @@ export const catalog = new Catalog([
       ),
       tool(
         'image-metadata',
-        { en: 'Metadata: view and clean', fr: 'Métadonnées : voir et nettoyer' },
+        { en: 'Metadata: view and clean', fr: 'Métadonnées\u00a0: voir et nettoyer' },
         {
           en: 'Remove the place and the camera from a photo.',
           fr: 'Retirer le lieu et l’appareil d’une photo.',
@@ -325,7 +307,7 @@ export const catalog = new Catalog([
         'code-to-image',
         { en: 'Code to image', fr: 'Code en image' }, // provisional
         {
-          en: 'A snippet laid out nicely, as a PNG to share.',
+          en: 'A snippet laid out as a PNG to share.',
           fr: 'Un extrait de code mis en forme, en PNG à partager.',
         }, // provisional
         'image',
@@ -647,7 +629,7 @@ export const catalog = new Catalog([
         'hashes',
         { en: 'Hashes', fr: 'Empreintes (hash)' },
         {
-          en: 'SHA-256 and other digests of a text or a file.',
+          en: 'SHA-256 and other hashes of a text or a file.',
           fr: 'SHA-256 et autres empreintes d’un texte ou d’un fichier.',
         }, // provisional
         'code',
@@ -1018,7 +1000,7 @@ export const catalog = new Catalog([
         { en: 'Numbers to words', fr: 'Nombres en lettres' },
         {
           en: 'Write an amount out in full, for a cheque or an invoice.',
-          fr: 'Écrire un montant en toutes lettres, pour un chèque.',
+          fr: 'Écrire un montant en toutes lettres, pour un chèque ou une facture.',
         }, // provisional
         'type',
         'number-to-words amount-in-words',
@@ -1076,7 +1058,7 @@ export const catalog = new Catalog([
       tool(
         'roman-numerals',
         { en: 'Roman numerals', fr: 'Chiffres romains' }, // provisional
-        { en: 'MMXXVI ⇄ 2026, both ways.', fr: 'MMXXVI ⇄ 2026, dans les deux sens.' }, // provisional
+        { en: 'MMXXVI ⇄ 2026.', fr: 'MMXXVI ⇄ 2026.' }, // provisional
         'calculator',
         'roman-numerals',
       ),
@@ -1159,7 +1141,10 @@ export const catalog = new Catalog([
     path: '/finance',
     name: { en: 'Finance', fr: 'Finances' },
     title: { en: 'Finance tools', fr: 'Outils financiers' }, // provisional
-    summary: { en: 'Loans, savings, prices, bills.', fr: 'Prêts, épargne, prix, additions.' }, // provisional
+    summary: {
+      en: 'Loans, savings, prices, bills.',
+      fr: 'Prêts, épargne, remises, note à partager.',
+    }, // provisional
     icon: 'euro',
     tint: 'violet',
     shownOnHome: 4,
@@ -1260,7 +1245,7 @@ export const catalog = new Catalog([
     id: 'business',
     path: '/business',
     name: { en: 'Business', fr: 'Business' },
-    title: { en: 'Business tools', fr: 'Outils business' }, // provisional
+    title: { en: 'Business tools', fr: 'Outils pour l’entreprise' }, // provisional
     summary: { en: 'Invoices, VAT, margins, rates.', fr: 'Factures, TVA, marges, tarifs.' }, // provisional
     icon: 'briefcase',
     tint: 'violet',
@@ -1498,7 +1483,7 @@ export const catalog = new Catalog([
         { en: 'Audio editor', fr: 'Éditeur audio' },
         {
           en: 'Trim, fade, change the volume or speed of a sound.',
-          fr: 'Couper, fondre, changer le volume ou la vitesse d’un son.',
+          fr: 'Couper, ajouter un fondu, changer le volume ou la vitesse.',
         }, // provisional
         'wave',
         'audio-trimmer audio-volume audio-fade normalize-audio remove-silence audio-speed reverse-audio stereo-to-mono audio-joiner audio-converter',
@@ -1562,8 +1547,8 @@ export const catalog = new Catalog([
         'passwords',
         { en: 'Passwords', fr: 'Mots de passe' },
         {
-          en: 'Strong and random, passphrases and PINs included.',
-          fr: 'Solides et aléatoires, phrases de passe et codes PIN compris.',
+          en: 'Generate a strong password and measure its strength.',
+          fr: 'Générer un mot de passe solide et mesurer sa force.',
         }, // provisional
         'password',
         'password-generator passphrase-generator pin-generator',
@@ -1612,8 +1597,8 @@ export const catalog = new Catalog([
         'random-secrets',
         { en: 'Random secrets', fr: 'Secrets aléatoires' },
         {
-          en: 'Keys and tokens in hexadecimal or Base64.',
-          fr: 'Clés et jetons en hexadécimal ou Base64.',
+          en: 'Random keys and tokens, in hexadecimal or Base64.',
+          fr: 'Clés et jetons aléatoires, en hexadécimal ou Base64.',
         }, // provisional
         'lock',
         'random-hex random-base64 random-string secret-generator',

@@ -64,6 +64,12 @@ export const MOST_USED: readonly MostUsedEntry[] = [
   },
 ];
 
+/**
+ * Small showcase cards that show their name alone: the home page did so before the
+ * catalogue had a sentence for every tool (D-048), and keeps doing so.
+ */
+export const SMALL_CARDS_WITHOUT_LINE: readonly string[] = ['pdf-flatten'];
+
 /** "Tools for your privacy", next to "How it works". */
 export const PRIVACY_TOOLS: readonly string[] = [
   'passwords',

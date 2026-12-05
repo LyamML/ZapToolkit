@@ -1,6 +1,12 @@
 import { toolRegistry } from '../../tools';
 import { catalog } from '../catalog/catalogData';
-import { MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, SHOWCASES } from './homeContent';
+import {
+  SMALL_CARDS_WITHOUT_LINE,
+  MOST_USED,
+  PRIVACY_TOOLS,
+  QUICK_ACCESS,
+  SHOWCASES,
+} from './homeContent';
 
 describe('home page content', () => {
   const ids = [
@@ -8,6 +14,7 @@ describe('home page content', () => {
     ...PRIVACY_TOOLS,
     ...MOST_USED.map((item) => item.tool),
     ...SHOWCASES.flatMap((showcase) => [...showcase.featured, ...showcase.others]),
+    ...SMALL_CARDS_WITHOUT_LINE,
   ];
 
   it.each(ids)('names a tool of the catalogue: %s', (id) => {
