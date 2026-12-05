@@ -23,8 +23,16 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, currentPath);
 }
 
+/** Goes to a page of the site; with a `#part`, scrolls to that part once it is shown. */
 export function navigate(path: string): void {
   window.history.pushState(null, '', path);
   window.scrollTo(0, 0);
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
+  const hash = path.indexOf('#');
+  if (hash !== -1) {
+    const id = decodeURIComponent(path.slice(hash + 1));
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView();
+    });
+  }
 }

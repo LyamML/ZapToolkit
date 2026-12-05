@@ -1,5 +1,4 @@
 import type { CatalogCategory } from '../catalog/Catalog';
-import { Link } from '../router/Link';
 import { ToolIcon } from './ToolIcon';
 import { ToolTile } from './ToolTiles';
 
@@ -11,12 +10,7 @@ export function CategoryPage({
 }): React.JSX.Element {
   const count = category.tools.length;
   return (
-    <div className="category-page">
-      <nav aria-label="Fil d’Ariane" className="breadcrumb">
-        <Link to="/">Accueil</Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">{category.name}</span>
-      </nav>
+    <div className="page page-wide category-page">
       <div className="category-page-head">
         <ToolIcon icon={category.icon} tint={category.tint} />
         <h1 className="display-title category-page-title">{category.name}</h1>

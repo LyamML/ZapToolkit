@@ -79,6 +79,17 @@ export class FavoritesStore {
     this.save(this.favorites.filter((favorite) => favorite.tool !== tool));
   }
 
+  /** Forgets every favourite (Paramètres, « Tout effacer »). */
+  clear(): void {
+    this.favorites = [];
+    try {
+      this.storage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage blocked: nothing was saved anyway.
+    }
+    this.notify();
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -94,6 +105,10 @@ export class FavoritesStore {
     } catch {
       // Storage full or blocked (private mode): the list still works for this visit.
     }
+    this.notify();
+  }
+
+  private notify(): void {
     for (const listener of this.listeners) {
       listener();
     }

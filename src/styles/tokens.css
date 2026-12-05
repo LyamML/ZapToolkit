@@ -42,6 +42,14 @@
   --zap-band-coral: #3b2320;
   --zap-band-coral-ink: #ffb4a3;
 
+  /* "Tout reste sur cet appareil": the dot of the green pill. */
+  --zap-ok: light-dark(#1f7a45, #5fd394);
+  /* Destructive actions (erase local data). Error colour still to validate (D-031). */
+  --zap-danger: light-dark(#a1261b, #ff8a7a);
+  --zap-on-danger: light-dark(#ffffff, #16140f);
+  /* A light button on the yellow drop zone. */
+  --zap-on-accent-soft: rgb(255 255 255 / 55%);
+
   /* Outline of secondary buttons, a step darker than the lines. */
   --zap-line-strong: light-dark(#cfc9b6, #3a3e49);
   /* A page of a PDF: white paper in both themes. */

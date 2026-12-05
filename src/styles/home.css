@@ -1,44 +1,96 @@
-/* Home page (D-031): drop zone, favourites, tools by family. Colours come from tokens.css. */
+/*
+ * Home page, new track (canvas page « Accueil, nouvelle piste »), the family pages and the
+ * lists of the user's own files and favourites. Colours come only from tokens.css.
+ */
 
 .home-page {
-  display: flex;
-  flex-direction: column;
-  gap: 48px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 40px 32px 48px;
-  font-size: 15px;
+  gap: 56px;
 }
 
-.home-top {
-  display: grid;
-  grid-template-columns: 1.55fr 1fr;
-  align-items: start;
-  gap: 32px;
+/* A small dark tag over a section title: « Comment ça marche », « 01 »… */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.home-drop {
+.eyebrow-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--zap-header-bg);
+  color: var(--zap-header-accent);
+  font-size: 12px;
+}
+
+.section-head {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 16px;
+  margin-bottom: 16px;
 }
 
-.home-title {
-  max-width: 640px;
-  font-size: 44px;
+/* Top: what Zap does, and the drop zone. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
 }
 
-/* Drop zone: a yellow block with its bottom-right corner cut off. */
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.hero-text .page-title-large {
+  font-size: clamp(34px, 3vw, 52px);
+}
+
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 999px;
+  background: var(--zap-surface);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hero-lead {
+  max-width: 34em;
+  margin: 0;
+  font-size: 17px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero-drop-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Drop zone: a yellow block with its bottom-right corner cut off, a large faded bolt. */
 .hero-drop {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 14px;
   width: 100%;
-  height: 300px;
-  padding: 32px;
+  min-height: 300px;
+  padding: 36px;
   overflow: hidden;
   border: 0;
   background: var(--zap-accent);
@@ -46,7 +98,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 44px), calc(100% - 44px) 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 48px), calc(100% - 48px) 100%, 0 100%);
 }
 
 /* The cut corner would clip an outer ring: draw it inside. */
@@ -59,40 +111,15 @@
   box-shadow: inset 0 0 0 4px var(--zap-on-accent);
 }
 
-.hero-bolt {
+.hero-drop-bolt {
   position: absolute;
-  top: -30px;
-  right: 30px;
-  opacity: 0.14;
-}
-
-.hero-bolt path {
+  top: -20px;
+  right: -10px;
+  width: 260px;
+  height: 340px;
+  opacity: 0.12;
   fill: var(--zap-on-accent);
-}
-
-.hero-sheets {
-  position: absolute;
-  top: 56px;
-  right: 60px;
-  display: flex;
-}
-
-.hero-sheet {
-  margin-left: -30px;
-  border-radius: 3px;
-  box-shadow: var(--zap-shadow-paper);
-}
-
-.hero-sheet.tilt-back {
-  transform: rotate(-10deg);
-}
-
-.hero-sheet.tilt-middle {
-  transform: rotate(-2deg);
-}
-
-.hero-sheet.tilt-front {
-  transform: rotate(7deg);
+  pointer-events: none;
 }
 
 .hero-drop-icon {
@@ -107,137 +134,635 @@
 }
 
 .hero-drop-title {
-  font: 800 30px/1.1 var(--zap-font-display);
+  max-width: 12em;
+  font: 800 clamp(24px, 2vw, 30px) / 1.1 var(--zap-font-display);
+  letter-spacing: -0.015em;
 }
 
 .hero-drop-text {
-  font-size: 16px;
+  max-width: 26em;
+  font-size: 15px;
+}
+
+.hero-drop-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hero-drop-formats > span {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--zap-on-accent-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hero-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.hero-drop-actions .btn-ink {
+  background: var(--zap-on-accent);
+  color: var(--zap-accent);
 }
 
 .hero-drop-status {
   margin: 0;
 }
 
-/* Empty, the live region takes no room in the column. */
 .hero-drop-status:empty {
-  margin-top: -16px;
+  display: none;
 }
 
-/* Favourites */
-.favorites {
+/* "Comment ça marche": the promise on the left, the privacy tools on a dark panel. */
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--zap-line);
+  border-radius: 24px;
+}
+
+.how-main {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+  padding: 36px;
+  background: var(--zap-tint);
+}
+
+.how-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-points li {
+  display: flex;
+  gap: 12px;
+}
+
+.how-points li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.how-points strong {
+  font-size: 16px;
+}
+
+.how-points li > span:last-child > span {
+  color: var(--zap-muted);
+}
+
+.how-point-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+.how-check {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.how-check summary {
+  list-style: none;
+}
+
+.how-check summary::-webkit-details-marker {
+  display: none;
+}
+
+.how-check summary::after {
+  content: '→';
+}
+
+.how-check[open] summary::after {
+  content: '↓';
+}
+
+.how-check p {
+  max-width: 36em;
+  margin: 0;
+  font-size: 14px;
+}
+
+.how-tools {
+  padding: 28px 24px;
+  background: var(--zap-header-bg);
+  color: var(--zap-header-ink);
+}
+
+.how-tools-title {
+  margin: 0 0 12px;
+  color: var(--zap-header-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.how-tools ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-tool {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.how-tool:hover {
+  background: var(--zap-header-field);
+}
+
+a.how-tool::after {
+  margin-left: auto;
+  content: '→';
+}
+
+.how-tool .tool-icon {
+  background: var(--zap-header-accent);
+  color: var(--zap-header-on-accent);
+}
+
+.how-tool .tool-card-text > span {
+  color: var(--zap-header-muted);
+}
+
+.how-tool .soon-tag {
+  color: var(--zap-header-muted);
+}
+
+/* A tool in a list or a grid: icon, then its name (and a line about it). */
+.tool-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.tool-card-text > strong,
+.tool-card-name {
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.tool-card-text > span {
+  color: var(--zap-muted);
+}
+
+.soon-tag {
+  margin-left: auto;
+  color: var(--zap-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Cards with a border that lift on hover. */
+.quick-card,
+.family-card,
+.featured-card,
+.small-card {
+  border: 1px solid var(--zap-line);
+  border-radius: 16px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  text-decoration: none;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+a:is(.quick-card, .family-card, .featured-card, .small-card):hover {
+  border-color: var(--zap-ink);
+  box-shadow: var(--zap-shadow-lift);
+  transform: translateY(-2px);
+}
+
+/* "Accès rapide" */
+.quick-grid,
+.family-grid,
+.showcase-featured,
+.showcase-others,
+.most-used,
+.row-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quick-grid > li,
+.family-grid > li,
+.showcase-featured > li,
+.showcase-others > li {
+  display: flex;
+}
+
+.quick-card {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+}
+
+/* The user's recent files and favourites, side by side. */
+.personal {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.personal.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--zap-line);
+  border-radius: 20px;
+  background: var(--zap-surface);
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-head a {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel-title {
+  font-size: clamp(22px, 1.6vw, 26px);
+}
+
+.panel-empty {
+  margin: 0;
+  color: var(--zap-muted);
+}
+
+.panel-note {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.row-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.file-row,
+.favorite-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a:is(.file-row, .favorite-row):hover {
+  background: var(--zap-bg);
+}
+
+.file-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-date {
+  flex: none;
+  margin-left: auto;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.favorite-star {
+  display: flex;
+  margin-left: auto;
+  color: var(--zap-accent-text);
+}
+
+.favorite-star svg {
+  fill: var(--zap-accent);
+}
+
+/* Favourites page, edit mode: the row and its remove button. */
+.favorites-item {
+  display: flex;
+  align-items: center;
   gap: 6px;
+}
+
+.favorites-item > .favorite-row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* "Les plus utilisés": two ranked columns in one panel. */
+.most-used {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 24px;
   padding: 16px;
   border: 1px solid var(--zap-line);
   border-radius: 20px;
   background: var(--zap-surface);
 }
 
-.favorites-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 4px 10px;
-}
-
-.favorites-title {
-  font-size: 22px;
-}
-
-.favorites-edit {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--zap-ink);
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.favorites-edit:hover {
-  text-decoration-thickness: 2px;
-}
-
-.favorites-edit::after {
-  position: absolute;
-  inset: -12px -8px;
-  content: '';
-}
-
-.favorites-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.favorites-item {
+.most-used-row {
   display: flex;
   align-items: center;
-}
-
-.favorite {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px;
+  gap: 14px;
+  min-height: 52px;
+  padding: 6px 8px;
   border-radius: 12px;
-  color: var(--zap-ink);
+  color: inherit;
   text-decoration: none;
 }
 
-.favorite:is(a):hover,
-.favorite-remove:hover {
+a.most-used-row:hover {
   background: var(--zap-bg);
 }
 
-.favorite-name {
+.most-used-row .tool-icon {
+  order: 1;
+}
+
+.most-used-row .tool-card-text {
+  order: 2;
+}
+
+.most-used-row .soon-tag {
+  order: 3;
+}
+
+.most-used-rank {
+  order: 0;
+  width: 1.6em;
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Every family: a square card with its icon, its count and its name. */
+.family-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.family-card {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 112px;
+  padding: 12px;
 }
 
-.favorite-name strong {
+.family-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.family-card-count {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.family-card strong {
   font-size: 15px;
+  line-height: 1.25;
 }
 
-.favorite-date {
-  color: var(--zap-muted);
-  font-size: 12px;
+/* A family put forward: tinted block or plain page, one after the other. */
+.showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.favorite-remove {
-  display: inline-flex;
+.showcase-filled {
+  padding: 36px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 48px), calc(100% - 48px) 100%, 0 100%);
+  border-radius: 24px 24px 0 24px;
+}
+
+.showcase-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.showcase-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.showcase-intro p {
+  margin: 0;
+}
+
+.showcase-count {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.showcase-count > span:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+.showcase-count strong {
+  font: 800 32px/1 var(--zap-font-display);
+}
+
+.showcase-count-arrow {
+  display: flex;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
-  border: 0;
+  border: 1px solid var(--zap-line);
   border-radius: 12px;
-  background: transparent;
-  color: var(--zap-ink);
-  cursor: pointer;
+  background: var(--zap-surface);
 }
 
-.favorites-note,
-.favorites-empty {
-  margin: 0;
-  color: var(--zap-muted);
+.showcase-count:hover .showcase-count-arrow {
+  border-color: var(--zap-ink);
 }
 
-.favorites-note {
-  padding: 6px 10px;
-  font-size: 12px;
+.showcase-featured {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.favorites-empty {
-  padding: 10px;
+.featured-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 190px;
+  padding: 22px;
+}
+
+.featured-card .tool-card-text {
+  flex: 1;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.featured-card .tool-card-text > strong {
+  font: 800 clamp(20px, 1.6vw, 26px) / 1.08 var(--zap-font-display);
+  letter-spacing: -0.015em;
+}
+
+a.featured-card::after {
+  align-self: flex-end;
+  font-size: 14px;
+  font-weight: 600;
+  content: 'Ouvrir →';
+}
+
+.featured-card .soon-tag {
+  margin-left: 0;
+  align-self: flex-end;
+}
+
+.showcase-others {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.small-card {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 76px;
+  padding: 14px;
+}
+
+/* Not built yet: the mention sits in the bottom-right corner, under the text. */
+.small-card.is-soon {
+  position: relative;
+  padding-bottom: 30px;
+}
+
+.small-card .soon-tag {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+}
+
+/* Last card of a showcase: every tool of the family. */
+.small-card-all {
+  align-items: center;
+  justify-content: space-between;
+  border-color: transparent;
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+  font-weight: 700;
+}
+
+a.small-card-all:hover {
+  border-color: transparent;
+}
+
+/* Who makes Zap */
+.author {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 32px;
+  border: 1px solid var(--zap-line);
+  border-radius: 20px;
+  background: var(--zap-surface);
+}
+
+.author-avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font: 800 26px/1 var(--zap-font-display);
+}
+
+.author-text {
+  flex: 1;
+}
+
+.author-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Icon squares */
@@ -252,47 +777,27 @@
   color: var(--zap-ink);
 }
 
+.tool-icon-tiny {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
 .tool-icon-small {
   width: 32px;
   height: 32px;
   border-radius: 8px;
 }
 
-/* All tools */
-.catalog {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
+.tool-icon-medium {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
 }
 
-.catalog-title {
-  font-size: 30px;
-}
-
-/* Page of one family (D-033): same width and tiles as the home page. */
+/* Page of one family (D-033) */
 .category-page {
-  display: flex;
-  flex-direction: column;
   gap: 14px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 40px 32px 48px;
-  font-size: 15px;
-}
-
-.breadcrumb {
-  display: flex;
-  gap: 8px;
-  color: var(--zap-muted);
-  font-size: 14px;
-}
-
-.breadcrumb a {
-  color: var(--zap-muted);
-}
-
-.breadcrumb a:hover {
-  color: var(--zap-ink);
 }
 
 .category-page-head {
@@ -302,8 +807,7 @@
 }
 
 .category-page-title {
-  margin: 0;
-  font-size: 40px;
+  font-size: clamp(30px, 2.4vw, 42px);
 }
 
 .category-page-count {
@@ -311,44 +815,10 @@
   color: var(--zap-muted);
 }
 
-.categories {
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
-}
-
-.category {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.category-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.category-title {
-  margin: 0;
-  font: 700 18px var(--zap-font-body);
-}
-
-.category-rule {
-  flex: 1;
-  height: 1px;
-  background: var(--zap-line);
-}
-
-.catalog-empty {
-  margin: 0;
-  color: var(--zap-muted);
-}
-
-/* Tiles */
+/* Tiles of a family page */
 .tile-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 10px;
 }
 
@@ -372,7 +842,6 @@
   box-shadow: var(--zap-shadow-lift);
 }
 
-a.tile:hover,
 .tile-wrap:hover {
   transform: translateY(-2px);
 }
@@ -387,10 +856,6 @@ a.tile:hover,
 .tile-wrap > .tile {
   flex: 1;
   min-width: 0;
-}
-
-.tile-wrap:hover > .tile {
-  transform: none;
 }
 
 /* A tool not built yet: same tile, not a link, with a quiet mention. */
@@ -421,28 +886,6 @@ a.tile:hover,
   line-height: 1.25;
 }
 
-/* "See all": tinted, dashed, always the last tile of its family. */
-.tile-more {
-  justify-content: space-between;
-  border: 1.5px dashed var(--zap-muted);
-}
-
-.tile-more:hover {
-  border-color: var(--zap-ink);
-  box-shadow: var(--zap-shadow-lift);
-}
-
-.tile-more-count {
-  font: 700 30px/1 var(--zap-font-body);
-  letter-spacing: -0.01em;
-}
-
-.tile-more-label {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
 /* Favourite star of a tile (D-033): always shown, the star alone, on a 44 px target. */
 .favorite-toggle-tile {
   position: absolute;
@@ -465,7 +908,7 @@ a.tile:hover,
   fill: var(--zap-tint);
 }
 
-/* Family tints, after the tiles so a "see all" tile takes its family colour. */
+/* Family tints, last so a tinted block takes its family colour. */
 .tint-coral {
   background: var(--zap-tint-coral);
 }
@@ -488,68 +931,81 @@ a.tile:hover,
 
 /* No movement for people who asked for less. */
 @media (prefers-reduced-motion: reduce) {
-  a.tile:hover,
+  a:is(.quick-card, .family-card, .featured-card, .small-card):hover,
   .tile-wrap:hover {
     transform: none;
   }
 }
 
 /* Smaller screens */
-/* Below 1100 px: four tiles a row, and the favourites go under the drop zone. */
-@media (max-width: 1100px) {
-  .tile-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .home-top {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 1180px) {
+  .family-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 820px) {
-  .tile-grid {
+@media (max-width: 1100px) {
+  .hero,
+  .how,
+  .personal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quick-grid,
+  .showcase-others {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 820px) {
   .home-page {
-    gap: 40px;
-    padding: 24px 16px 40px;
+    gap: 44px;
   }
 
-  .category-page {
-    padding: 24px 16px 40px;
+  .quick-grid,
+  .showcase-others,
+  .showcase-featured {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .category-page-title {
-    font-size: 32px;
+  .family-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .home-title {
-    font-size: 32px;
+  .most-used {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .catalog-title {
-    font-size: 26px;
+  .showcase-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .author {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
 @media (max-width: 560px) {
-  .tile-grid {
+  .how-points,
+  .quick-grid,
+  .showcase-others,
+  .showcase-featured {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .family-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hero-drop {
-    height: 260px;
+  .hero-drop,
+  .how-main,
+  .showcase-filled {
     padding: 24px;
   }
 
-  .hero-sheets {
-    display: none;
-  }
-
-  .hero-drop-title {
-    font-size: 26px;
+  .tile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

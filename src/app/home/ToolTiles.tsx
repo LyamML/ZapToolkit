@@ -37,19 +37,3 @@ export function ToolTile({
     </div>
   );
 }
-
-/** Last tile of a family on the home page: "+N, see the N tools", to the family's page. */
-export function SeeAllTile({
-  category,
-}: {
-  readonly category: CatalogCategory;
-}): React.JSX.Element {
-  return (
-    <Link to={category.path} className={`tile tile-more tint-${category.tint}`}>
-      <span className="tile-more-count">+{Catalog.hiddenCount(category)}</span>
-      <span className="tile-more-label">
-        Voir les {category.tools.length} outils {category.name} →
-      </span>
-    </Link>
-  );
-}
