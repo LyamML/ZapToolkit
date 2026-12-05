@@ -437,8 +437,7 @@ a.sidebar-tool:hover,
   border-bottom: 1px solid var(--zap-line);
 }
 
-/* Shown only once the sidebar is folded (computer) or hidden (phone). Scoped to the bar so
-   that a later `.icon-button` rule (organizer.css) does not show it again. */
+/* Shown only once the sidebar is folded (computer) or hidden (phone). */
 .topbar .topbar-menu {
   display: none;
 }
