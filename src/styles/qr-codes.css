@@ -1,6 +1,6 @@
 /*
- * The QR codes tool (mock-up docs/mockups/qr-codes-v3.html, D-047). The band and the buttons
- * come from organizer.css and shell.css; everything here starts with `qr-`.
+ * The QR codes tool (mock-up docs/mockups/qr-codes-v3.html, D-047). The band (ToolBand) and
+ * the buttons come from components.css and shell.css; everything here starts with `qr-`.
  */
 
 /*
@@ -17,12 +17,6 @@
 
 .qr-tool > .tool-band {
   flex: none;
-}
-
-/* The "Everyday" family on the dark band: a dark square and a yellow icon. */
-.qr-band-icon {
-  background: var(--zap-header-tint);
-  color: var(--zap-header-accent);
 }
 
 /* Tool bar: the mode on the left, the exports (or the camera) on the right. */
@@ -1476,9 +1470,10 @@ textarea.qr-input {
 
 /* A phone (the same width as useNarrow): the page flows, the code first (mockup, mobile). */
 @media (max-width: 719px) {
+  /* The help starts below the window: nothing shows between the code and the drawer. */
   .qr-tool {
     height: auto;
-    min-height: 0;
+    min-height: calc(100dvh - 61px);
   }
 
   .qr-toolbar {
@@ -1508,6 +1503,7 @@ textarea.qr-input {
 
   .qr-create {
     display: block;
+    background: var(--zap-bg);
   }
 
   .qr-stage {

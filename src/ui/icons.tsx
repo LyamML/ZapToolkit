@@ -317,7 +317,6 @@ const ICONS = {
   phone: (
     <path d="M6.5 3.5h3l1.5 4-2 1.5a10 10 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" />
   ),
-  download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   paste: (
     <>
       <path d="M9 4.5H6.5v16h11v-16H15" />
@@ -341,7 +340,6 @@ const ICONS = {
       <path d="M13.5 7.5l3 3" />
     </>
   ),
-  dots: <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth={3} />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

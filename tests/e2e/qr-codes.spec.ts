@@ -213,8 +213,14 @@ test('the camera stops when going back to Create, and when leaving the page', as
   await expect(page.getByRole('button', { name: 'Stop the camera' })).toBeVisible();
   expect((await camera(page)).states).toEqual(['ended', 'live']);
 
+  // Leave by the sidebar (a drawer on a phone): the band no longer carries a breadcrumb.
+  const menu = page.getByRole('button', { name: 'Show the sidebar' });
+  if (await menu.isVisible()) {
+    await menu.click();
+  }
   await page
-    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Home' })
     .click();
   await expect(page).toHaveURL(/\/$/);

@@ -30,9 +30,6 @@ export const texts = defineMessages({
   en: {
     toolName: 'QR codes',
     subtitle: 'Create a QR code, or read one from an image.',
-    breadcrumb: 'Breadcrumb',
-    home: 'Home',
-    family: 'Everyday',
     mode: { legend: 'Mode', create: 'Create', read: 'Read' },
     templates: {
       text: 'Link or text',
@@ -251,9 +248,6 @@ export const texts = defineMessages({
   fr: {
     toolName: 'QR codes',
     subtitle: 'Crée un QR code, ou lis celui d’une image.',
-    breadcrumb: 'Fil d’Ariane',
-    home: 'Accueil',
-    family: 'Pratique',
     mode: { legend: 'Mode', create: 'Créer', read: 'Lire' },
     templates: {
       text: 'Lien ou texte',

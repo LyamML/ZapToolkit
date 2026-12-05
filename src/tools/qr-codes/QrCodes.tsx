@@ -5,13 +5,13 @@ import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import type { QrDecoder } from '../../engines/qr/QrDecoder';
 import type { QrLimits } from '../../engines/qr/QrLimits';
 import { Icon } from '../../ui/icons';
+import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import type { CameraSession } from './CameraSession';
 import { CreateView } from './CreateView';
 import { GUIDES, presetFor, type QrMode } from './presets';
 import type { QrCreatorSession } from './QrCreatorSession';
-import { QrHeader } from './QrHeader';
-import { useStore } from './store';
+import { QR_CODES_ID, useStore } from './store';
 import type { QrReaderSession } from './QrReaderSession';
 import { ReadView } from './ReadView';
 import type { ResultActions } from './ScanResult';
@@ -131,7 +131,13 @@ export function QrCodes({
     <>
       {/* The tool fills the window below the top bar, whatever the height of its band. */}
       <div className="qr-tool">
-        <QrHeader />
+        <ToolBand
+          toolId={QR_CODES_ID}
+          toolName={t.toolName}
+          description={t.subtitle}
+          icon="qr"
+          tint="yellow"
+        />
         <p className="visually-hidden" role="status">
           {status}
         </p>
