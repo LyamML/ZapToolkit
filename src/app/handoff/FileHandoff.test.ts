@@ -35,6 +35,10 @@ describe('toolPathFor', () => {
     expect(toolPathFor([file('data.csv', 'text/csv')])).toBeUndefined();
   });
 
+  it('sends JSON files to the JSON workshop (D-053 § 6)', () => {
+    expect(toolPathFor([file('data.JSON'), file('api', 'application/json')])).toBe('/data/json');
+  });
+
   it('has no tool for a mix of images and PDF files', () => {
     expect(toolPathFor([file('a.pdf'), file('b.png', 'image/png')])).toBeUndefined();
   });

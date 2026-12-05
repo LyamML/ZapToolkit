@@ -49,6 +49,22 @@ const registry = new ToolRegistry([
     page: lazy(() => Promise.resolve({ default: FakeTool })),
   },
   {
+    // Where dropped JSON files go (FileHandoff, D-053 § 6); never in the recent files.
+    id: 'json-workshop',
+    aliases: [
+      {
+        slug: 'json-studio',
+        path: '/data/json',
+        title: { en: 'Test JSON', fr: 'JSON de test' },
+        description: { en: 'Takes the dropped JSON files.', fr: 'Reçoit les JSON déposés.' },
+        preset: 'x',
+      },
+    ],
+    keywords: [],
+    recentFiles: false,
+    page: lazy(() => Promise.resolve({ default: FakeTool })),
+  },
+  {
     // Where dropped images go (FileHandoff, D-050 § 3).
     id: 'image-optimizer',
     aliases: [
@@ -480,6 +496,19 @@ describe('App', () => {
     expect(history.files.list().map((file) => file.name)).toEqual(['plage.jpg']);
   });
 
+  it('opens a dropped JSON file in the workshop, without keeping its name (D-053 § 5)', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const handoff = new FileHandoff();
+    const { history } = renderApp({ handoff });
+    const json = new File(['{}'], 'secrets.json', { type: 'application/json' });
+
+    await user.upload(screen.getByTestId('hero-file-input'), json);
+
+    expect(window.location.pathname).toBe('/data/json');
+    expect(handoff.take()).toEqual([json]);
+    expect(history.files.list()).toEqual([]);
+  });
+
   it('says plainly when no tool opens the file yet', async () => {
     const user = userEvent.setup({ applyAccept: false });
     const { history } = renderApp();
@@ -490,7 +519,7 @@ describe('App', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'For now, only PDF files and images open from here.',
+      'For now, only PDF files, images and JSON files open from here.',
     );
     expect(window.location.pathname).toBe('/');
     expect(history.files.list()).toEqual([]);
