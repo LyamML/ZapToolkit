@@ -8,8 +8,9 @@ import {
   nativeFormats,
   webAssemblyAvailable,
 } from './CanvasImageRenderer';
-import type { ImageRequest, ImageStarted } from './imageProtocol';
+import type { ImageRequest } from './imageProtocol';
 import { ImageWorkerHost } from './ImageWorkerHost';
+import { ImageWorkerQueue } from './ImageWorkerQueue';
 import { JsquashAvifEncoder } from './JsquashAvifEncoder';
 import { JsquashWebpEncoder } from './JsquashWebpEncoder';
 
@@ -31,19 +32,10 @@ const ready = nativeFormats().then(
     ),
 );
 
+const queue = new ImageWorkerQueue(ready);
+
 self.addEventListener('message', (event: MessageEvent<ImageRequest>) => {
-  const request = event.data;
-  const started: ImageStarted = { id: request.id, kind: 'started' };
-  self.postMessage(started);
-  void ready
-    .then((host) =>
-      host.handle(request, (message) => {
-        self.postMessage(message);
-      }),
-    )
-    .then((response) => {
-      // The image moves back to the page instead of being copied.
-      const transfer = 'result' in response ? [response.result.bytes.buffer as ArrayBuffer] : [];
-      self.postMessage(response, transfer);
-    });
+  void queue.accept(event.data, (message, transfer = []) => {
+    self.postMessage(message, transfer);
+  });
 });

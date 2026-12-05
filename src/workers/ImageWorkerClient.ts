@@ -37,6 +37,8 @@ export class ImageWorkerClient implements ImageProcessor {
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
   private port: ImageWorkerPort | undefined;
+  /** Set when the page closes: no worker starts again after that. */
+  private disposed = false;
 
   constructor(
     private readonly startWorker: () => ImageWorkerPort,
@@ -68,12 +70,24 @@ export class ImageWorkerClient implements ImageProcessor {
     this.failAll(new ImageError('cancelled', 'Cancelled'));
   }
 
+  /**
+   * The page opens again (React runs the effects of a page twice in development): workers may
+   * start again. A page that stays closed never calls it.
+   */
+  resume(): void {
+    this.disposed = false;
+  }
+
   /** Stops the worker; waiting requests fail. Called when the page closes. */
   dispose(): void {
+    this.disposed = true;
     this.failAll(new ImageError('cancelled', 'The image worker was stopped'));
   }
 
   private send(body: ImageRequestBody, hooks: PipelineHooks): Promise<Answer> {
+    if (this.disposed) {
+      return Promise.reject(new ImageError('cancelled', 'The image worker was stopped'));
+    }
     const id = this.nextId;
     this.nextId += 1;
     return new Promise((resolve, reject) => {
@@ -91,7 +105,12 @@ export class ImageWorkerClient implements ImageProcessor {
     // Pixels drawn by the page move to the worker instead of being copied.
     const transfer =
       body.type === 'process' && body.source.kind === 'pixels' ? [body.source.image] : [];
-    this.connect().postMessage({ ...body, id }, transfer);
+    try {
+      this.connect().postMessage({ ...body, id }, transfer);
+    } catch {
+      // A worker that cannot start, or pixels that cannot move: this request ends here.
+      this.fail(id, new ImageError('unreadable', 'The image could not reach the worker'));
+    }
   }
 
   private connect(): ImageWorkerPort {
@@ -117,10 +136,17 @@ export class ImageWorkerClient implements ImageProcessor {
   private restart(): void {
     this.port?.terminate();
     this.port = undefined;
-    for (const [id, pending] of this.pending) {
+    for (const [id, pending] of [...this.pending]) {
       clearTimeout(pending.timer);
       pending.timer = undefined;
-      this.post(id);
+      const { body } = pending;
+      if (body.type === 'process' && body.source.kind === 'pixels') {
+        // Its pixels went to the stopped worker and cannot be sent again: the page draws the
+        // SVG anew on the next run ("Optimize" again).
+        this.fail(id, new ImageError('cancelled', 'The worker was stopped'));
+      } else {
+        this.post(id);
+      }
     }
   }
 

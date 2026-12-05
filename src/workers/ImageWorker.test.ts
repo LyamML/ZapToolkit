@@ -9,6 +9,7 @@ import type { ProcessRequest, ProcessSource } from '../engines/image/ImageProces
 import type { ImageRequest, ImageWorkerMessage } from './imageProtocol';
 import { ImageWorkerClient, type ImageWorkerPort } from './ImageWorkerClient';
 import { ImageWorkerHost } from './ImageWorkerHost';
+import { ImageWorkerQueue } from './ImageWorkerQueue';
 
 /** A renderer that "decodes" any source as 400 × 300 and draws nothing. */
 const renderer: ImageRenderer<ProcessSource, string> = {
@@ -42,21 +43,28 @@ class InProcessPort implements ImageWorkerPort {
   private message: ((event: MessageEvent<ImageWorkerMessage>) => void) | undefined;
   private failure: (() => void) | undefined;
 
-  constructor(private readonly worker: ImageWorkerHost<string>) {}
+  readonly received: ImageRequest[] = [];
+  private stuck = false;
+  private readonly queue: ImageWorkerQueue<string>;
+
+  constructor(worker: ImageWorkerHost<string>) {
+    this.queue = new ImageWorkerQueue(Promise.resolve(worker));
+  }
 
   postMessage(request: ImageRequest, transfer: Transferable[] = []): void {
     this.transfers.push(transfer);
-    this.send({ id: request.id, kind: 'started' });
+    this.received.push(request);
     if (this.silent) {
+      // Stuck on its first image: the others wait behind it and never start.
+      if (!this.stuck) {
+        this.stuck = true;
+        this.send({ id: request.id, kind: 'started' });
+      }
       return;
     }
-    void this.worker
-      .handle(request, (message) => {
-        this.send(message);
-      })
-      .then((response) => {
-        this.send(response);
-      });
+    void this.queue.accept(request, (message) => {
+      this.send(message);
+    });
   }
 
   addEventListener(
@@ -202,5 +210,114 @@ describe('image worker, client and host', () => {
     expect(await crashed).toMatchObject({ code: 'unreadable' });
 
     processor.dispose();
+  });
+
+  it('after a time-out, fails the drawn pixels it cannot send again, and resends files', async () => {
+    vi.useFakeTimers();
+    try {
+      const { processor, ports } = client(host(), 30_000);
+      await processor.writable();
+      portAt(ports, 0).silent = true;
+      const image = { width: 10, height: 10, close: () => undefined } as unknown as ImageBitmap;
+
+      const stuck = processor.process(request).catch((error: unknown) => error);
+      const drawn = processor
+        .process({ ...request, source: { kind: 'pixels', image } })
+        .catch((error: unknown) => error);
+      const behind = processor.process(request);
+      vi.advanceTimersByTime(30_000);
+
+      expect(await stuck).toMatchObject({ code: 'timeout' });
+      expect(await drawn).toMatchObject({ code: 'cancelled' });
+      expect(await behind).toMatchObject({ format: 'webp' });
+      expect(portAt(ports, 1).received.map((sent) => sent.type)).toEqual(['process']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fails a request that cannot reach the worker, instead of stopping the others', async () => {
+    const processor = new ImageWorkerClient(() => {
+      throw new Error('no worker');
+    }, 30_000);
+
+    await expect(processor.process(request)).rejects.toMatchObject({ code: 'unreadable' });
+  });
+
+  it('starts no worker once the page has closed', async () => {
+    const { processor, ports } = client();
+    processor.dispose();
+
+    await expect(processor.process(request)).rejects.toMatchObject({ code: 'cancelled' });
+    expect(ports).toHaveLength(0);
+  });
+
+  it('starts again when the page opens again (effects run twice in development)', async () => {
+    const { processor, ports } = client();
+    processor.dispose();
+    processor.resume();
+
+    await expect(processor.process(request)).resolves.toMatchObject({ format: 'webp' });
+    expect(ports).toHaveLength(1);
+  });
+});
+
+describe('ImageWorkerQueue', () => {
+  it('starts one image at a time, so a waiting image is not timed (point 2)', async () => {
+    let finish: () => void = () => undefined;
+    const slow = new ImageWorkerHost(
+      new ImagePipeline(
+        {
+          ...renderer,
+          render: () =>
+            new Promise<string>((resolve) => {
+              finish = () => {
+                resolve('canvas');
+              };
+            }),
+        },
+        new EncoderRouter<string>({
+          native: new Set<OutputFormat>(['webp']),
+          nativeEncoder: (format) => ({ format, encode: () => Promise.resolve(forgedWebp(false)) }),
+          wasm: {},
+          wasmAvailable: false,
+        }),
+        ImageLimits.standard(),
+      ),
+    );
+    const queue = new ImageWorkerQueue(Promise.resolve(slow));
+    const sent: string[] = [];
+    const post = (message: ImageWorkerMessage): void => {
+      sent.push(
+        'kind' in message
+          ? `${message.kind} ${String(message.id)}`
+          : `answer ${String(message.id)}`,
+      );
+    };
+
+    const first = queue.accept({ ...request, type: 'process', id: 1 }, post);
+    void queue.accept({ ...request, type: 'process', id: 2 }, post);
+    await vi.waitFor(() => {
+      expect(sent).toEqual(['started 1']);
+    });
+    finish();
+    await first;
+    await vi.waitFor(() => {
+      expect(sent.slice(0, 3)).toEqual(['started 1', 'answer 1', 'started 2']);
+    });
+  });
+
+  it('answers encode-failed when the formats of the browser could not be probed', async () => {
+    const queue = new ImageWorkerQueue<string>(Promise.reject(new Error('no canvas')));
+    const sent: ImageWorkerMessage[] = [];
+
+    await queue.accept({ type: 'probe', id: 7 }, (message) => {
+      sent.push(message);
+    });
+
+    expect(sent).toEqual([
+      { id: 7, kind: 'started' },
+      { id: 7, ok: false, code: 'encode-failed' },
+    ]);
   });
 });
