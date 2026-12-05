@@ -457,3 +457,25 @@ test('on a phone, tool pages keep their own bottom bar, the families one tap awa
   await expect(page).toHaveURL(/\/$/);
   await expect(bottomBar(page)).toBeVisible();
 });
+
+test('on a phone, the settings carry the links of the sidebar (D-049)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/settings');
+  const more = page.getByRole('region', { name: 'More' });
+  if (!isMobile) {
+    await expect(more).toBeHidden();
+    return;
+  }
+
+  await expect(more.getByRole('link')).toHaveText([
+    'Favorites',
+    'Suggest a tool',
+    'About',
+    'Shortcuts',
+    'Source code',
+  ]);
+  await more.getByRole('link', { name: 'Shortcuts' }).click();
+  await expect(page).toHaveURL(/\/keyboard-shortcuts$/);
+});

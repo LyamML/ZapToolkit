@@ -177,3 +177,46 @@
     padding-left: 28px;
   }
 }
+
+/* Links of the sidebar, for phones only (D-049): on a computer the sidebar holds them. */
+.settings-more {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .settings-more {
+    display: flex;
+  }
+}
+
+.settings-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-links li + li {
+  border-top: 1px solid var(--zap-line);
+}
+
+.settings-links a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  color: var(--zap-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-links a:hover {
+  background: var(--zap-bg);
+}
+
+.settings-version {
+  margin: 0;
+  padding: 12px 18px;
+  border-top: 1px solid var(--zap-line);
+  font-size: 13px;
+}

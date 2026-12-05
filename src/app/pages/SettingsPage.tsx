@@ -1,9 +1,13 @@
 import { useId, useState } from 'react';
 
 import type { FavoritesStore } from '../favorites/FavoritesStore';
+import { useLocale } from '../i18n/LocaleContext';
 import { defineMessages, useMessages } from '../i18n/translations';
 import type { HistorySetting, LocalHistory } from '../local/LocalHistory';
 import { useStore } from '../local/useStore';
+import { Link } from '../router/Link';
+import { FAVORITES_PATH, SHORTCUTS_PATH } from '../shell/paths';
+import { RELEASE, REPOSITORY, releaseDate } from '../shell/release';
 
 const messages = defineMessages({
   en: {
@@ -36,6 +40,11 @@ const messages = defineMessages({
     support: 'Support',
     linkSoon: '[Link to come.]',
     supportZap: 'Support Zap',
+    more: 'More',
+    suggestTool: 'Suggest a tool',
+    about: 'About',
+    shortcuts: 'Shortcuts',
+    sourceCode: 'Source code',
   },
   fr: {
     title: 'Paramètres',
@@ -68,6 +77,11 @@ const messages = defineMessages({
     support: 'Soutenir',
     linkSoon: '[Lien à venir.]',
     supportZap: 'Soutenir Zap',
+    more: 'Plus',
+    suggestTool: 'Proposer un outil',
+    about: 'À propos',
+    shortcuts: 'Raccourcis',
+    sourceCode: 'Code source',
   },
 });
 
@@ -118,13 +132,15 @@ function SettingRow({
 function SettingsCard({
   title,
   children,
+  className = '',
 }: {
   readonly title: string;
   readonly children: React.ReactNode;
+  readonly className?: string;
 }): React.JSX.Element {
   const id = useId();
   return (
-    <section className="settings-card" aria-labelledby={id}>
+    <section className={`settings-card ${className}`.trim()} aria-labelledby={id}>
       <h2 id={id} className="settings-card-title">
         {title}
       </h2>
@@ -147,6 +163,7 @@ export function SettingsPage({
   onErase,
 }: SettingsPageProps): React.JSX.Element {
   const t = useMessages(messages);
+  const locale = useLocale();
   const settings = useStore(history, () => history.settings());
   const files = useStore(history.files, () => history.files.list());
   const tools = useStore(history.tools, () => history.tools.list());
@@ -255,6 +272,29 @@ export function SettingsPage({
             {t.supportZap}
           </button>
         </div>
+      </SettingsCard>
+      {/* Phones only (settings.css): on a computer the sidebar holds these links (D-049). */}
+      <SettingsCard title={t.more} className="settings-more">
+        <ul className="settings-links">
+          <li>
+            <Link to={FAVORITES_PATH}>{t.favorites}</Link>
+          </li>
+          <li>
+            <a href={`${REPOSITORY}/issues`}>{t.suggestTool}</a>
+          </li>
+          <li>
+            <Link to="/#about">{t.about}</Link>
+          </li>
+          <li>
+            <Link to={SHORTCUTS_PATH}>{t.shortcuts}</Link>
+          </li>
+          <li>
+            <a href={REPOSITORY}>{t.sourceCode}</a>
+          </li>
+        </ul>
+        <p className="settings-version muted">
+          v{RELEASE.version} · {releaseDate(locale)}
+        </p>
       </SettingsCard>
     </div>
   );
