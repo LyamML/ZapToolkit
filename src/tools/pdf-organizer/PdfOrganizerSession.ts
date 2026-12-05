@@ -196,6 +196,11 @@ export class PdfOrganizerSession {
     );
   }
 
+  /** Puts one page of a loaded file at the end of the new PDF (click on the page). */
+  addSourcePage(sourceId: string, pageIndex: number): void {
+    this.insertSourcePage(sourceId, pageIndex, this.sequence.length);
+  }
+
   /** Puts one page of a loaded file at position `at` of the new PDF (drag and drop). */
   insertSourcePage(sourceId: string, pageIndex: number, at: number): void {
     if (!this.sources.some((source) => source.id === sourceId)) {
@@ -240,15 +245,9 @@ export class PdfOrganizerSession {
     this.emit();
   }
 
-  clear(): void {
-    for (const source of this.sources) {
-      this.gateway.forget(source.id);
-    }
-    this.sources = [];
-    this.customName = undefined;
-    this.history = this.history.reset(PageSequence.empty());
-    this.selectedKeys = new Set();
-    this.emit();
+  /** Empties the new PDF; the files stay loaded, so their pages can be added again. */
+  clearPages(): void {
+    this.change(PageSequence.empty(), { clearSelection: true });
   }
 
   /** Builds the PDF of the whole sequence. `suffix` depends on the entry point ("fusionne"…). */

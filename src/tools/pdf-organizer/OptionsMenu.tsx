@@ -5,7 +5,7 @@ import type { PdfOrganizerSession } from './PdfOrganizerSession';
 interface OptionsMenuProps {
   readonly session: PdfOrganizerSession;
   readonly hasSelection: boolean;
-  readonly onClear: () => void;
+  readonly hasPages: boolean;
 }
 
 /**
@@ -15,7 +15,7 @@ interface OptionsMenuProps {
 export function OptionsMenu({
   session,
   hasSelection,
-  onClear,
+  hasPages,
 }: OptionsMenuProps): React.JSX.Element {
   return (
     <div className="options-menu">
@@ -64,7 +64,14 @@ export function OptionsMenu({
           >
             Garder les pages paires
           </MenuButton>
-          <MenuButton onClick={onClear}>Tout vider</MenuButton>
+          <MenuButton
+            disabled={!hasPages}
+            onClick={() => {
+              session.clearPages();
+            }}
+          >
+            Vider le nouveau PDF
+          </MenuButton>
         </div>
       </section>
     </div>

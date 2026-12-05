@@ -320,10 +320,22 @@ describe('PdfOrganizerSession', () => {
       expect(indexes(session)).toEqual([0]);
     });
 
+    it('adds one page of a file at the end, when it is clicked', async () => {
+      const { session, id } = await oneFile();
+
+      session.addSourcePage(id, 2);
+      session.addSourcePage(id, 0);
+
+      expect(indexes(session)).toEqual([0, 2, 0]);
+      session.undo();
+      expect(indexes(session)).toEqual([0, 2]);
+    });
+
     it('ignores a file that is no longer loaded', async () => {
       const { session } = await oneFile();
 
       session.addSourcePages('gone');
+      session.addSourcePage('gone', 0);
       session.insertSourcePage('gone', 0, 0);
 
       expect(indexes(session)).toEqual([0]);
@@ -392,14 +404,20 @@ describe('PdfOrganizerSession', () => {
       expect(port.sent.at(-1)).toMatchObject({ type: 'forget', sourceId: first?.id });
     });
 
-    it('starts over (A6)', async () => {
-      const { session } = newSession();
-      await session.addFiles([await pdfFile('a.pdf', 1)]);
+    it('empties the new PDF but keeps the files, and can be undone (A6)', async () => {
+      const { session, port } = newSession();
+      await session.addFiles([await pdfFile('a.pdf', 2), await pdfFile('b.pdf', 1)]);
+      session.selectAll();
+      const sent = port.sent.length;
 
-      session.clear();
+      session.clearPages();
 
-      expect(session.getState().sources).toEqual([]);
+      expect(session.getState().sources.map((source) => source.name)).toEqual(['a.pdf', 'b.pdf']);
       expect(session.getState().sequence.isEmpty).toBe(true);
+      expect(session.getState().selection.isEmpty).toBe(true);
+      expect(port.sent.length).toBe(sent);
+      session.undo();
+      expect(session.getState().sequence.length).toBe(3);
     });
   });
 

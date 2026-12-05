@@ -17,6 +17,8 @@ interface SourcePanelProps {
   readonly drag: DragControl;
   readonly busy: boolean;
   readonly onAddAll: (sourceId: string) => void;
+  /** Adds one page of the file at the end of the new PDF. */
+  readonly onAddPage: (sourceId: string, pageIndex: number) => void;
   /** Adds the pages typed by the user; returns the error to show next to the field, if any. */
   readonly onAddPages: (sourceId: string, input: string) => string | undefined;
   readonly onMove: (sourceId: string, direction: -1 | 1) => void;
@@ -78,6 +80,7 @@ function SourceCard({
   drag,
   busy,
   onAddAll,
+  onAddPage,
   onAddPages,
   onMove,
   onRemove,
@@ -154,7 +157,7 @@ function SourceCard({
         {Array.from({ length: source.pageCount }, (_, pageIndex) => {
           const unused = !used.has(pageIndex);
           return (
-            // Dragging a page into the new PDF is a shortcut: "Choisir des pages" does the same.
+            // Dragging a page into the new PDF is a shortcut: the button inside does the same.
             // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
             <li
               key={pageIndex}
@@ -166,14 +169,28 @@ function SourceCard({
               }}
               onDragEnd={drag.end}
             >
-              <span className="source-page-sheet">
-                <PageThumbnail
-                  renderer={thumbnails}
-                  sourceId={source.id}
-                  file={source.file}
-                  pageIndex={pageIndex}
-                />
-              </span>
+              <button
+                type="button"
+                className="source-page-add"
+                aria-label={`Ajouter la page ${String(pageIndex + 1)} de ${source.name}`}
+                title="Ajouter à la fin du nouveau PDF"
+                disabled={busy}
+                onClick={() => {
+                  onAddPage(source.id, pageIndex);
+                }}
+              >
+                <span className="source-page-sheet">
+                  <PageThumbnail
+                    renderer={thumbnails}
+                    sourceId={source.id}
+                    file={source.file}
+                    pageIndex={pageIndex}
+                  />
+                  <span className="source-page-plus" aria-hidden="true">
+                    <Icon name="plus" size={14} strokeWidth={2.5} />
+                  </span>
+                </span>
+              </button>
               <span className="source-page-number">
                 {pageIndex + 1}
                 {unused && <span className="visually-hidden"> (pas dans le nouveau PDF)</span>}

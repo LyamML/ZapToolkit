@@ -160,9 +160,11 @@ describe('PdfOrganizer', () => {
       expect(await screen.findAllByRole('button', { name: /^Page \d+ :/ })).toHaveLength(6);
 
       await openOptions(user);
-      await user.click(screen.getByRole('button', { name: 'Tout vider' }));
+      await user.click(screen.getByRole('button', { name: 'Vider le nouveau PDF' }));
       expect(pages()).toHaveLength(0);
-      expect(screen.getByLabelText(/Dépose tes PDF ici/)).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: 'Pages de exemple.pdf' })).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Dépose tes PDF ici/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Vider le nouveau PDF' })).toBeDisabled();
     });
 
     it('says so when the example cannot be loaded', async () => {
@@ -258,6 +260,18 @@ describe('PdfOrganizer', () => {
       await user.type(field, '3, 1{Enter}');
       expect(indexes(session)).toEqual([0, 1, 2, 0, 1, 2, 2, 0]);
       expect(screen.queryByLabelText('Pages à ajouter')).not.toBeInTheDocument();
+    });
+
+    it('adds a page of a file at the end when it is clicked (A7)', async () => {
+      const { user, session } = setup();
+      await drop(user, pdf('a.pdf', 3));
+      const list = within(await screen.findByRole('list', { name: 'Pages de a.pdf' }));
+
+      await user.click(list.getByRole('button', { name: 'Ajouter la page 2 de a.pdf' }));
+      await user.click(list.getByRole('button', { name: 'Ajouter la page 2 de a.pdf' }));
+
+      expect(indexes(session)).toEqual([0, 1, 2, 1, 1]);
+      expect(screen.getByRole('status')).toHaveTextContent('Page 2 ajoutée à la fin.');
     });
 
     it('inserts a page of a file where it is dropped in the new PDF', async () => {
@@ -477,8 +491,8 @@ describe('PdfOrganizer', () => {
       expect(screen.queryByLabelText('Sélectionner les pages')).not.toBeInTheDocument();
       expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Tout sélectionner' }));
-      await user.click(screen.getByRole('button', { name: 'Tout vider' }));
-      expect(screen.getByLabelText(/Dépose tes PDF ici/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Vider le nouveau PDF' }));
+      expect(pages()).toHaveLength(0);
     });
   });
 

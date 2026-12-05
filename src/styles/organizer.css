@@ -279,7 +279,53 @@
   opacity: 0.35;
 }
 
+/* Clicking a page of a file adds it at the end of the new PDF. */
+.source-page-add {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.source-page-add:disabled {
+  cursor: progress;
+}
+
+.source-page-add:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.source-page-plus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: rgb(255 213 0 / 70%);
+  color: #1c1a14;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.source-page.is-unused:has(.source-page-add:hover, .source-page-add:focus-visible) {
+  opacity: 1;
+}
+
+.source-page-add:hover .source-page-plus,
+.source-page-add:focus-visible .source-page-plus {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .source-page-plus {
+    transition: none;
+  }
+}
+
 .source-page-sheet {
+  position: relative;
   display: flex;
   border-radius: 3px;
   background: var(--zap-paper);
