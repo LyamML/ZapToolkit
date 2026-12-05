@@ -111,6 +111,16 @@ export class PageSequence {
     return new PageSequence(items);
   }
 
+  /** Puts the selected pages first, in their order. */
+  moveToStart(selection: PageSelection): PageSequence {
+    return new PageSequence([...this.keep(selection).items, ...this.remove(selection).items]);
+  }
+
+  /** Puts the selected pages last, in their order. */
+  moveToEnd(selection: PageSelection): PageSequence {
+    return new PageSequence([...this.remove(selection).items, ...this.keep(selection).items]);
+  }
+
   rotate(selection: PageSelection, quarterTurns: number): PageSequence {
     return new PageSequence(
       this.items.map((page, position) =>
@@ -133,16 +143,6 @@ export class PageSequence {
     return new PageSequence([...this.items].reverse());
   }
 
-  /** Keeps the 1st, 3rd, 5th… pages of the sequence. */
-  oddPages(): PageSequence {
-    return new PageSequence(this.items.filter((_, position) => position % 2 === 0));
-  }
-
-  /** Keeps the 2nd, 4th, 6th… pages of the sequence. */
-  evenPages(): PageSequence {
-    return new PageSequence(this.items.filter((_, position) => position % 2 === 1));
-  }
-
   /** Indexes of the pages of a source that appear in the sequence. */
   usedPageIndexes(sourceId: string): Set<number> {
     return new Set(
@@ -150,9 +150,9 @@ export class PageSequence {
     );
   }
 
-  /** The source documents used, in order of first appearance. */
+  /** The source documents used, in order of first appearance; blank pages have none. */
   sourceIds(): string[] {
-    return [...new Set(this.items.map((page) => page.sourceId))];
+    return [...new Set(this.items.filter((page) => !page.isBlank).map((page) => page.sourceId))];
   }
 
   /**
@@ -166,8 +166,10 @@ export class PageSequence {
     );
   }
 
+  /** Removes every page of a source; with the last file go the blank pages, now alone. */
   removeSource(sourceId: string): PageSequence {
-    return new PageSequence(this.items.filter((page) => page.sourceId !== sourceId));
+    const left = this.items.filter((page) => page.sourceId !== sourceId);
+    return left.every((page) => page.isBlank) ? PageSequence.empty() : new PageSequence(left);
   }
 
   private assertPosition(position: number): void {

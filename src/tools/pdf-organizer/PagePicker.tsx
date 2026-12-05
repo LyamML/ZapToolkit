@@ -3,15 +3,11 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { defineMessages, useMessages } from '../../app/i18n/translations';
 
 const messages = defineMessages({
-  en: {
-    label: 'Select by number',
-    select: 'Select',
-    hint: 'Handy for a long PDF: select, then “Keep only” or “Remove”.',
-  },
+  en: { label: 'Select by number', select: 'Select', hint: 'Handy for a long PDF.' },
   fr: {
     label: 'Sélectionner par numéros',
     select: 'Sélectionner',
-    hint: 'Pratique pour un long PDF : sélectionne, puis « Garder seulement » ou « Retirer ».',
+    hint: 'Pratique pour un long PDF.',
   },
 });
 
@@ -20,10 +16,7 @@ interface PagePickerProps {
   readonly onSelect: (input: string) => string | undefined;
 }
 
-/**
- * "Select by number", above the pages of the new PDF (D-039): with a long PDF,
- * typing 12-40 is faster than clicking 29 pages.
- */
+/** "Select by number" (D-039, D-045): with a long PDF, typing 12-40 beats 29 clicks. */
 export function PagePicker({ onSelect }: PagePickerProps): React.JSX.Element {
   const t = useMessages(messages);
   const ids = { field: useId(), hint: useId(), error: useId() };
@@ -38,14 +31,14 @@ export function PagePicker({ onSelect }: PagePickerProps): React.JSX.Element {
   const describedBy = error === '' ? ids.hint : `${ids.error} ${ids.hint}`;
 
   return (
-    <form className="page-picker" onSubmit={handleSubmit} noValidate>
+    <form className="pick" onSubmit={handleSubmit} noValidate>
       <label htmlFor={ids.field}>{t.label}</label>
-      <span className="page-picker-row">
+      <span className="pick-row">
         <input
           id={ids.field}
           type="text"
           inputMode="numeric"
-          placeholder="12-40, 45"
+          placeholder="1-3, 8"
           value={input}
           aria-describedby={describedBy}
           aria-invalid={error !== ''}
@@ -53,18 +46,18 @@ export function PagePicker({ onSelect }: PagePickerProps): React.JSX.Element {
             setInput(event.target.value);
           }}
         />
-        <button type="submit" className="dark-button">
+        <button type="submit" className="btn btn-ghost btn-small">
           {t.select}
         </button>
-        <span id={ids.hint} className="page-picker-hint">
-          {t.hint}
-        </span>
       </span>
       {error !== '' && (
         <p id={ids.error} className="field-error">
           {error}
         </p>
       )}
+      <p id={ids.hint} className="pick-hint">
+        {t.hint}
+      </p>
     </form>
   );
 }

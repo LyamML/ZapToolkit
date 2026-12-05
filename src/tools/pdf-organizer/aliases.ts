@@ -1,6 +1,9 @@
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import type { OrganizerPresetName } from './presets';
 
+/** Id of the organiser in the registry and the catalogue: its favourite is shared by all aliases. */
+export const PDF_ORGANIZER_ID = 'pdf-organizer';
+
 /** An alias whose preset is checked by the compiler: a typo does not build. */
 export type OrganizerAlias = ToolAlias & { readonly preset: OrganizerPresetName };
 

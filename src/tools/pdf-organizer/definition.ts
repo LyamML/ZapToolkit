@@ -1,10 +1,10 @@
 import { lazy } from 'react';
 
 import type { ToolDefinition } from '../../app/registry/ToolRegistry';
-import { ORGANIZER_ALIASES } from './aliases';
+import { ORGANIZER_ALIASES, PDF_ORGANIZER_ID } from './aliases';
 
 export const pdfOrganizer: ToolDefinition = {
-  id: 'pdf-organizer',
+  id: PDF_ORGANIZER_ID,
   aliases: ORGANIZER_ALIASES,
   keywords: ['pdf-reorder', 'pdf-rotate', 'pdf-reverse', 'pdf-extract-odd-even'],
   page: lazy(() => import('./PdfOrganizerPage')),

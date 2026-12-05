@@ -61,7 +61,8 @@ export function FavoriteToggle({
       onClick={toggle}
     >
       <Icon name="star" size={18} />
-      {isFavorite ? t.isFavorite : t.addShort}
+      {/* Hidden, but still the name of the button, where the band is short of room. */}
+      <span className="favorite-toggle-label">{isFavorite ? t.isFavorite : t.addShort}</span>
     </button>
   );
 }

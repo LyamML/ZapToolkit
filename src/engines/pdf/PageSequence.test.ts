@@ -110,14 +110,6 @@ describe('PageSequence', () => {
     it('reverses the sequence', () => {
       expect(describe_(twoFiles.reverse())).toBe('b2 b1 a3 a2 a1');
     });
-
-    it('keeps the odd pages (1st, 3rd, 5th…)', () => {
-      expect(describe_(twoFiles.oddPages())).toBe('a1 a3 b2');
-    });
-
-    it('keeps the even pages (2nd, 4th…)', () => {
-      expect(describe_(twoFiles.evenPages())).toBe('a2 b1');
-    });
   });
 
   describe('sources (merge)', () => {
@@ -139,6 +131,13 @@ describe('PageSequence', () => {
 
     it('removes every page of a source', () => {
       expect(describe_(twoFiles.removeSource('a'))).toBe('b1 b2');
+    });
+
+    it('keeps the blank pages while a file is left, and drops them with the last file', () => {
+      const withBlank = twoFiles.insert(PageRef.blank(), 1);
+
+      expect(withBlank.removeSource('a').length).toBe(3);
+      expect(withBlank.removeSource('a').removeSource('b').isEmpty).toBe(true);
     });
   });
 
@@ -191,6 +190,38 @@ describe('PageSequence', () => {
 
       expect([...used].sort()).toEqual([0, 2]);
       expect(twoFiles.usedPageIndexes('c').size).toBe(0);
+    });
+  });
+
+  describe('to the start or the end (D-045)', () => {
+    it('moves the selected pages to the start, in their order', () => {
+      expect(describe_(twoFiles.moveToStart(PageSelection.of([1, 3])))).toBe('a2 b1 a1 a3 b2');
+    });
+
+    it('moves the selected pages to the end, in their order', () => {
+      expect(describe_(twoFiles.moveToEnd(PageSelection.of([0, 3])))).toBe('a2 a3 b2 a1 b1');
+    });
+
+    it('changes nothing without a selection', () => {
+      expect(describe_(twoFiles.moveToStart(PageSelection.empty()))).toBe(describe_(twoFiles));
+      expect(describe_(twoFiles.moveToEnd(PageSelection.empty()))).toBe(describe_(twoFiles));
+    });
+  });
+
+  describe('blank pages (D-045)', () => {
+    it('inserts blank pages, each with its own key', () => {
+      const sequence = twoFiles.insert(PageRef.blank(), 1).insert(PageRef.blank(), 5);
+
+      expect(sequence.pages.filter((page) => page.isBlank)).toHaveLength(2);
+      expect(new Set(sequence.pages.map((page) => page.key)).size).toBe(7);
+    });
+
+    it('does not count a blank page as a source document', () => {
+      const sequence = PageSequence.empty()
+        .insert(PageRef.blank(), 0)
+        .append(PageSequence.fromSource('a', 1));
+
+      expect(sequence.sourceIds()).toEqual(['a']);
     });
   });
 });

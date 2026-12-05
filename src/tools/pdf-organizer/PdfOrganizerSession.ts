@@ -29,6 +29,8 @@ export interface OrganizerState {
   readonly estimatedBytes: number;
   /** The name chosen by the user, without extension; undefined for the automatic name. */
   readonly customName: string | undefined;
+  /** The last change refused because the new PDF would be too long; cleared by the next one. */
+  readonly refusal: PdfError | undefined;
 }
 
 export interface FileRejection {
@@ -50,6 +52,14 @@ export interface SplitWords {
   readonly archive: string;
 }
 
+/** One file of a planned split: its name, and the pages it takes ("1-3"). */
+export interface PlannedPart {
+  readonly name: string;
+  readonly label: string;
+  readonly selection: PageSelection;
+  readonly sequence: PageSequence;
+}
+
 export type SplitMode =
   | { readonly kind: 'ranges'; readonly input: string }
   | { readonly kind: 'every'; readonly size: number }
@@ -67,6 +77,7 @@ export class PdfOrganizerSession {
   private selectedKeys = new Set<string>();
   private busy = false;
   private customName: string | undefined;
+  private refusal: PdfError | undefined;
   private state: OrganizerState;
   private readonly listeners = new Set<() => void>();
   private readonly parser = new PageRangeParser();
@@ -114,18 +125,6 @@ export class PdfOrganizerSession {
     this.emit();
   }
 
-  /** Moves a whole file one place earlier (-1) or later (1), its pages grouped together. */
-  moveSource(sourceId: string, direction: -1 | 1): void {
-    const order = this.sequence.sourceIds();
-    const from = order.indexOf(sourceId);
-    const to = from + direction;
-    if (from === -1 || to < 0 || to >= order.length) {
-      return;
-    }
-    order.splice(to, 0, ...order.splice(from, 1));
-    this.change(this.sequence.reorderSources(order));
-  }
-
   movePage(from: number, to: number): void {
     this.change(this.sequence.move(from, to));
   }
@@ -171,7 +170,15 @@ export class PdfOrganizerSession {
     this.change(this.sequence.duplicate(this.selection));
   }
 
-  /** The toolbar of one page acts on that page alone, whatever is selected. */
+  moveSelectedToStart(): void {
+    this.change(this.sequence.moveToStart(this.selection));
+  }
+
+  moveSelectedToEnd(): void {
+    this.change(this.sequence.moveToEnd(this.selection));
+  }
+
+  /** The menu of one page acts on that page alone, whatever is selected. */
   rotatePage(position: number, quarterTurns: number): void {
     this.change(this.sequence.rotate(PageSelection.of([position]), quarterTurns));
   }
@@ -184,24 +191,35 @@ export class PdfOrganizerSession {
     this.change(this.sequence.remove(PageSelection.of([position])));
   }
 
-  /**
-   * Adds pages of a loaded file at the end: all of them, or those typed by the user,
-   * numbered as in the file. Throws InvalidRangeError, pages unchanged.
-   */
-  addSourcePages(sourceId: string, input?: string): void {
+  movePageToStart(position: number): void {
+    this.change(this.sequence.moveToStart(PageSelection.of([position])));
+  }
+
+  movePageToEnd(position: number): void {
+    this.change(this.sequence.moveToEnd(PageSelection.of([position])));
+  }
+
+  /** An empty page right after the page at `position` (D-045). */
+  insertBlankAfter(position: number): void {
+    this.change(this.sequence.insert(PageRef.blank(), position + 1));
+  }
+
+  /** "Blank page" of the panel: after the last selected page, or at the end (D-045). */
+  addBlank(): void {
+    const positions = this.selection.positions;
+    const last = positions[positions.length - 1];
+    this.change(
+      this.sequence.insert(PageRef.blank(), last === undefined ? this.sequence.length : last + 1),
+    );
+  }
+
+  /** Adds every page of a loaded file again, at the end ("Add all"). */
+  addSourcePages(sourceId: string): void {
     const source = this.sources.find((candidate) => candidate.id === sourceId);
     if (source === undefined) {
       return;
     }
-    const indexes =
-      input === undefined
-        ? [...Array(source.pageCount).keys()]
-        : this.parser.parseGroups(input, source.pageCount).flatMap((group) => [...group.positions]);
-    this.change(
-      this.sequence.append(
-        PageSequence.fromData(indexes.map((pageIndex) => ({ sourceId, pageIndex, rotation: 0 }))),
-      ),
-    );
+    this.change(this.sequence.append(PageSequence.fromSource(sourceId, source.pageCount)));
   }
 
   /** Puts one page of a loaded file at the end of the new PDF (click on the page). */
@@ -231,16 +249,30 @@ export class PdfOrganizerSession {
       : `${this.customName}.pdf`;
   }
 
+  /** The name of the ZIP of a split: the name typed by the user, or "quote-split.zip". */
+  archiveName(words: SplitWords): string {
+    return this.customName === undefined
+      ? OutputName.zip(this.baseName(), words.archive)
+      : `${this.customName}.zip`;
+  }
+
   reverse(): void {
     this.change(this.sequence.reverse());
   }
 
-  keepOdd(): void {
-    this.change(this.sequence.oddPages(), { clearSelection: true });
+  /** Selects the 1st, 3rd, 5th… pages; "Keep only" or "Remove" then acts on them (D-045). */
+  selectOdd(): void {
+    this.selectEvery(0);
   }
 
-  keepEven(): void {
-    this.change(this.sequence.evenPages(), { clearSelection: true });
+  /** Selects the 2nd, 4th, 6th… pages. */
+  selectEven(): void {
+    this.selectEvery(1);
+  }
+
+  private selectEvery(first: 0 | 1): void {
+    const positions = Array.from({ length: this.sequence.length }, (_, position) => position);
+    this.select(PageSelection.of(positions.filter((position) => position % 2 === first)));
   }
 
   undo(): void {
@@ -267,17 +299,25 @@ export class PdfOrganizerSession {
     }));
   }
 
-  /** Splits the sequence: one PDF if there is a single part, a ZIP otherwise. */
-  async split(mode: SplitMode, words: SplitWords): Promise<OutputFile> {
+  /**
+   * The files a split would give, named, with the positions of their pages: shown on the
+   * pages before saving. Throws InvalidRangeError for a wrong range.
+   */
+  planSplit(mode: SplitMode, words: SplitWords): PlannedPart[] {
     const parts = this.plan(mode);
     const base = this.baseName();
-    const named = parts.map((part, index) => ({
+    return parts.map((part, index) => ({
+      ...part,
       name:
         mode.kind === 'ranges'
           ? OutputName.rangePart(base, part.label)
           : OutputName.part(base, index, parts.length, words.part),
-      sequence: part.sequence,
     }));
+  }
+
+  /** Splits the sequence: one PDF if there is a single part, a ZIP otherwise. */
+  async split(mode: SplitMode, words: SplitWords): Promise<OutputFile> {
+    const named = this.planSplit(mode, words);
     const [single] = named;
     if (named.length === 1 && single !== undefined) {
       return this.whileBusy(async () => ({
@@ -288,7 +328,7 @@ export class PdfOrganizerSession {
     }
     return this.whileBusy(async () => ({
       bytes: await this.gateway.split(named),
-      name: OutputName.zip(base, words.archive),
+      name: this.archiveName(words),
       type: 'application/zip' as const,
     }));
   }
@@ -346,7 +386,7 @@ export class PdfOrganizerSession {
     if (this.customName !== undefined) {
       return this.customName;
     }
-    const firstId = this.sequence.at(0)?.sourceId;
+    const [firstId] = this.sequence.sourceIds();
     return this.sources.find((source) => source.id === firstId)?.name ?? 'document';
   }
 
@@ -380,7 +420,22 @@ export class PdfOrganizerSession {
     this.emit();
   }
 
+  /**
+   * Applies a change to the pages. One that would make the new PDF longer than the limit
+   * (copies, blank pages, "Add all") is refused and kept in the state, to be shown.
+   */
   private change(sequence: PageSequence, options: { clearSelection?: boolean } = {}): void {
+    try {
+      this.limits.assertSequenceLength(sequence.length);
+    } catch (error) {
+      if (!(error instanceof PdfError)) {
+        throw error;
+      }
+      this.refusal = error;
+      this.emit();
+      return;
+    }
+    this.refusal = undefined;
     this.history = this.history.push(sequence);
     if (options.clearSelection === true) {
       this.selectedKeys = new Set();
@@ -404,6 +459,7 @@ export class PdfOrganizerSession {
       busy: this.busy,
       estimatedBytes: this.estimatedBytes(),
       customName: this.customName,
+      refusal: this.refusal,
     };
   }
 

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 
+import { PageRef } from './PageRef';
 import { PageSelection } from './PageSelection';
 import { PageSequence } from './PageSequence';
 import { PdfError } from './PdfError';
@@ -112,6 +113,61 @@ describe('PdfLibWriter', () => {
 
     await expect(writer.write([broken], PageSequence.fromSource('a', 1))).rejects.toMatchObject({
       code: 'write-failed',
+    });
+  });
+
+  describe('blank pages (D-045)', () => {
+    async function sizesOf(bytes: Uint8Array): Promise<number[][]> {
+      const document = await PDFDocument.load(bytes);
+      return document
+        .getPages()
+        .map((page) => [page.getWidth(), page.getHeight(), page.getRotation().angle]);
+    }
+
+    it('takes the size of the page before it', async () => {
+      const a = await source('a', 2, 100);
+      const sequence = PageSequence.fromSource('a', 2).insert(PageRef.blank(), 2);
+
+      expect(await sizesOf(await writer.write([a], sequence))).toEqual([
+        [100, 200, 0],
+        [101, 200, 0],
+        [101, 200, 0],
+      ]);
+    });
+
+    it('takes the size of the page after it when it comes first', async () => {
+      const a = await source('a', 1, 150);
+      const sequence = PageSequence.fromSource('a', 1).insert(PageRef.blank(), 0);
+
+      expect((await sizesOf(await writer.write([a], sequence)))[0]).toEqual([150, 200, 0]);
+    });
+
+    it('lies the same way as a neighbour turned a quarter', async () => {
+      const a = await source('a', 1, 100);
+      const sequence = PageSequence.fromSource('a', 1)
+        .rotate(PageSelection.of([0]), 1)
+        .insert(PageRef.blank(), 1);
+
+      expect((await sizesOf(await writer.write([a], sequence)))[1]).toEqual([200, 100, 0]);
+    });
+
+    it('is an A4 page when it is alone, and keeps its own rotation', async () => {
+      const sequence = PageSequence.empty().insert(PageRef.blank().rotated(1), 0);
+
+      const [size] = await sizesOf(await writer.write([], sequence));
+
+      expect(size?.map((value) => Math.round(value))).toEqual([595, 842, 90]);
+    });
+
+    it('can follow another blank page', async () => {
+      const a = await source('a', 1, 120);
+      const sequence = PageSequence.fromSource('a', 1)
+        .insert(PageRef.blank(), 1)
+        .insert(PageRef.blank(), 2);
+
+      expect((await sizesOf(await writer.write([a], sequence))).map((size) => size[0])).toEqual([
+        120, 120, 120,
+      ]);
     });
   });
 });

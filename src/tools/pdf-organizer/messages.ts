@@ -27,6 +27,8 @@ interface Sentences {
   readonly unexpected: string;
   readonly range: Readonly<Record<InvalidRangeError['reason'], Sentence>>;
   readonly pdf: Readonly<Record<PdfErrorCode, Sentence>>;
+  /** Too many pages because of a change to the new PDF (copies, blank pages), not a file. */
+  readonly sequenceTooLong: Sentence;
 }
 
 const sentences = defineMessages<Sentences>({
@@ -34,6 +36,7 @@ const sentences = defineMessages<Sentences>({
     quote: (text) => `“${text}”`,
     thisFile: 'This file',
     unexpected: 'Something went wrong. Try again.',
+    sequenceTooLong: (v) => `The new PDF cannot have more than ${v.maxTotalPages} pages.`,
     range: {
       empty: () => 'Enter at least one page, for example 1-3, 7.',
       syntax: (v) => `${v.quoted} is not a page number.`,
@@ -59,6 +62,7 @@ const sentences = defineMessages<Sentences>({
     quote: (text) => `«${NBSP}${text}${NBSP}»`,
     thisFile: 'Ce fichier',
     unexpected: 'Quelque chose s’est mal passé. Réessaie.',
+    sequenceTooLong: (v) => `Le nouveau PDF ne peut pas dépasser ${v.maxTotalPages} pages.`,
     range: {
       empty: () => 'Indique au moins une page, par exemple 1-3, 7.',
       syntax: (v) => `${v.quoted} n’est pas un numéro de page.`,
@@ -105,6 +109,9 @@ export function messageFor(error: unknown, limits: PdfLimits, locale: Locale): s
   }
   if (!(error instanceof PdfError)) {
     return t.unexpected;
+  }
+  if (error.code === 'too-many-pages' && error.fileName === undefined) {
+    return t.sequenceTooLong(values(''));
   }
   return t.pdf[error.code](values(error.fileName ?? t.thisFile));
 }

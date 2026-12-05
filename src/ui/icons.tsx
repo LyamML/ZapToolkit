@@ -33,6 +33,37 @@ const ICONS = {
   ),
   rotate: <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />,
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />,
+  'rotate-left': <path d="M5 12a7 7 0 1 0 2.1-5M5 4v4h4" />,
+  'to-start': <path d="M5 4.5h14M12 20V9M7.5 13.5 12 9l4.5 4.5" />,
+  'to-end': <path d="M5 19.5h14M12 4v11M7.5 10.5 12 15l4.5-4.5" />,
+  keep: <path d="M4 5h16l-6 7.5V19l-4 1.5v-8z" />,
+  'file-plus': (
+    <>
+      <path d="M7 3h7l4 4v14H7z" />
+      <path d="M14 3v4h4M12.5 11v6M9.5 14h6" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path d="M4.5 19.5h15M7 16.5l-2-2a1.5 1.5 0 0 1 0-2.1L13.4 4a1.5 1.5 0 0 1 2.1 0l3.5 3.5a1.5 1.5 0 0 1 0 2.1L12 16.5z" />
+      <path d="M9.5 8l6.5 6.5" />
+    </>
+  ),
+  hash: <path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15" />,
+  'zoom-in': (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5" />
+    </>
+  ),
+  'zoom-out': (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5M8.5 11h5" />
+    </>
+  ),
+  dots: <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3" />,
+  download: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   undo: <path d="M9 7H4V2M4.5 7A8 8 0 1 1 6 17" />,
   redo: <path d="M15 7h5V2M19.5 7A8 8 0 1 0 18 17" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,

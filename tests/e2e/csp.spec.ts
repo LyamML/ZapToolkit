@@ -16,7 +16,7 @@ test('the PDF tool runs under that policy without any violation', async ({ page 
   await page.goto('/pdf/organize');
 
   await page.getByRole('button', { name: 'Try with an example' }).first().click();
-  await page.locator('.output-page').first().scrollIntoViewIfNeeded();
+  await page.getByRole('option', { name: /^Page 1:/ }).scrollIntoViewIfNeeded();
 
   await expect(page.locator('.thumbnail.is-drawn').first()).toBeVisible();
   expect(violations).toEqual([]);

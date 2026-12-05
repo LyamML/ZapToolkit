@@ -60,3 +60,12 @@ export function sourceLetter(index: number): string {
   const letter = String.fromCharCode(65 + (index % 26));
   return index < 26 ? letter : `${sourceLetter(Math.floor(index / 26) - 1)}${letter}`;
 }
+
+/** The colours of the file badges, in the order of the files (A coral, B blue…). */
+const TINTS = ['coral', 'blue', 'green', 'violet', 'yellow'] as const;
+
+export type FileTint = (typeof TINTS)[number];
+
+export function tintOf(index: number): FileTint {
+  return TINTS[index % TINTS.length] ?? 'coral';
+}
