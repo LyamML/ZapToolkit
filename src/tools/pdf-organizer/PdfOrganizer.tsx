@@ -187,15 +187,6 @@ export function PdfOrganizer({
     }
   }
 
-  function clearAll(): void {
-    for (const source of sources) {
-      thumbnails.forget(source.id);
-    }
-    session.clear();
-    setStatus('');
-    setErrors([]);
-  }
-
   function loadTheExample(): void {
     void loadExample()
       .then((file) => addFiles([file]))
@@ -245,6 +236,10 @@ export function PdfOrganizer({
               busy={busy}
               onAddAll={(sourceId) => {
                 session.addSourcePages(sourceId);
+              }}
+              onAddPage={(sourceId, pageIndex) => {
+                session.addSourcePage(sourceId, pageIndex);
+                setStatus(`Page ${String(pageIndex + 1)} ajoutée à la fin.`);
               }}
               onAddPages={(sourceId, input) =>
                 withRange(() => {
@@ -351,7 +346,7 @@ export function PdfOrganizer({
             session.redo();
           }}
           options={
-            <OptionsMenu session={session} hasSelection={!selection.isEmpty} onClear={clearAll} />
+            <OptionsMenu session={session} hasSelection={!selection.isEmpty} hasPages={hasPages} />
           }
           splitting={splitting}
           onToggleSplit={() => {
