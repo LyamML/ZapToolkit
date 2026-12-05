@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 
 import { FavoritesContext } from '../../app/favorites/favoritesContext';
 import { FavoritesStore } from '../../app/favorites/FavoritesStore';
+import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { PdfError } from '../../engines/pdf/PdfError';
 import type { NamedSequence, OpenedSource, PdfGateway } from '../../engines/pdf/PdfGateway';
@@ -84,12 +85,12 @@ function setup(
 }
 
 async function drop(user: ReturnType<typeof userEvent.setup>, ...files: File[]): Promise<void> {
-  await user.upload(screen.getByLabelText(/Dépose tes PDF ici|Ajouter des PDF/), files);
+  await user.upload(screen.getByLabelText(/Drop your PDF files here|Add PDF files/), files);
 }
 
 /** The pages of the new PDF: one toggle button per page. */
 function pages(): HTMLElement[] {
-  return screen.queryAllByRole('button', { name: /^Page \d+ :/ });
+  return screen.queryAllByRole('button', { name: /^Page \d+:/ });
 }
 
 function indexes(session: PdfOrganizerSession): number[] {
@@ -97,7 +98,7 @@ function indexes(session: PdfOrganizerSession): number[] {
 }
 
 async function openOptions(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  const button = screen.getByRole('button', { name: 'Plus d’options' });
+  const button = screen.getByRole('button', { name: 'More options' });
   if (button.getAttribute('aria-expanded') !== 'true') {
     await user.click(button);
   }
@@ -113,17 +114,13 @@ describe('PdfOrganizer', () => {
     it('shows the band without tabs, a large drop zone and the example (D-038, D-039)', () => {
       setup('merge');
 
-      expect(
-        screen.getByRole('heading', { level: 1, name: 'Réorganiser PDF' }),
-      ).toBeInTheDocument();
-      expect(screen.getByText(aliasFor('merge').description)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Organize PDF' })).toBeInTheDocument();
+      expect(screen.getByText(aliasFor('merge').description.en)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'PDF' })).toHaveAttribute('href', '/pdf');
-      expect(
-        screen.queryByRole('navigation', { name: 'Variantes de l’outil' }),
-      ).not.toBeInTheDocument();
-      expect(screen.getByLabelText(/Dépose tes PDF ici/)).toHaveAttribute('type', 'file');
-      expect(screen.getByRole('heading', { name: 'Comment ça marche' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Enregistrer/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Tool variants' })).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/Drop your PDF files here/)).toHaveAttribute('type', 'file');
+      expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
     });
 
     it('offers a star on the band to add the organiser to the favourites', async () => {
@@ -141,10 +138,10 @@ describe('PdfOrganizer', () => {
         </FavoritesContext>,
       );
 
-      await userEvent.click(screen.getByRole('button', { name: 'Ajouter aux favoris' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Add to favou?rites$/ }));
 
       expect(favorites.has(pdfOrganizer.id)).toBe(true);
-      expect(screen.getByRole('button', { name: 'Dans tes favoris' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: /^In your favou?rites$/ })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
@@ -154,17 +151,17 @@ describe('PdfOrganizer', () => {
       const { user, loadExample } = setup();
 
       await user.click(
-        screen.getAllByRole('button', { name: 'Essayer avec un exemple' })[0] as HTMLElement,
+        screen.getAllByRole('button', { name: 'Try with an example' })[0] as HTMLElement,
       );
       expect(loadExample).toHaveBeenCalled();
-      expect(await screen.findAllByRole('button', { name: /^Page \d+ :/ })).toHaveLength(6);
+      expect(await screen.findAllByRole('button', { name: /^Page \d+:/ })).toHaveLength(6);
 
       await openOptions(user);
-      await user.click(screen.getByRole('button', { name: 'Vider le nouveau PDF' }));
+      await user.click(screen.getByRole('button', { name: 'Empty the new PDF' }));
       expect(pages()).toHaveLength(0);
-      expect(screen.getByRole('list', { name: 'Pages de exemple.pdf' })).toBeInTheDocument();
-      expect(screen.queryByLabelText(/Dépose tes PDF ici/)).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Vider le nouveau PDF' })).toBeDisabled();
+      expect(screen.getByRole('list', { name: 'Pages of exemple.pdf' })).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Drop your PDF files here/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Empty the new PDF' })).toBeDisabled();
     });
 
     it('says so when the example cannot be loaded', async () => {
@@ -174,11 +171,11 @@ describe('PdfOrganizer', () => {
       );
 
       await user.click(
-        screen.getAllByRole('button', { name: 'Essayer avec un exemple' })[0] as HTMLElement,
+        screen.getAllByRole('button', { name: 'Try with an example' })[0] as HTMLElement,
       );
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'L’exemple n’a pas pu être chargé.',
+        'The example could not be loaded.',
       );
     });
   });
@@ -189,11 +186,11 @@ describe('PdfOrganizer', () => {
 
       await drop(user, pdf('a.pdf', 2), pdf('b.pdf', 1));
 
-      expect(await screen.findByText('2 fichiers ajoutés.')).toBeInTheDocument();
+      expect(await screen.findByText('2 files added.')).toBeInTheDocument();
       expect(screen.getByRole('region', { name: 'a.pdf' })).toHaveTextContent('2 pages');
       expect(pages()).toHaveLength(3);
-      expect(screen.getByRole('button', { name: 'Page 3 : page 1 de b.pdf' })).toBeInTheDocument();
-      expect(screen.getByText('3 pages, environ 1 Ko')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Page 3: page 1 of b.pdf' })).toBeInTheDocument();
+      expect(screen.getByText('3 pages, about 1 KB')).toBeInTheDocument();
     });
 
     it('opens at once the files dropped on the home page, only once', async () => {
@@ -210,7 +207,7 @@ describe('PdfOrganizer', () => {
       );
       const { rerender } = render(<StrictMode>{ui}</StrictMode>);
 
-      expect(await screen.findByText('1 fichier ajouté.')).toBeInTheDocument();
+      expect(await screen.findByText('1 file added.')).toBeInTheDocument();
       rerender(<StrictMode>{ui}</StrictMode>);
       expect(pages()).toHaveLength(2);
     });
@@ -220,7 +217,7 @@ describe('PdfOrganizer', () => {
 
       fireEvent.paste(document, { clipboardData: { files: [pdf('a.pdf', 2)] } });
 
-      expect(await screen.findByText('1 fichier ajouté.')).toBeInTheDocument();
+      expect(await screen.findByText('1 file added.')).toBeInTheDocument();
     });
 
     it('explains why a file was refused and keeps the others (E1)', async () => {
@@ -229,7 +226,7 @@ describe('PdfOrganizer', () => {
       await drop(user, new File(['hello'], 'photo.pdf'), pdf('a.pdf', 1));
 
       expect(await screen.findByRole('alert')).toHaveTextContent('photo.pdf');
-      expect(screen.getByRole('alert')).toHaveTextContent('n’est pas un PDF.');
+      expect(screen.getByRole('alert')).toHaveTextContent('is not a PDF.');
       expect(pages()).toHaveLength(1);
     });
 
@@ -237,69 +234,69 @@ describe('PdfOrganizer', () => {
       const { user } = setup();
       await drop(user, pdf('a.pdf', 2));
 
-      await user.click(await screen.findByRole('button', { name: 'Retirer la page 2' }));
+      await user.click(await screen.findByRole('button', { name: 'Remove page 2' }));
 
-      const list = within(screen.getByRole('list', { name: 'Pages de a.pdf' }));
+      const list = within(screen.getByRole('list', { name: 'Pages of a.pdf' }));
       expect(list.getAllByRole('listitem')[1]).toHaveClass('is-unused');
-      expect(list.getByText('(pas dans le nouveau PDF)')).toBeInTheDocument();
+      expect(list.getByText('(not in the new PDF)')).toBeInTheDocument();
     });
 
     it('adds every page of a file again, or the pages typed (A7, E7)', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
 
-      await user.click(await screen.findByRole('button', { name: 'Tout ajouter' }));
+      await user.click(await screen.findByRole('button', { name: 'Add all' }));
       expect(indexes(session)).toEqual([0, 1, 2, 0, 1, 2]);
 
-      await user.click(screen.getByRole('button', { name: 'Choisir des pages' }));
-      const field = screen.getByLabelText('Pages à ajouter');
+      await user.click(screen.getByRole('button', { name: 'Choose pages' }));
+      const field = screen.getByLabelText('Pages to add');
       expect(field).toHaveFocus();
       await user.type(field, '9{Enter}');
-      expect(field).toHaveAccessibleDescription(/le document n’a que 3 pages/);
+      expect(field).toHaveAccessibleDescription(/the document only has 3 pages/);
       await user.clear(field);
       await user.type(field, '3, 1{Enter}');
       expect(indexes(session)).toEqual([0, 1, 2, 0, 1, 2, 2, 0]);
-      expect(screen.queryByLabelText('Pages à ajouter')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Pages to add')).not.toBeInTheDocument();
     });
 
     it('adds a page of a file at the end when it is clicked (A7)', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
-      const list = within(await screen.findByRole('list', { name: 'Pages de a.pdf' }));
+      const list = within(await screen.findByRole('list', { name: 'Pages of a.pdf' }));
 
-      await user.click(list.getByRole('button', { name: 'Ajouter la page 2 de a.pdf' }));
-      await user.click(list.getByRole('button', { name: 'Ajouter la page 2 de a.pdf' }));
+      await user.click(list.getByRole('button', { name: 'Add page 2 of a.pdf' }));
+      await user.click(list.getByRole('button', { name: 'Add page 2 of a.pdf' }));
 
       expect(indexes(session)).toEqual([0, 1, 2, 1, 1]);
-      expect(screen.getByRole('status')).toHaveTextContent('Page 2 ajoutée à la fin.');
+      expect(screen.getByRole('status')).toHaveTextContent('Page 2 added at the end.');
     });
 
     it('inserts a page of a file where it is dropped in the new PDF', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
-      await user.click(await screen.findByRole('button', { name: 'Retirer la page 3' }));
-      const sourcePage = within(screen.getByRole('list', { name: 'Pages de a.pdf' })).getAllByRole(
+      await user.click(await screen.findByRole('button', { name: 'Remove page 3' }));
+      const sourcePage = within(screen.getByRole('list', { name: 'Pages of a.pdf' })).getAllByRole(
         'listitem',
       )[2] as HTMLElement;
       const target = pages()[0]?.closest('li') as HTMLElement;
 
       fireEvent.dragStart(sourcePage, { dataTransfer: { effectAllowed: '' } });
       fireEvent.dragOver(target);
-      expect(screen.getByText('Glisse une page ici pour l’insérer')).toBeInTheDocument();
+      expect(screen.getByText('Drag a page here to insert it')).toBeInTheDocument();
       fireEvent.drop(target);
 
       expect(indexes(session)).toEqual([2, 0, 1]);
-      expect(screen.queryByText('Glisse une page ici pour l’insérer')).not.toBeInTheDocument();
+      expect(screen.queryByText('Drag a page here to insert it')).not.toBeInTheDocument();
     });
 
     it('reorders and removes whole files (A1)', async () => {
       const { user, session } = setup('merge');
       await drop(user, pdf('a.pdf', 1), pdf('b.pdf', 1));
 
-      await user.click(await screen.findByRole('button', { name: 'Descendre a.pdf' }));
+      await user.click(await screen.findByRole('button', { name: 'Move a.pdf down' }));
       expect(session.getState().sequence.pages.map((p) => p.sourceId)).toEqual(['s2', 's1']);
-      await user.click(screen.getByRole('button', { name: 'Monter a.pdf' }));
-      await user.click(screen.getByRole('button', { name: 'Retirer a.pdf' }));
+      await user.click(screen.getByRole('button', { name: 'Move a.pdf up' }));
+      await user.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
 
       expect(screen.queryByRole('region', { name: 'a.pdf' })).not.toBeInTheDocument();
       expect(forgetThumbnails).toHaveBeenCalledWith('s1');
@@ -310,7 +307,7 @@ describe('PdfOrganizer', () => {
     it('selects pages with a click, a run with Shift+click, and shows the count', async () => {
       const { user } = setup();
       await drop(user, pdf('a.pdf', 4));
-      await screen.findAllByRole('button', { name: /^Page \d+ :/ });
+      await screen.findAllByRole('button', { name: /^Page \d+:/ });
 
       await user.click(pages()[0] as HTMLElement);
       await user.keyboard('{Shift>}');
@@ -323,36 +320,36 @@ describe('PdfOrganizer', () => {
         'true',
         'false',
       ]);
-      expect(screen.getByText('3 pages sélectionnées')).toBeInTheDocument();
+      expect(screen.getByText('3 pages selected')).toBeInTheDocument();
     });
 
     it('rotates, duplicates and removes the selected pages (A8)', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 2));
 
-      await user.click(await screen.findByRole('button', { name: 'Page 1 : page 1 d’origine' }));
-      const selected = within(screen.getByRole('group', { name: 'Pages sélectionnées' }));
-      await user.click(selected.getByRole('button', { name: 'Pivoter' }));
+      await user.click(await screen.findByRole('button', { name: 'Page 1: original page 1' }));
+      const selected = within(screen.getByRole('group', { name: 'Selected pages' }));
+      await user.click(selected.getByRole('button', { name: 'Rotate' }));
       expect(
-        screen.getByRole('button', { name: 'Page 1 : page 1 d’origine, pivotée de 90°' }),
+        screen.getByRole('button', { name: 'Page 1: original page 1, rotated 90°' }),
       ).toHaveAttribute('aria-pressed', 'true');
-      await user.click(selected.getByRole('button', { name: 'Dupliquer' }));
+      await user.click(selected.getByRole('button', { name: 'Duplicate' }));
       expect(indexes(session)).toEqual([0, 0, 1]);
-      await user.click(selected.getByRole('button', { name: 'Retirer' }));
+      await user.click(selected.getByRole('button', { name: 'Remove' }));
 
       // The selection stays on the original page: its copy is kept.
       expect(indexes(session)).toEqual([0, 1]);
-      expect(screen.queryByRole('group', { name: 'Pages sélectionnées' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Selected pages' })).not.toBeInTheDocument();
     });
 
     it('acts on one page with the buttons on that page', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
 
-      await user.click(await screen.findByRole('button', { name: 'Pivoter la page 2' }));
-      await user.click(screen.getByRole('button', { name: 'Dupliquer la page 2' }));
+      await user.click(await screen.findByRole('button', { name: 'Rotate page 2' }));
+      await user.click(screen.getByRole('button', { name: 'Duplicate page 2' }));
       expect(session.getState().sequence.at(2)?.rotation.degrees).toBe(90);
-      await user.click(screen.getByRole('button', { name: 'Retirer la page 1' }));
+      await user.click(screen.getByRole('button', { name: 'Remove page 1' }));
 
       expect(indexes(session)).toEqual([1, 1, 2]);
     });
@@ -361,8 +358,8 @@ describe('PdfOrganizer', () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
 
-      await user.click(await screen.findByRole('button', { name: 'Page 2 : page 2 d’origine' }));
-      await user.click(screen.getByRole('button', { name: 'Garder seulement' }));
+      await user.click(await screen.findByRole('button', { name: 'Page 2: original page 2' }));
+      await user.click(screen.getByRole('button', { name: 'Keep only' }));
 
       expect(indexes(session)).toEqual([1]);
     });
@@ -371,13 +368,13 @@ describe('PdfOrganizer', () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
 
-      const first = await screen.findByRole('button', { name: 'Page 1 : page 1 d’origine' });
+      const first = await screen.findByRole('button', { name: 'Page 1: original page 1' });
       first.focus();
       await user.keyboard('{Alt>}{ArrowRight}{/Alt}');
       expect(indexes(session)).toEqual([1, 0, 2]);
-      expect(screen.getByRole('button', { name: 'Page 2 : page 1 d’origine' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Page 2: original page 1' })).toHaveFocus();
 
-      await user.click(screen.getByRole('button', { name: 'Page 3 : page 3 d’origine' }));
+      await user.click(screen.getByRole('button', { name: 'Page 3: original page 3' }));
       await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
       expect(indexes(session)).toEqual([1, 2, 0]);
       await user.keyboard('{ArrowLeft}');
@@ -387,7 +384,7 @@ describe('PdfOrganizer', () => {
     it('moves a page by drag and drop', async () => {
       const { user, session } = setup();
       await drop(user, pdf('a.pdf', 3));
-      const items = (await screen.findAllByRole('button', { name: /^Page \d+ :/ })).map(
+      const items = (await screen.findAllByRole('button', { name: /^Page \d+:/ })).map(
         (page) => page.closest('li') as HTMLElement,
       );
 
@@ -402,10 +399,10 @@ describe('PdfOrganizer', () => {
       const { user } = setup();
       await drop(user, pdf('a.pdf', 1));
 
-      await user.click(await screen.findByRole('button', { name: 'Retirer la page 1' }));
+      await user.click(await screen.findByRole('button', { name: 'Remove page 1' }));
 
-      expect(screen.getByText(/Aucune page pour l’instant/)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Enregistrer le PDF de 0 page' })).toBeDisabled();
+      expect(screen.getByText(/No pages yet/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save the 0-page PDF' })).toBeDisabled();
     });
   });
 
@@ -413,11 +410,11 @@ describe('PdfOrganizer', () => {
     it('opens above the bar and closes with Escape', async () => {
       const { user } = setup();
       await drop(user, pdf('a.pdf', 2));
-      const button = await screen.findByRole('button', { name: 'Plus d’options' });
+      const button = await screen.findByRole('button', { name: 'More options' });
 
       await user.click(button);
       expect(button).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByRole('button', { name: 'Inverser l’ordre' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Reverse the order' })).toBeVisible();
 
       await user.keyboard('{Escape}');
       expect(button).toHaveAttribute('aria-expanded', 'false');
@@ -429,9 +426,9 @@ describe('PdfOrganizer', () => {
       await drop(user, pdf('a.pdf', 2));
       await openOptions(user);
 
-      await user.click(screen.getByRole('heading', { name: 'Ton nouveau PDF' }));
+      await user.click(screen.getByRole('heading', { name: 'Your new PDF' }));
 
-      expect(screen.getByRole('button', { name: 'Plus d’options' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'More options' })).toHaveAttribute(
         'aria-expanded',
         'false',
       );
@@ -440,18 +437,18 @@ describe('PdfOrganizer', () => {
     it('selects pages by typing ranges above the pages, and explains a wrong range (A3, E7)', async () => {
       const { user } = setup();
       await drop(user, pdf('a.pdf', 5));
-      const field = await screen.findByLabelText('Sélectionner par numéros');
+      const field = await screen.findByLabelText('Select by number');
 
       await user.type(field, '9');
-      await user.click(screen.getByRole('button', { name: 'Sélectionner' }));
+      await user.click(screen.getByRole('button', { name: 'Select' }));
       expect(field).toHaveAttribute('aria-invalid', 'true');
-      expect(field).toHaveAccessibleDescription(/le document n’a que 5 pages/);
+      expect(field).toHaveAccessibleDescription(/the document only has 5 pages/);
 
       await user.clear(field);
       await user.type(field, '2-3{Enter}');
       expect(field).toHaveAttribute('aria-invalid', 'false');
-      expect(screen.getByText('2 pages sélectionnées')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Garder seulement' }));
+      expect(screen.getByText('2 pages selected')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Keep only' }));
       expect(pages()).toHaveLength(2);
     });
 
@@ -460,23 +457,23 @@ describe('PdfOrganizer', () => {
       await drop(user, pdf('a.pdf', 3));
       await openOptions(user);
 
-      await user.click(screen.getByRole('button', { name: 'Tout sélectionner' }));
-      expect(screen.getByText('3 pages sélectionnées')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Tout désélectionner' }));
-      await user.click(screen.getByRole('button', { name: 'Inverser l’ordre' }));
+      await user.click(screen.getByRole('button', { name: 'Select all' }));
+      expect(screen.getByText('3 pages selected')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Deselect all' }));
+      await user.click(screen.getByRole('button', { name: 'Reverse the order' }));
       expect(indexes(session)).toEqual([2, 1, 0]);
-      await user.click(screen.getByRole('button', { name: 'Garder les pages impaires' }));
+      await user.click(screen.getByRole('button', { name: 'Keep odd pages' }));
       expect(pages()).toHaveLength(2);
 
       await user.keyboard('{Control>}z{/Control}');
       expect(pages()).toHaveLength(3);
       await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
       expect(pages()).toHaveLength(2);
-      await user.click(screen.getByRole('button', { name: 'Annuler' }));
-      await user.click(screen.getByRole('button', { name: 'Rétablir' }));
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      await user.click(screen.getByRole('button', { name: 'Redo' }));
       // A click on the bar closed the menu.
       await openOptions(user);
-      await user.click(screen.getByRole('button', { name: 'Garder les pages paires' }));
+      await user.click(screen.getByRole('button', { name: 'Keep even pages' }));
       expect(pages()).toHaveLength(1);
     });
 
@@ -485,13 +482,13 @@ describe('PdfOrganizer', () => {
       await drop(user, pdf('a.pdf', 3));
       await openOptions(user);
 
-      for (const name of ['Garder la sélection', 'Retirer la sélection']) {
+      for (const name of ['Keep selection', 'Remove selection']) {
         expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
       }
-      expect(screen.queryByLabelText('Sélectionner les pages')).not.toBeInTheDocument();
-      expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Tout sélectionner' }));
-      await user.click(screen.getByRole('button', { name: 'Vider le nouveau PDF' }));
+      expect(screen.queryByLabelText('Select pages')).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Page by page' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Select all' }));
+      await user.click(screen.getByRole('button', { name: 'Empty the new PDF' }));
       expect(pages()).toHaveLength(0);
     });
   });
@@ -500,23 +497,23 @@ describe('PdfOrganizer', () => {
     it('opens the split choices from the bar, and closes them again (D-039)', async () => {
       const { user, gateway } = setup();
       await drop(user, pdf('devis.pdf', 2));
-      const toggle = await screen.findByRole('button', { name: 'Découper en plusieurs fichiers' });
+      const toggle = await screen.findByRole('button', { name: 'Split into several files' });
       expect(toggle).toHaveAttribute('aria-pressed', 'false');
-      expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Page by page' })).not.toBeInTheDocument();
 
       await user.click(toggle);
       expect(toggle).toHaveAttribute('aria-pressed', 'true');
-      await user.click(screen.getByRole('radio', { name: 'Page par page' }));
-      await user.click(screen.getByRole('button', { name: 'Enregistrer les parties' }));
+      await user.click(screen.getByRole('radio', { name: 'Page by page' }));
+      await user.click(screen.getByRole('button', { name: 'Save the parts' }));
 
       expect(gateway.splits[0]?.map((part) => part.name)).toEqual([
-        'devis-partie-01.pdf',
-        'devis-partie-02.pdf',
+        'devis-part-01.pdf',
+        'devis-part-02.pdf',
       ]);
 
       await user.click(toggle);
-      expect(screen.queryByRole('radio', { name: 'Page par page' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Enregistrer le PDF de 2 pages' })).toBeEnabled();
+      expect(screen.queryByRole('radio', { name: 'Page by page' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save the 2-page PDF' })).toBeEnabled();
     });
   });
 
@@ -525,32 +522,32 @@ describe('PdfOrganizer', () => {
       const { user } = setup('merge');
       await drop(user, pdf('devis.pdf', 2), pdf('b.pdf', 1));
 
-      expect(await screen.findByText('devis-fusionne.pdf')).toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Enregistrer le PDF de 3 pages' }));
+      expect(await screen.findByText('devis-merged.pdf')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Save the 3-page PDF' }));
 
       expect(saveFile).toHaveBeenCalledWith(
         new Uint8Array([1]),
-        'devis-fusionne.pdf',
+        'devis-merged.pdf',
         'application/pdf',
       );
-      expect(await screen.findByText(/C’est prêt : devis-fusionne\.pdf/)).toBeInTheDocument();
+      expect(await screen.findByText(/Ready: devis-merged\.pdf/)).toBeInTheDocument();
     });
 
     it('renames the new PDF; Escape keeps the old name (A9)', async () => {
       const { user } = setup();
       await drop(user, pdf('devis.pdf', 1));
 
-      await user.click(await screen.findByRole('button', { name: 'Renommer' }));
-      const field = screen.getByLabelText('Nom du nouveau PDF');
-      expect(field).toHaveValue('devis-organise');
+      await user.click(await screen.findByRole('button', { name: 'Rename' }));
+      const field = screen.getByLabelText('Name of the new PDF');
+      expect(field).toHaveValue('devis-organized');
       await user.clear(field);
       await user.type(field, 'oublié{Escape}');
-      expect(screen.getByText('devis-organise.pdf')).toBeInTheDocument();
+      expect(screen.getByText('devis-organized.pdf')).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Renommer' }));
-      await user.clear(screen.getByLabelText('Nom du nouveau PDF'));
-      await user.type(screen.getByLabelText('Nom du nouveau PDF'), 'Contrat complet{Enter}');
-      await user.click(screen.getByRole('button', { name: 'Enregistrer le PDF de 1 page' }));
+      await user.click(screen.getByRole('button', { name: 'Rename' }));
+      await user.clear(screen.getByLabelText('Name of the new PDF'));
+      await user.type(screen.getByLabelText('Name of the new PDF'), 'Contrat complet{Enter}');
+      await user.click(screen.getByRole('button', { name: 'Save the 1-page PDF' }));
 
       expect(saveFile).toHaveBeenCalledWith(
         new Uint8Array([1]),
@@ -562,22 +559,23 @@ describe('PdfOrganizer', () => {
     it('opens with the split choices on the "split" address, and splits by ranges (A2)', async () => {
       const { user, gateway } = setup('split');
       await drop(user, pdf('devis.pdf', 4));
-      const ranges = await screen.findByLabelText('Plages');
-      expect(
-        screen.getByRole('button', { name: 'Découper en plusieurs fichiers' }),
-      ).toHaveAttribute('aria-pressed', 'true');
-      const submit = screen.getByRole('button', { name: 'Enregistrer les parties' });
+      const ranges = await screen.findByLabelText('Ranges');
+      expect(screen.getByRole('button', { name: 'Split into several files' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      const submit = screen.getByRole('button', { name: 'Save the parts' });
 
       await user.type(ranges, '3-1');
       await user.click(submit);
-      expect(ranges).toHaveAccessibleDescription(/le début doit précéder la fin/);
+      expect(ranges).toHaveAccessibleDescription(/the start must come before the end/);
 
       await user.clear(ranges);
       await user.type(ranges, '1-2, 3-4');
       await user.click(submit);
       expect(saveFile).toHaveBeenCalledWith(
         new Uint8Array([2]),
-        'devis-decoupe.zip',
+        'devis-split.zip',
         'application/zip',
       );
       expect(gateway.splits[0]?.map((part) => part.name)).toEqual([
@@ -589,21 +587,21 @@ describe('PdfOrganizer', () => {
     it('splits every N pages and page by page', async () => {
       const { user, gateway } = setup('split');
       await drop(user, pdf('devis.pdf', 3));
-      const submit = await screen.findByRole('button', { name: 'Enregistrer les parties' });
+      const submit = await screen.findByRole('button', { name: 'Save the parts' });
 
-      await user.click(screen.getByRole('radio', { name: 'Toutes les N pages' }));
-      const size = screen.getByLabelText('Pages par partie');
+      await user.click(screen.getByRole('radio', { name: 'Every N pages' }));
+      const size = screen.getByLabelText('Pages per part');
       await user.clear(size);
       await user.type(size, '0');
       await user.click(submit);
-      expect(size).toHaveAccessibleDescription(/nombre entier/);
+      expect(size).toHaveAccessibleDescription(/whole number/);
 
       await user.clear(size);
       await user.type(size, '2');
       await user.click(submit);
-      await user.click(screen.getByRole('radio', { name: 'Page par page' }));
+      await user.click(screen.getByRole('radio', { name: 'Page by page' }));
       await user.click(submit);
-      await user.click(screen.getByRole('radio', { name: 'Par plages, une partie par plage' }));
+      await user.click(screen.getByRole('radio', { name: 'By ranges, one part per range' }));
 
       expect(gateway.splits.map((parts) => parts.length)).toEqual([2, 3]);
     });
@@ -613,10 +611,54 @@ describe('PdfOrganizer', () => {
       await drop(user, pdf('a.pdf', 1));
       vi.spyOn(gateway, 'build').mockRejectedValue(new PdfError('write-failed', 'x'));
 
-      await user.click(await screen.findByRole('button', { name: 'Enregistrer le PDF de 1 page' }));
+      await user.click(await screen.findByRole('button', { name: 'Save the 1-page PDF' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Le PDF n’a pas pu être créé.');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The PDF could not be created.');
       expect(saveFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('in French (D-042)', () => {
+    it('speaks French when the page is in French, down to the file names', async () => {
+      const user = userEvent.setup();
+      render(
+        <LocaleContext value="fr">
+          <PdfOrganizer
+            alias={aliasFor('merge')}
+            session={new PdfOrganizerSession(new FakeGateway())}
+            thumbnails={thumbnails}
+            limits={PdfLimits.standard()}
+            loadExample={() => Promise.resolve(pdf('exemple.pdf', 1))}
+          />
+        </LocaleContext>,
+      );
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Réorganiser PDF' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(aliasFor('merge').description.fr)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Comment ça marche' })).toBeInTheDocument();
+
+      await user.upload(screen.getByLabelText(/Dépose tes PDF ici/), [
+        pdf('devis.pdf', 2),
+        new File(['hello'], 'photo.pdf'),
+      ]);
+
+      expect(await screen.findByText('1 fichier ajouté.')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('n’est pas un PDF.');
+      expect(screen.getByText('devis-fusionne.pdf')).toBeInTheDocument();
+      expect(screen.getByText(/^2 pages, environ 1 Ko$/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Page 1 : page 1 d’origine' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Découper en plusieurs fichiers' }));
+      await user.click(screen.getByRole('radio', { name: 'Page par page' }));
+      await user.click(screen.getByRole('button', { name: 'Enregistrer les parties' }));
+
+      expect(saveFile).toHaveBeenCalledWith(
+        new Uint8Array([2]),
+        'devis-decoupe.zip',
+        'application/zip',
+      );
     });
   });
 });

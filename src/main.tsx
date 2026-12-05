@@ -16,6 +16,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
+import { LocalePreference } from './app/i18n/LocalePreference';
 import { ThemePreference } from './app/theme/ThemePreference';
 
 const rootElement = document.getElementById('root');
@@ -25,6 +26,7 @@ if (rootElement === null) {
 
 // Before the first paint, so a saved dark theme does not flash light.
 ThemePreference.forBrowser().apply(document.documentElement);
+LocalePreference.forBrowser().apply(document.documentElement);
 
 createRoot(rootElement).render(
   <StrictMode>

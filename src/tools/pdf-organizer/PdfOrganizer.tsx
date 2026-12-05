@@ -8,6 +8,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import { useLocale } from '../../app/i18n/LocaleContext';
+import { defineMessages } from '../../app/i18n/translations';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { InvalidRangeError } from '../../engines/pdf/PageRangeParser';
 import type { PdfLimits } from '../../engines/pdf/PdfLimits';
@@ -16,7 +18,7 @@ import { saveFile } from '../../ui/saveFile';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { ActionBar } from './ActionBar';
 import type { DragControl, DraggedPage } from './dragging';
-import { formatBytes, formatNumber, plural } from './format';
+import { formatFor, type OrganizerFormat } from './format';
 import { messageFor } from './messages';
 import { OptionsMenu } from './OptionsMenu';
 import { OrganizerHeader } from './OrganizerHeader';
@@ -40,6 +42,76 @@ interface PdfOrganizerProps {
 
 const MB = 1024 * 1024;
 
+/** The limits, formatted for the tips: "30", "100", "1,000". */
+interface ShownLimits {
+  readonly files: string;
+  readonly fileMb: string;
+  readonly pages: string;
+}
+
+const messages = defineMessages({
+  en: {
+    readingOne: 'Reading the file…',
+    readingMany: (count: string) => `Reading ${count} files…`,
+    fileAdded: 'file added',
+    filesAdded: 'files added',
+    creating: 'Creating the file…',
+    ready: (name: string) => `Ready: ${name}`,
+    exampleFailed: 'The example could not be loaded.',
+    pageAdded: (page: number) => `Page ${String(page)} added at the end.`,
+    addPdfs: 'Add PDF files',
+    dropHint: (max: string) => `drop them here, up to ${max} files`,
+    dropTitle: 'Drop your PDF files here',
+    dropLargeHint: (max: string) => `or click to choose them, up to ${max} files`,
+    tryExample: 'Try with an example',
+    tips: (limits: ShownLimits) => [
+      'Write page numbers as 1-3, 7, 10-: “10-” goes to the last page.',
+      'Click a page to select it; Shift+click selects every page between two clicks. Alt + arrows move the selected pages.',
+      'Ctrl+Z undoes the last change to the pages. Removing a file, however, cannot be undone.',
+      'Bookmarks, form fields and internal links are not always kept.',
+      'Password-protected PDF files are not accepted.',
+      `Up to ${limits.files} files, ${limits.fileMb} MB per file and ${limits.pages} pages in all.`,
+    ],
+    summary: (format: OrganizerFormat, pages: number, bytes: number) =>
+      `${format.plural(pages, 'page', 'pages')}, about ${format.bytes(bytes)}`,
+    saveParts: 'Save the parts',
+    savePdf: (format: OrganizerFormat, pages: number) =>
+      `Save the ${format.number(pages)}-page PDF`,
+    privacy: 'Nothing leaves your device: the pages are read and put together in this browser.',
+    splitWords: { part: 'part', archive: 'split' },
+  },
+  fr: {
+    readingOne: 'Lecture du fichier…',
+    readingMany: (count: string) => `Lecture de ${count} fichiers…`,
+    fileAdded: 'fichier ajouté',
+    filesAdded: 'fichiers ajoutés',
+    creating: 'Création du fichier…',
+    ready: (name: string) => `C’est prêt : ${name}`,
+    exampleFailed: 'L’exemple n’a pas pu être chargé.',
+    pageAdded: (page: number) => `Page ${String(page)} ajoutée à la fin.`,
+    addPdfs: 'Ajouter des PDF',
+    dropHint: (max: string) => `dépose-les ici, jusqu’à ${max} fichiers`,
+    dropTitle: 'Dépose tes PDF ici',
+    dropLargeHint: (max: string) => `ou clique pour les choisir, jusqu’à ${max} fichiers`,
+    tryExample: 'Essayer avec un exemple',
+    tips: (limits: ShownLimits) => [
+      'Les numéros s’écrivent 1-3, 7, 10- : « 10- » va jusqu’à la dernière page.',
+      'Clique sur une page pour la choisir ; Maj+clic choisit toutes les pages entre deux clics. Alt + flèches déplacent les pages choisies.',
+      'Ctrl+Z annule la dernière modification des pages. Retirer un fichier, en revanche, est définitif.',
+      'Les signets, les champs de formulaire et les liens internes ne sont pas toujours conservés.',
+      'Les PDF protégés par un mot de passe ne sont pas acceptés.',
+      `Jusqu’à ${limits.files} fichiers, ${limits.fileMb} Mo par fichier et ${limits.pages} pages au total.`,
+    ],
+    summary: (format: OrganizerFormat, pages: number, bytes: number) =>
+      `${format.plural(pages, 'page', 'pages')}, environ ${format.bytes(bytes)}`,
+    saveParts: 'Enregistrer les parties',
+    savePdf: (format: OrganizerFormat, pages: number) =>
+      `Enregistrer le PDF de ${format.plural(pages, 'page', 'pages')}`,
+    privacy: 'Rien ne quitte ton appareil : les pages sont lues et assemblées dans ce navigateur.',
+    splitWords: { part: 'partie', archive: 'decoupe' },
+  },
+});
+
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 }
@@ -58,7 +130,11 @@ export function PdfOrganizer({
 }: PdfOrganizerProps): React.JSX.Element {
   const subscribe = useCallback((listener: () => void) => session.subscribe(listener), [session]);
   const state = useSyncExternalStore(subscribe, () => session.getState());
+  const locale = useLocale();
+  const t = messages[locale];
+  const format = formatFor(locale);
   const preset = presetFor(alias.preset);
+  const suffix = preset.suffix[locale];
   const splitFormId = useId();
 
   const [status, setStatus] = useState('');
@@ -108,15 +184,13 @@ export function PdfOrganizer({
   const addFiles = useCallback(
     async (files: File[]) => {
       setErrors([]);
-      setStatus(
-        files.length > 1 ? `Lecture de ${String(files.length)} fichiers…` : 'Lecture du fichier…',
-      );
+      setStatus(files.length > 1 ? t.readingMany(format.number(files.length)) : t.readingOne);
       const rejected = await session.addFiles(files);
       const added = files.length - rejected.length;
-      setErrors(rejected.map((rejection) => messageFor(rejection.error, limits)));
-      setStatus(added > 0 ? `${plural(added, 'fichier ajouté', 'fichiers ajoutés')}.` : '');
+      setErrors(rejected.map((rejection) => messageFor(rejection.error, limits, locale)));
+      setStatus(added > 0 ? `${format.plural(added, t.fileAdded, t.filesAdded)}.` : '');
     },
-    [session, limits],
+    [session, limits, locale, t, format],
   );
 
   // PDF pasted with Ctrl+V, anywhere on the page but in a field.
@@ -149,15 +223,15 @@ export function PdfOrganizer({
     handleError: (error: unknown) => boolean = () => false,
   ): Promise<void> {
     setErrors([]);
-    setStatus('Création du fichier…');
+    setStatus(t.creating);
     try {
       const output = await work();
       saveFile(output.bytes, output.name, output.type);
-      setStatus(`C’est prêt : ${output.name}`);
+      setStatus(t.ready(output.name));
     } catch (error) {
       setStatus('');
       if (!handleError(error)) {
-        setErrors([messageFor(error, limits)]);
+        setErrors([messageFor(error, limits, locale)]);
       }
     }
   }
@@ -165,13 +239,13 @@ export function PdfOrganizer({
   function split(mode: SplitMode): void {
     setSplitError('');
     void download(
-      () => session.split(mode),
+      () => session.split(mode, t.splitWords),
       // A wrong range belongs next to its field, not in the general error list.
       (error) => {
         if (!(error instanceof InvalidRangeError)) {
           return false;
         }
-        setSplitError(messageFor(error, limits));
+        setSplitError(messageFor(error, limits, locale));
         return true;
       },
     );
@@ -183,7 +257,7 @@ export function PdfOrganizer({
       change();
       return undefined;
     } catch (error) {
-      return messageFor(error, limits);
+      return messageFor(error, limits, locale);
     }
   }
 
@@ -191,7 +265,7 @@ export function PdfOrganizer({
     void loadExample()
       .then((file) => addFiles([file]))
       .catch(() => {
-        setErrors(['L’exemple n’a pas pu être chargé.']);
+        setErrors([t.exampleFailed]);
       });
   }
 
@@ -204,7 +278,12 @@ export function PdfOrganizer({
       disabled={!hasPages || busy}
     />
   );
-  const dropHint = `dépose-les ici, jusqu’à ${formatNumber(limits.maxFiles)} fichiers`;
+  const maxFiles = format.number(limits.maxFiles);
+  const tryExample = (
+    <button type="button" className="outline-button" disabled={busy} onClick={loadTheExample}>
+      {t.tryExample}
+    </button>
+  );
 
   return (
     <div className="organizer">
@@ -239,7 +318,7 @@ export function PdfOrganizer({
               }}
               onAddPage={(sourceId, pageIndex) => {
                 session.addSourcePage(sourceId, pageIndex);
-                setStatus(`Page ${String(pageIndex + 1)} ajoutée à la fin.`);
+                setStatus(t.pageAdded(pageIndex + 1));
               }}
               onAddPages={(sourceId, input) =>
                 withRange(() => {
@@ -256,14 +335,14 @@ export function PdfOrganizer({
             />
             <PdfDrop
               size="compact"
-              title="Ajouter des PDF"
-              hint={dropHint}
+              title={t.addPdfs}
+              hint={t.dropHint(maxFiles)}
               onFiles={(files) => {
                 void addFiles(files);
               }}
               disabled={busy}
             />
-            <PrivacyNote />
+            <PrivacyNote text={t.privacy} />
           </div>
           <OutputPanel
             session={session}
@@ -285,55 +364,36 @@ export function PdfOrganizer({
         <div className="organizer-empty">
           <PdfDrop
             size="large"
-            title="Dépose tes PDF ici"
-            hint={`ou clique pour les choisir, jusqu’à ${formatNumber(limits.maxFiles)} fichiers`}
+            title={t.dropTitle}
+            hint={t.dropLargeHint(maxFiles)}
             onFiles={(files) => {
               void addFiles(files);
             }}
             disabled={busy}
           />
           <div className="organizer-empty-foot">
-            <PrivacyNote />
-            <button
-              type="button"
-              className="outline-button"
-              disabled={busy}
-              onClick={loadTheExample}
-            >
-              Essayer avec un exemple
-            </button>
+            <PrivacyNote text={t.privacy} />
+            {tryExample}
           </div>
         </div>
       )}
 
       <div className="organizer-help">
         <ToolHelp
-          steps={preset.steps}
-          action={
-            <button
-              type="button"
-              className="outline-button"
-              disabled={busy}
-              onClick={loadTheExample}
-            >
-              Essayer avec un exemple
-            </button>
-          }
-          tips={[
-            'Les numéros s’écrivent 1-3, 7, 10- : « 10- » va jusqu’à la dernière page.',
-            'Clique sur une page pour la choisir ; Maj+clic choisit toutes les pages entre deux clics. Alt + flèches déplacent les pages choisies.',
-            'Ctrl+Z annule la dernière modification des pages. Retirer un fichier, en revanche, est définitif.',
-            'Les signets, les champs de formulaire et les liens internes ne sont pas toujours conservés.',
-            'Les PDF protégés par un mot de passe ne sont pas acceptés.',
-            `Jusqu’à ${formatNumber(limits.maxFiles)} fichiers, ${formatNumber(limits.maxFileBytes / MB)} Mo par fichier et ${formatNumber(limits.maxTotalPages)} pages au total.`,
-          ]}
+          steps={preset.steps[locale]}
+          action={tryExample}
+          tips={t.tips({
+            files: maxFiles,
+            fileMb: format.number(limits.maxFileBytes / MB),
+            pages: format.number(limits.maxTotalPages),
+          })}
         />
       </div>
 
       {hasFiles && (
         <ActionBar
-          summary={`${plural(sequence.length, 'page', 'pages')}, environ ${formatBytes(state.estimatedBytes)}`}
-          fileName={session.outputName(preset.suffix)}
+          summary={t.summary(format, sequence.length, state.estimatedBytes)}
+          fileName={session.outputName(suffix)}
           onRename={(name) => {
             session.rename(name);
           }}
@@ -353,18 +413,14 @@ export function PdfOrganizer({
             setSplitting(!splitting);
             setSplitError('');
           }}
-          primaryLabel={
-            splitting
-              ? 'Enregistrer les parties'
-              : `Enregistrer le PDF de ${plural(sequence.length, 'page', 'pages')}`
-          }
+          primaryLabel={splitting ? t.saveParts : t.savePdf(format, sequence.length)}
           primaryDisabled={!hasPages || busy}
           primaryForm={splitting ? splitFormId : undefined}
           onPrimary={
             splitting
               ? undefined
               : () => {
-                  void download(() => session.exportPdf(preset.suffix));
+                  void download(() => session.exportPdf(suffix));
                 }
           }
         />
@@ -373,11 +429,11 @@ export function PdfOrganizer({
   );
 }
 
-function PrivacyNote(): React.JSX.Element {
+function PrivacyNote({ text }: { readonly text: string }): React.JSX.Element {
   return (
     <p className="privacy-note">
       <Icon name="info" size={16} />
-      Rien ne quitte ton appareil : les pages sont lues et assemblées dans ce navigateur.
+      {text}
     </p>
   );
 }

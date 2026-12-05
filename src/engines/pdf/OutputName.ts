@@ -22,10 +22,13 @@ export const OutputName = {
     return `${OutputName.base(sourceName)}-${suffix}.pdf`;
   },
 
-  /** "devis-partie-01.pdf": numbered with as many digits as the last part needs (2 at least). */
-  part(sourceName: string, index: number, total: number): string {
+  /**
+   * "quote-part-01.pdf": numbered with as many digits as the last part needs (2 at least).
+   * `word` is "part" in the language of the page ("partie" in French).
+   */
+  part(sourceName: string, index: number, total: number, word: string): string {
     const width = Math.max(2, String(total).length);
-    return OutputName.pdf(sourceName, `partie-${String(index + 1).padStart(width, '0')}`);
+    return OutputName.pdf(sourceName, `${word}-${String(index + 1).padStart(width, '0')}`);
   },
 
   /** "devis-p1-3.pdf", from a range label such as "1-3". */

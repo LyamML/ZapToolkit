@@ -1,3 +1,4 @@
+import { toolRegistry } from '../../tools';
 import { catalog } from '../catalog/catalogData';
 import { DESCRIPTIONS, MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, SHOWCASES } from './homeContent';
 
@@ -30,9 +31,11 @@ describe('home page content', () => {
     expect(new Set(QUICK_ACCESS).size).toBe(QUICK_ACCESS.length);
   });
 
-  it('leads each alias of the most used tools to an address of the site', () => {
-    for (const item of MOST_USED.filter((entry) => entry.path !== undefined)) {
-      expect(item.path).toMatch(/^\/[a-z-]+\/[a-z-]+$/);
+  it('leads each alias of the most used tools to a page of that tool', () => {
+    for (const item of MOST_USED) {
+      if (item.path !== undefined) {
+        expect(toolRegistry.resolve(item.path)?.tool.id, item.path).toBe(item.tool);
+      }
     }
   });
 });

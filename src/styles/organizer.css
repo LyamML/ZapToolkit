@@ -6,7 +6,7 @@
 
 /* On a short page the organiser fills the space down to the bottom of the window, so that
    its bottom bar sits there instead of floating above an empty strip. */
-#contenu:has(> .organizer) {
+#content:has(> .organizer) {
   display: flex;
   flex-direction: column;
 }

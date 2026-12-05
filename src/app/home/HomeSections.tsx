@@ -1,12 +1,109 @@
 import { Icon, type IconName } from '../../ui/icons';
 import { ZapIcon } from '../../ui/ZapIcon';
 import type { Catalog, CatalogCategory } from '../catalog/Catalog';
+import { useLocale } from '../i18n/LocaleContext';
+import { defineMessages, useMessages } from '../i18n/translations';
 import { Link } from '../router/Link';
 import { REPOSITORY } from '../shell/release';
 import { HeroDrop } from './HeroDrop';
 import { DESCRIPTIONS, MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, type Showcase } from './homeContent';
 import { ToolCard } from './ToolCard';
 import { ToolIcon } from './ToolIcon';
+
+interface PrivacyPromise {
+  readonly title: string;
+  readonly text: string;
+  readonly icon: IconName;
+}
+
+const messages = defineMessages({
+  en: {
+    pill: (count: number) => `${String(count)} tools, in your browser`,
+    titleStart: 'What shall we do with ',
+    titleMark: 'this file',
+    titleEnd: '?',
+    lead: 'Images, PDF, data, text, code. ',
+    leadStrong: 'Everything is processed here, in your browser',
+    leadEnd: ': your files go to no server.',
+    seeAll: (count: number) => `See the ${String(count)} tools`,
+    whoMakesZap: 'Who makes Zap?',
+    howItWorks: 'How it works',
+    howTitle: 'Your files stay on ',
+    howTitleMark: 'your device.',
+    promises: [
+      {
+        title: 'Nothing is uploaded',
+        text: 'The file is read by this tab and processed with the browser’s own tools.',
+        icon: 'no-upload',
+      },
+      {
+        title: 'No account',
+        text: 'Nothing to sign up for, no tracking of your files.',
+        icon: 'no-account',
+      },
+      {
+        title: 'No outside service',
+        text: 'No online AI, no processing server: the server only sends the site.',
+        icon: 'lock',
+      },
+    ] as readonly PrivacyPromise[],
+    howToCheck: 'How to check',
+    howToCheckText:
+      'Open the browser’s developer tools (F12 key), Network tab, then process a file: no request leaves with its content.',
+    privacyTools: 'Tools for your privacy',
+    quickAccess: 'Quick access',
+    mostUsed: 'Most used',
+    families: (count: number) => `The ${String(count)} tools, by family`,
+    tools: 'tools',
+    allTools: (count: number, family: string) => `All ${String(count)} ${family} tools`,
+    madeBy: 'Made by LyamML',
+    seeMore: 'See more',
+    sourceCode: 'Source code',
+  },
+  fr: {
+    pill: (count: number) => `${String(count)} outils, dans ton navigateur`,
+    titleStart: 'Qu’est-ce qu’on fait de ',
+    titleMark: 'ce fichier',
+    titleEnd: ' ?',
+    lead: 'Images, PDF, données, texte, code. ',
+    leadStrong: 'Tout est traité ici, dans ton navigateur',
+    leadEnd: ' : tes fichiers ne partent sur aucun serveur.',
+    seeAll: (count: number) => `Voir les ${String(count)} outils`,
+    whoMakesZap: 'Qui fait Zap ?',
+    howItWorks: 'Comment ça marche',
+    howTitle: 'Tes fichiers restent sur ',
+    howTitleMark: 'ton appareil.',
+    promises: [
+      {
+        title: 'Rien n’est envoyé',
+        text: 'Le fichier est lu par cet onglet et traité avec les outils du navigateur.',
+        icon: 'no-upload',
+      },
+      {
+        title: 'Pas de compte',
+        text: 'Rien à créer, aucun suivi de tes fichiers.',
+        icon: 'no-account',
+      },
+      {
+        title: 'Aucun service extérieur',
+        text: 'Pas d’IA en ligne, pas de serveur de calcul : le serveur n’envoie que le site.',
+        icon: 'lock',
+      },
+    ],
+    howToCheck: 'Comment le vérifier',
+    howToCheckText:
+      'Ouvre les outils de développement du navigateur (touche F12), onglet Réseau, puis traite un fichier : aucune requête ne part avec son contenu.',
+    privacyTools: 'Outils pour ta vie privée',
+    quickAccess: 'Accès rapide',
+    mostUsed: 'Les plus utilisés',
+    families: (count: number) => `Les ${String(count)} outils, par famille`,
+    tools: 'outils',
+    allTools: (count: number, family: string) => `Les ${String(count)} outils ${family}`,
+    madeBy: 'Fait par LyamML',
+    seeMore: 'En voir plus',
+    sourceCode: 'Code source',
+  },
+});
 
 /** Top of the home page: what Zap does, and the drop zone. */
 export function HomeHero({
@@ -16,27 +113,30 @@ export function HomeHero({
   readonly toolCount: number;
   readonly onFiles: (files: File[]) => string | undefined;
 }): React.JSX.Element {
+  const t = useMessages(messages);
   return (
-    <section className="hero" aria-labelledby="accueil-titre">
+    <section className="hero" aria-labelledby="home-title">
       <div className="hero-text">
         <span className="hero-pill">
           <ZapIcon size={18} />
-          {toolCount} outils, dans ton navigateur
+          {t.pill(toolCount)}
         </span>
-        <h1 id="accueil-titre" className="display-title page-title-large">
-          Qu’est-ce qu’on fait de <mark className="highlight">ce fichier</mark> ?
+        <h1 id="home-title" className="display-title page-title-large">
+          {t.titleStart}
+          <mark className="highlight">{t.titleMark}</mark>
+          {t.titleEnd}
         </h1>
         <p className="hero-lead">
-          Images, PDF, données, texte, code.{' '}
-          <strong>Tout est traité ici, dans ton navigateur</strong> : tes fichiers ne partent sur
-          aucun serveur.
+          {t.lead}
+          <strong>{t.leadStrong}</strong>
+          {t.leadEnd}
         </p>
         <div className="hero-actions">
-          <a className="btn btn-ink" href="#familles">
-            Voir les {toolCount} outils
+          <a className="btn btn-ink" href="#families">
+            {t.seeAll(toolCount)}
           </a>
-          <a className="btn btn-ghost" href="#a-propos">
-            Qui fait Zap ?
+          <a className="btn btn-ghost" href="#about">
+            {t.whoMakesZap}
           </a>
         </div>
       </div>
@@ -47,38 +147,23 @@ export function HomeHero({
   );
 }
 
-const PROMISES: readonly { title: string; text: string; icon: IconName }[] = [
-  {
-    title: 'Rien n’est envoyé',
-    text: 'Le fichier est lu par cet onglet et traité avec les outils du navigateur.',
-    icon: 'no-upload',
-  },
-  {
-    title: 'Pas de compte',
-    text: 'Rien à créer, aucun suivi de tes fichiers.',
-    icon: 'no-account',
-  },
-  {
-    title: 'Aucun service extérieur',
-    text: 'Pas d’IA en ligne, pas de serveur de calcul : le serveur n’envoie que le site.',
-    icon: 'lock',
-  },
-];
-
-/** "Comment ça marche": why files stay on the device, and the tools that protect privacy. */
+/** "How it works": why files stay on the device, and the tools that protect privacy. */
 export function HowItWorks({ catalog }: { readonly catalog: Catalog }): React.JSX.Element {
+  const t = useMessages(messages);
+  const locale = useLocale();
   const tools = catalog.findTools(PRIVACY_TOOLS);
   return (
-    <section className="how" aria-labelledby="comment">
+    <section className="how" aria-labelledby="how-it-works">
       <div className="how-main">
         <span className="eyebrow">
-          <span className="eyebrow-tag">Comment ça marche</span>
+          <span className="eyebrow-tag">{t.howItWorks}</span>
         </span>
-        <h2 id="comment" className="display-title band-title">
-          Tes fichiers restent sur <mark className="highlight">ton appareil.</mark>
+        <h2 id="how-it-works" className="display-title band-title">
+          {t.howTitle}
+          <mark className="highlight">{t.howTitleMark}</mark>
         </h2>
         <ul className="how-points">
-          {PROMISES.map(({ title, text, icon }) => (
+          {t.promises.map(({ title, text, icon }) => (
             <li key={title}>
               <span className="how-point-icon">
                 <Icon name={icon} size={22} />
@@ -91,22 +176,19 @@ export function HowItWorks({ catalog }: { readonly catalog: Catalog }): React.JS
           ))}
         </ul>
         <details className="how-check">
-          <summary className="btn btn-ink">Comment le vérifier</summary>
-          <p>
-            Ouvre les outils de développement du navigateur (touche F12), onglet Réseau, puis traite
-            un fichier : aucune requête ne part avec son contenu.
-          </p>
+          <summary className="btn btn-ink">{t.howToCheck}</summary>
+          <p>{t.howToCheckText}</p>
         </details>
       </div>
       <div className="how-tools">
-        <p className="how-tools-title">Outils pour ta vie privée</p>
+        <p className="how-tools-title">{t.privacyTools}</p>
         <ul>
           {tools.map((entry) => (
             <li key={entry.tool.id}>
               <ToolCard entry={entry} className="how-tool">
                 <span className="tool-card-text">
-                  <strong>{entry.tool.name}</strong>
-                  <span>{DESCRIPTIONS[entry.tool.id]}</span>
+                  <strong>{entry.tool.name[locale]}</strong>
+                  <span>{DESCRIPTIONS[entry.tool.id]?.[locale]}</span>
                 </span>
               </ToolCard>
             </li>
@@ -138,9 +220,10 @@ export function SectionHead({
 }
 
 export function QuickAccess({ catalog }: { readonly catalog: Catalog }): React.JSX.Element {
+  const t = useMessages(messages);
   return (
-    <section className="home-section" aria-labelledby="acces-rapide">
-      <SectionHead id="acces-rapide" title="Accès rapide" />
+    <section className="home-section" aria-labelledby="quick-access">
+      <SectionHead id="quick-access" title={t.quickAccess} />
       <ul className="quick-grid">
         {catalog.findTools(QUICK_ACCESS).map((entry) => (
           <li key={entry.tool.id}>
@@ -152,18 +235,20 @@ export function QuickAccess({ catalog }: { readonly catalog: Catalog }): React.J
   );
 }
 
-/** "Les plus utilisés": Jellykit's list until Zap has its own figures (D-035). */
+/** "Most used": Jellykit's list until Zap has its own figures (D-035). */
 export function MostUsed({ catalog }: { readonly catalog: Catalog }): React.JSX.Element {
+  const t = useMessages(messages);
+  const locale = useLocale();
   const rows = MOST_USED.flatMap((item) => {
     const entry = catalog.findTool(item.tool);
     return entry === undefined ? [] : [{ item, entry }];
   });
   return (
-    <section className="home-section" aria-labelledby="plus-utilises">
-      <SectionHead id="plus-utilises" title="Les plus utilisés" />
+    <section className="home-section" aria-labelledby="most-used">
+      <SectionHead id="most-used" title={t.mostUsed} />
       <ol className="most-used">
         {rows.map(({ item, entry }, index) => (
-          <li key={item.label}>
+          <li key={item.label.en}>
             <ToolCard
               entry={entry}
               className="most-used-row"
@@ -174,11 +259,11 @@ export function MostUsed({ catalog }: { readonly catalog: Catalog }): React.JSX.
                 {String(index + 1).padStart(2, '0')}
               </span>
               <span className="tool-card-text">
-                <strong>{item.label}</strong>
+                <strong>{item.label[locale]}</strong>
                 <span>
-                  {item.label === entry.tool.name
-                    ? entry.category.name
-                    : `${entry.category.name} · ${entry.tool.name}`}
+                  {item.label[locale] === entry.tool.name[locale]
+                    ? entry.category.name[locale]
+                    : `${entry.category.name[locale]} · ${entry.tool.name[locale]}`}
                 </span>
               </span>
             </ToolCard>
@@ -190,9 +275,11 @@ export function MostUsed({ catalog }: { readonly catalog: Catalog }): React.JSX.
 }
 
 export function FamilyGrid({ catalog }: { readonly catalog: Catalog }): React.JSX.Element {
+  const t = useMessages(messages);
+  const locale = useLocale();
   return (
-    <section className="home-section" aria-labelledby="familles">
-      <SectionHead id="familles" title={`Les ${String(catalog.toolCount)} outils, par famille`} />
+    <section className="home-section" aria-labelledby="families">
+      <SectionHead id="families" title={t.families(catalog.toolCount)} />
       <ul className="family-grid">
         {catalog.categories.map((category) => (
           <li key={category.id}>
@@ -201,7 +288,7 @@ export function FamilyGrid({ catalog }: { readonly catalog: Catalog }): React.JS
                 <ToolIcon icon={category.icon} tint={category.tint} />
                 <span className="family-card-count">{category.tools.length}</span>
               </span>
-              <strong>{category.name}</strong>
+              <strong>{category.name[locale]}</strong>
             </Link>
           </li>
         ))}
@@ -222,8 +309,11 @@ export function FamilyShowcase({
   readonly showcase: Showcase;
   readonly number: number;
 }): React.JSX.Element {
+  const t = useMessages(messages);
+  const locale = useLocale();
   const count = category.tools.length;
-  const titleId = `vitrine-${category.id}`;
+  const name = category.name[locale];
+  const titleId = `showcase-${category.id}`;
   return (
     <section
       className={`showcase${showcase.filled ? ` showcase-filled tint-${category.tint}` : ''}`}
@@ -233,17 +323,17 @@ export function FamilyShowcase({
         <div className="showcase-intro">
           <span className="eyebrow">
             <span className="eyebrow-tag">{String(number).padStart(2, '0')}</span>
-            {category.name}
+            {name}
           </span>
           <h2 id={titleId} className="display-title showcase-title">
-            {showcase.title}
+            {showcase.title[locale]}
           </h2>
-          <p>{showcase.line}</p>
+          <p>{showcase.line[locale]}</p>
         </div>
         <Link to={category.path} className="showcase-count">
           <span>
             <strong>{count}</strong>
-            <span>outils</span>
+            <span>{t.tools}</span>
           </span>
           <span className="showcase-count-arrow">
             <Icon name="arrow-right" size={20} />
@@ -255,8 +345,8 @@ export function FamilyShowcase({
           <li key={entry.tool.id}>
             <ToolCard entry={entry} className="featured-card" iconSize="regular">
               <span className="tool-card-text">
-                <strong>{entry.tool.name}</strong>
-                <span>{DESCRIPTIONS[entry.tool.id]}</span>
+                <strong>{entry.tool.name[locale]}</strong>
+                <span>{DESCRIPTIONS[entry.tool.id]?.[locale]}</span>
               </span>
             </ToolCard>
           </li>
@@ -267,9 +357,9 @@ export function FamilyShowcase({
           <li key={entry.tool.id}>
             <ToolCard entry={entry} className="small-card" iconSize="small">
               <span className="tool-card-text">
-                <strong>{entry.tool.name}</strong>
+                <strong>{entry.tool.name[locale]}</strong>
                 {DESCRIPTIONS[entry.tool.id] !== undefined && (
-                  <span>{DESCRIPTIONS[entry.tool.id]}</span>
+                  <span>{DESCRIPTIONS[entry.tool.id]?.[locale]}</span>
                 )}
               </span>
             </ToolCard>
@@ -277,7 +367,7 @@ export function FamilyShowcase({
         ))}
         <li>
           <Link to={category.path} className="small-card small-card-all">
-            Les {count} outils {category.name}
+            {t.allTools(count, name)}
             <Icon name="arrow-right" size={18} />
           </Link>
         </li>
@@ -288,22 +378,23 @@ export function FamilyShowcase({
 
 /** Who makes Zap, with a link to the author's site and to the code. */
 export function AuthorCard(): React.JSX.Element {
+  const t = useMessages(messages);
   return (
-    <section className="author" aria-labelledby="a-propos">
+    <section className="author" aria-labelledby="about">
       <span className="author-avatar" aria-hidden="true">
         L
       </span>
       <div className="author-text">
-        <h2 id="a-propos" className="display-title section-title">
-          Fait par LyamML
+        <h2 id="about" className="display-title section-title">
+          {t.madeBy}
         </h2>
       </div>
       <div className="author-links">
         <a className="btn btn-ink" href="https://lyamml.fr">
-          En voir plus
+          {t.seeMore}
         </a>
         <a className="btn btn-ghost" href={REPOSITORY}>
-          Code source
+          {t.sourceCode}
         </a>
       </div>
     </section>

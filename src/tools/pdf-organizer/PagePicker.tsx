@@ -1,15 +1,31 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 
+import { defineMessages, useMessages } from '../../app/i18n/translations';
+
+const messages = defineMessages({
+  en: {
+    label: 'Select by number',
+    select: 'Select',
+    hint: 'Handy for a long PDF: select, then “Keep only” or “Remove”.',
+  },
+  fr: {
+    label: 'Sélectionner par numéros',
+    select: 'Sélectionner',
+    hint: 'Pratique pour un long PDF : sélectionne, puis « Garder seulement » ou « Retirer ».',
+  },
+});
+
 interface PagePickerProps {
   /** Selects the typed pages; returns the error to show next to the field, if any. */
   readonly onSelect: (input: string) => string | undefined;
 }
 
 /**
- * "Sélectionner par numéros", above the pages of the new PDF (D-039): with a long PDF,
+ * "Select by number", above the pages of the new PDF (D-039): with a long PDF,
  * typing 12-40 is faster than clicking 29 pages.
  */
 export function PagePicker({ onSelect }: PagePickerProps): React.JSX.Element {
+  const t = useMessages(messages);
   const ids = { field: useId(), hint: useId(), error: useId() };
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
@@ -23,7 +39,7 @@ export function PagePicker({ onSelect }: PagePickerProps): React.JSX.Element {
 
   return (
     <form className="page-picker" onSubmit={handleSubmit} noValidate>
-      <label htmlFor={ids.field}>Sélectionner par numéros</label>
+      <label htmlFor={ids.field}>{t.label}</label>
       <span className="page-picker-row">
         <input
           id={ids.field}
@@ -38,10 +54,10 @@ export function PagePicker({ onSelect }: PagePickerProps): React.JSX.Element {
           }}
         />
         <button type="submit" className="dark-button">
-          Sélectionner
+          {t.select}
         </button>
         <span id={ids.hint} className="page-picker-hint">
-          Pratique pour un long PDF : sélectionne, puis « Garder seulement » ou « Retirer ».
+          {t.hint}
         </span>
       </span>
       {error !== '' && (

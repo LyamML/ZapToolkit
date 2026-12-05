@@ -1,5 +1,6 @@
 import { toolRegistry } from '../../tools';
-import { SHORTCUTS_PATH } from '../shell/KeyboardShortcutsPage';
+import { LOCALES } from '../i18n/Locale';
+import { SHORTCUTS_PATH } from '../shell/paths';
 import { Catalog } from './Catalog';
 import { catalog } from './catalogData';
 import { pdfCategory } from './testing';
@@ -20,7 +21,7 @@ describe('Catalog', () => {
   it('finds a tool by its id, with its family', () => {
     const found = small.findTool('pdf-stamp');
 
-    expect(found?.tool.name).toBe('Tamponner un PDF');
+    expect(found?.tool.name).toEqual({ en: 'Stamp a PDF', fr: 'Tamponner un PDF' });
     expect(found?.category.id).toBe('pdf');
     expect(small.findTool('nope')).toBeUndefined();
   });
@@ -38,12 +39,17 @@ describe('Catalog', () => {
 
   it('finds a family by the address of its page', () => {
     expect(small.findCategoryByPath('/pdf')).toBe(pdf);
-    expect(small.findCategoryByPath('/pdf/organiser')).toBeUndefined();
+    expect(small.findCategoryByPath('/pdf/organize')).toBeUndefined();
     expect(small.findCategoryByPath('/')).toBeUndefined();
   });
 
   it('refuses two families at the same address', () => {
-    const same = pdfCategory({ id: 'other', name: 'Autre', tools: [], shownOnHome: 0 });
+    const same = pdfCategory({
+      id: 'other',
+      name: { en: 'Other', fr: 'Autre' },
+      tools: [],
+      shownOnHome: 0,
+    });
 
     expect(() => new Catalog([pdf, same])).toThrow(/\/pdf/);
   });
@@ -57,7 +63,7 @@ describe('Catalog', () => {
   });
 
   it('refuses two tools with the same id', () => {
-    const twice = pdfCategory({ id: 'other', path: '/autre', name: 'Autre' });
+    const twice = pdfCategory({ id: 'other', path: '/other', name: { en: 'Other', fr: 'Autre' } });
 
     expect(() => new Catalog([pdf, twice])).toThrow(/pdf-organizer/);
   });
@@ -65,7 +71,7 @@ describe('Catalog', () => {
 
 describe('the site catalogue', () => {
   const totals = Object.fromEntries(
-    catalog.categories.map((category) => [category.name, category.tools.length]),
+    catalog.categories.map((category) => [category.id, category.tools.length]),
   );
 
   it('holds the 145 tools of phase 1 (D-025)', () => {
@@ -74,20 +80,20 @@ describe('the site catalogue', () => {
 
   it('keeps the family totals of the backlog', () => {
     expect(totals).toEqual({
-      PDF: 13,
-      Images: 22,
-      Données: 6,
-      Texte: 8,
-      Développeur: 31,
-      Design: 11,
-      Calculs: 9,
-      'Dates et heures': 6,
-      Finances: 9,
-      Business: 9,
-      Pratique: 6,
-      'Réseaux sociaux': 3,
-      'Audio et vidéo': 6,
-      'Fichiers et sécurité': 6,
+      pdf: 13,
+      images: 22,
+      data: 6,
+      text: 8,
+      dev: 31,
+      design: 11,
+      calc: 9,
+      dates: 6,
+      money: 9,
+      business: 9,
+      daily: 6,
+      social: 3,
+      media: 6,
+      files: 6,
     });
   });
 
@@ -95,44 +101,44 @@ describe('the site catalogue', () => {
     const shown = Object.fromEntries(
       catalog.categories.map((category) => [
         category.id,
-        Catalog.shown(category).map((tool) => tool.name),
+        Catalog.shown(category).map((tool) => tool.name.en),
       ]),
     );
 
     expect(shown['pdf']).toEqual([
-      'Réorganiser PDF',
-      'Tamponner un PDF',
-      'PDF en images',
-      'Images en PDF',
-      'Inspecteur PDF',
+      'Organize PDF',
+      'Stamp a PDF',
+      'PDF to images',
+      'Images to PDF',
+      'PDF inspector',
     ]);
     expect(shown['data']).toEqual([
-      'Atelier JSON',
-      'Atelier CSV',
-      'Formats de données',
-      'Statistiques',
-      'Générateur SQL',
-      'Données factices',
+      'JSON workshop',
+      'CSV workshop',
+      'Data formats',
+      'Statistics',
+      'SQL generator',
+      'Fake data',
     ]);
     expect(shown['business']).toEqual([
-      'Documents commerciaux',
-      'TVA',
-      'Marge et prix',
-      'Note de frais',
+      'Business documents',
+      'VAT',
+      'Margin and price',
+      'Expense report',
     ]);
   });
 
   it('shows at most six tiles per family, the "see all" tile included', () => {
     for (const category of catalog.categories) {
       const tiles = category.shownOnHome + (Catalog.hiddenCount(category) > 0 ? 1 : 0);
-      expect(tiles, category.name).toBeLessThanOrEqual(6);
+      expect(tiles, category.id).toBeLessThanOrEqual(6);
     }
   });
 
   it('gives every tool at least one alias, all of them lower-case slugs', () => {
     for (const category of catalog.categories) {
       for (const tool of category.tools) {
-        expect(tool.aliases.length, tool.name).toBeGreaterThan(0);
+        expect(tool.aliases.length, tool.id).toBeGreaterThan(0);
         for (const alias of tool.aliases) {
           expect(alias).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
         }
@@ -140,33 +146,37 @@ describe('the site catalogue', () => {
     }
   });
 
-  it('uses the typographic apostrophe in every name', () => {
+  it('names every tool and family in every language, with the typographic apostrophe', () => {
     const names = catalog.categories.flatMap((category) => [
       category.name,
       ...category.tools.map((tool) => tool.name),
     ]);
 
-    expect(names.filter((name) => name.includes("'"))).toEqual([]);
+    for (const locale of LOCALES) {
+      const inLocale = names.map((name) => name[locale]);
+      expect(inLocale.filter((name) => name.trim() === '')).toEqual([]);
+      expect(inLocale.filter((name) => name.includes("'"))).toEqual([]);
+    }
   });
 
-  it('gives every family a page with a short French address (D-030)', () => {
+  it('gives every family a page with a short English address (D-042)', () => {
     const paths = catalog.categories.map((category) => category.path);
 
     expect(paths).toEqual([
       '/pdf',
       '/images',
-      '/donnees',
-      '/texte',
-      '/developpeur',
+      '/data',
+      '/text',
+      '/developer',
       '/design',
-      '/calculs',
-      '/dates-et-heures',
-      '/finances',
+      '/math',
+      '/dates-and-times',
+      '/finance',
       '/business',
-      '/pratique',
-      '/reseaux-sociaux',
-      '/audio-et-video',
-      '/fichiers-et-securite',
+      '/everyday',
+      '/social-media',
+      '/audio-and-video',
+      '/files-and-security',
     ]);
   });
 

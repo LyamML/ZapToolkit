@@ -1,6 +1,28 @@
 import { useId, useState, type SyntheticEvent } from 'react';
 
+import { defineMessages, useMessages } from '../../app/i18n/translations';
 import type { SplitMode } from './PdfOrganizerSession';
+
+const messages = defineMessages({
+  en: {
+    wholeNumber: 'Enter a whole number of pages, 1 or more.',
+    ranges: 'By ranges, one part per range',
+    every: 'Every N pages',
+    each: 'Page by page',
+    legend: 'How to split',
+    rangesField: 'Ranges',
+    sizeField: 'Pages per part',
+  },
+  fr: {
+    wholeNumber: 'Indique un nombre entier de pages, 1 ou plus.',
+    ranges: 'Par plages, une partie par plage',
+    every: 'Toutes les N pages',
+    each: 'Page par page',
+    legend: 'Comment découper',
+    rangesField: 'Plages',
+    sizeField: 'Pages par partie',
+  },
+});
 
 interface SplitFormProps {
   /** Id of the form, so that a button elsewhere on the page can submit it. */
@@ -22,6 +44,7 @@ export function SplitForm({
   submitLabel,
   disabled,
 }: SplitFormProps): React.JSX.Element {
+  const t = useMessages(messages);
   const ids = { name: useId(), error: useId() };
   const [kind, setKind] = useState<SplitMode['kind']>('ranges');
   const [ranges, setRanges] = useState('');
@@ -35,7 +58,7 @@ export function SplitForm({
     } else if (kind === 'every') {
       const count = Number(size);
       if (!Number.isInteger(count) || count < 1) {
-        onError('Indique un nombre entier de pages, 1 ou plus.');
+        onError(t.wholeNumber);
         return;
       }
       onSplit({ kind: 'every', size: count });
@@ -45,15 +68,15 @@ export function SplitForm({
   }
 
   const choices: [SplitMode['kind'], string][] = [
-    ['ranges', 'Par plages, une partie par plage'],
-    ['every', 'Toutes les N pages'],
-    ['each', 'Page par page'],
+    ['ranges', t.ranges],
+    ['every', t.every],
+    ['each', t.each],
   ];
 
   return (
     <form id={id} onSubmit={handleSubmit} className="split-form" noValidate>
       <fieldset>
-        <legend>Comment découper</legend>
+        <legend>{t.legend}</legend>
         {choices.map(([value, label]) => (
           <label key={value} className="choice">
             <input
@@ -70,7 +93,7 @@ export function SplitForm({
       </fieldset>
       {kind === 'ranges' && (
         <label className="field">
-          Plages
+          {t.rangesField}
           <input
             type="text"
             inputMode="numeric"
@@ -86,7 +109,7 @@ export function SplitForm({
       )}
       {kind === 'every' && (
         <label className="field">
-          Pages par partie
+          {t.sizeField}
           <input
             type="number"
             min={1}

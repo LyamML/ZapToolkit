@@ -8,38 +8,52 @@ export type OrganizerAlias = ToolAlias & { readonly preset: OrganizerPresetName 
 export const ORGANIZER_ALIASES = [
   {
     slug: 'pdf-organizer',
-    path: '/pdf/organiser',
-    title: 'Réorganiser un PDF',
-    description: 'Assemble un nouveau PDF à partir des pages de tes fichiers.',
+    path: '/pdf/organize',
+    title: { en: 'Organize a PDF', fr: 'Réorganiser un PDF' },
+    description: {
+      en: 'Build a new PDF from the pages of your files.',
+      fr: 'Assemble un nouveau PDF à partir des pages de tes fichiers.',
+    },
     preset: 'organize',
   },
   {
     slug: 'pdf-merge',
-    path: '/pdf/fusionner',
-    title: 'Fusionner des PDF',
-    description: 'Réunis plusieurs PDF en un seul, dans l’ordre que tu choisis.',
+    path: '/pdf/merge',
+    title: { en: 'Merge PDF files', fr: 'Fusionner des PDF' },
+    description: {
+      en: 'Combine several PDF files into one, in the order you choose.',
+      fr: 'Réunis plusieurs PDF en un seul, dans l’ordre que tu choisis.',
+    },
     preset: 'merge',
   },
   {
     slug: 'pdf-split',
-    path: '/pdf/decouper',
-    title: 'Découper un PDF',
-    description:
-      'Sépare un PDF en plusieurs fichiers : par plages, toutes les N pages ou page par page.',
+    path: '/pdf/split',
+    title: { en: 'Split a PDF', fr: 'Découper un PDF' },
+    description: {
+      en: 'Split a PDF into several files: by ranges, every N pages or page by page.',
+      fr: 'Sépare un PDF en plusieurs fichiers : par plages, toutes les N pages ou page par page.',
+    },
     preset: 'split',
   },
   {
     slug: 'pdf-extract',
-    path: '/pdf/extraire',
-    title: 'Extraire des pages',
-    description: 'Garde seulement les pages dont tu as besoin.',
+    path: '/pdf/extract',
+    title: { en: 'Extract pages', fr: 'Extraire des pages' },
+    description: {
+      en: 'Keep only the pages you need.',
+      fr: 'Garde seulement les pages dont tu as besoin.',
+    },
     preset: 'extract',
   },
   {
     slug: 'pdf-delete-pages',
-    path: '/pdf/supprimer-des-pages',
-    title: 'Supprimer des pages',
-    description: 'Retire les pages en trop d’un PDF.',
+    path: '/pdf/delete-pages',
+    title: { en: 'Delete pages', fr: 'Supprimer des pages' },
+    description: {
+      en: 'Remove the pages you do not need from a PDF.',
+      fr: 'Retire les pages en trop d’un PDF.',
+    },
     preset: 'delete',
   },
 ] as const satisfies readonly OrganizerAlias[];

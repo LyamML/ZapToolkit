@@ -11,7 +11,10 @@ import { makePdf } from '../../engines/pdf/testing';
 import { PdfWorkerClient, type WorkerPort } from '../../workers/PdfWorkerClient';
 import { PdfWorkerHost } from '../../workers/PdfWorkerHost';
 import type { PdfRequest, PdfResponse } from '../../workers/pdfProtocol';
-import { PdfOrganizerSession } from './PdfOrganizerSession';
+import { PdfOrganizerSession, type SplitWords } from './PdfOrganizerSession';
+
+const ENGLISH_WORDS: SplitWords = { part: 'part', archive: 'split' };
+const FRENCH_WORDS: SplitWords = { part: 'partie', archive: 'decoupe' };
 
 class InProcessPort implements WorkerPort {
   private listener: ((event: MessageEvent<PdfResponse>) => void) | undefined;
@@ -363,7 +366,9 @@ describe('PdfOrganizerSession', () => {
       expect(session.getState().customName).toBe('Contrat- complet');
       expect(session.outputName('organise')).toBe('Contrat- complet.pdf');
       expect((await session.exportPdf('organise')).name).toBe('Contrat- complet.pdf');
-      expect((await session.split({ kind: 'each' })).name).toBe('Contrat- complet-decoupe.zip');
+      expect((await session.split({ kind: 'each' }, FRENCH_WORDS)).name).toBe(
+        'Contrat- complet-decoupe.zip',
+      );
     });
 
     it('goes back to the automatic name when the name is cleared', async () => {
@@ -445,23 +450,23 @@ describe('PdfOrganizerSession', () => {
       const { session } = newSession();
       await session.addFiles([await pdfFile('devis.pdf', 5)]);
 
-      const output = await session.split({ kind: 'ranges', input: '1-2, 5' });
+      const output = await session.split({ kind: 'ranges', input: '1-2, 5' }, FRENCH_WORDS);
 
       expect(output.name).toBe('devis-decoupe.zip');
       expect(output.type).toBe('application/zip');
       expect(Object.keys(unzipSync(output.bytes))).toEqual(['devis-p1-2.pdf', 'devis-p5.pdf']);
     });
 
-    it('splits every N pages and page by page', async () => {
+    it('splits every N pages and page by page, naming the parts in the language given', async () => {
       const { session } = newSession();
       await session.addFiles([await pdfFile('devis.pdf', 3)]);
 
-      const every = await session.split({ kind: 'every', size: 2 });
-      const each = await session.split({ kind: 'each' });
+      const every = await session.split({ kind: 'every', size: 2 }, ENGLISH_WORDS);
+      const each = await session.split({ kind: 'each' }, FRENCH_WORDS);
 
       expect(Object.keys(unzipSync(every.bytes))).toEqual([
-        'devis-partie-01.pdf',
-        'devis-partie-02.pdf',
+        'devis-part-01.pdf',
+        'devis-part-02.pdf',
       ]);
       expect(Object.keys(unzipSync(each.bytes))).toHaveLength(3);
     });
@@ -470,7 +475,7 @@ describe('PdfOrganizerSession', () => {
       const { session } = newSession();
       await session.addFiles([await pdfFile('devis.pdf', 3)]);
 
-      const output = await session.split({ kind: 'ranges', input: '2-3' });
+      const output = await session.split({ kind: 'ranges', input: '2-3' }, FRENCH_WORDS);
 
       expect(output.name).toBe('devis-p2-3.pdf');
       expect(await widths(output.bytes)).toEqual([101, 102]);

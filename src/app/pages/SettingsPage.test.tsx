@@ -2,16 +2,25 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { FavoritesStore } from '../favorites/FavoritesStore';
+import type { Locale } from '../i18n/Locale';
+import { LocaleContext } from '../i18n/LocaleContext';
 import { LocalHistory } from '../local/LocalHistory';
 import { SettingsPage } from './SettingsPage';
 
-function renderSettings(onErase: () => void = () => undefined): {
+function renderSettings(
+  onErase: () => void = () => undefined,
+  locale: Locale = 'en',
+): {
   history: LocalHistory;
   favorites: FavoritesStore;
 } {
   const history = new LocalHistory(window.localStorage);
   const favorites = new FavoritesStore(window.localStorage);
-  render(<SettingsPage history={history} favorites={favorites} onErase={onErase} />);
+  render(
+    <LocaleContext value={locale}>
+      <SettingsPage history={history} favorites={favorites} onErase={onErase} />
+    </LocaleContext>,
+  );
   return { history, favorites };
 }
 
@@ -28,9 +37,9 @@ describe('SettingsPage', () => {
   it('keeps the recent files and tools by default, not the copies (D-036)', () => {
     renderSettings();
 
-    expect(screen.getByRole('switch', { name: 'Fichiers récents' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Outils récemment utilisés' })).toBeChecked();
-    const copies = screen.getByRole('switch', { name: 'Garder une copie des fichiers récents' });
+    expect(screen.getByRole('switch', { name: 'Recent files' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Recently used tools' })).toBeChecked();
+    const copies = screen.getByRole('switch', { name: 'Keep a copy of recent files' });
     expect(copies).not.toBeChecked();
     expect(copies).toBeDisabled();
   });
@@ -38,8 +47,8 @@ describe('SettingsPage', () => {
   it('says what each switch does', () => {
     renderSettings();
 
-    expect(screen.getByRole('switch', { name: 'Fichiers récents' })).toHaveAccessibleDescription(
-      'Garder le nom des derniers fichiers ouverts, pour les retrouver sur l’accueil.',
+    expect(screen.getByRole('switch', { name: 'Recent files' })).toHaveAccessibleDescription(
+      'Keep the names of the last files opened, to find them on the home page.',
     );
   });
 
@@ -50,18 +59,18 @@ describe('SettingsPage', () => {
       history.filesOpened(['a.pdf'], 'pdf-organizer', new Date());
     });
 
-    await user.click(screen.getByRole('switch', { name: 'Fichiers récents' }));
+    await user.click(screen.getByRole('switch', { name: 'Recent files' }));
 
-    expect(screen.getByRole('switch', { name: 'Fichiers récents' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Recent files' })).not.toBeChecked();
     expect(history.settings().recentFiles).toBe(false);
     expect(history.files.list()).toEqual([]);
-    expect(stored('Fichiers récents')).toBe('0 nom');
+    expect(stored('Recent files')).toBe('0 names');
   });
 
   it('counts what this browser keeps', () => {
     const { history, favorites } = renderSettings();
 
-    expect(stored('Favoris')).toBe('0 outil');
+    expect(stored('Favorites')).toBe('0 tools');
 
     act(() => {
       favorites.add('qr-codes', new Date());
@@ -69,9 +78,10 @@ describe('SettingsPage', () => {
       history.toolOpened('jwt', new Date());
     });
 
-    expect(stored('Favoris')).toBe('2 outils');
-    expect(stored('Outils récents')).toBe('1 outil');
-    expect(stored('Copies de fichiers')).toBe('aucune');
+    expect(stored('Favorites')).toBe('2 tools');
+    expect(stored('Recent tools')).toBe('1 tool');
+    expect(stored('File copies')).toBe('none');
+    expect(stored('Preferences')).toMatch(/^language, theme/);
   });
 
   it('asks before erasing everything, and says when it is done', async () => {
@@ -79,15 +89,15 @@ describe('SettingsPage', () => {
     const onErase = vi.fn();
     renderSettings(onErase);
 
-    await user.click(screen.getByRole('button', { name: 'Tout effacer' }));
+    await user.click(screen.getByRole('button', { name: 'Erase everything' }));
 
     expect(onErase).not.toHaveBeenCalled();
-    const confirm = screen.getByRole('group', { name: 'Confirmer l’effacement' });
-    await user.click(within(confirm).getByRole('button', { name: 'Oui, tout effacer' }));
+    const confirm = screen.getByRole('group', { name: 'Confirm erasing' });
+    await user.click(within(confirm).getByRole('button', { name: 'Yes, erase everything' }));
 
     expect(onErase).toHaveBeenCalledOnce();
-    expect(screen.getByRole('status')).toHaveTextContent('Tout est effacé.');
-    expect(screen.getByRole('button', { name: 'Tout effacer' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Everything is erased.');
+    expect(screen.getByRole('button', { name: 'Erase everything' })).toBeInTheDocument();
   });
 
   it('erases nothing when the user cancels', async () => {
@@ -95,10 +105,20 @@ describe('SettingsPage', () => {
     const onErase = vi.fn();
     renderSettings(onErase);
 
-    await user.click(screen.getByRole('button', { name: 'Tout effacer' }));
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Erase everything' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onErase).not.toHaveBeenCalled();
-    expect(screen.queryByRole('group', { name: 'Confirmer l’effacement' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Confirm erasing' })).not.toBeInTheDocument();
+  });
+
+  it('speaks French, with French plurals, when the page is in French', () => {
+    renderSettings(undefined, 'fr');
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Paramètres' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Fichiers récents' })).toBeChecked();
+    expect(stored('Favoris')).toBe('0 outil');
+    expect(stored('Copies de fichiers')).toBe('aucune');
+    expect(screen.getByRole('button', { name: 'Tout effacer' })).toBeInTheDocument();
   });
 });

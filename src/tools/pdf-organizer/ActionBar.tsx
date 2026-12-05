@@ -1,9 +1,29 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
+import { defineMessages, useMessages } from '../../app/i18n/translations';
 import { Icon } from '../../ui/icons';
 
+const messages = defineMessages({
+  en: {
+    undo: 'Undo',
+    redo: 'Redo',
+    split: 'Split into several files',
+    rename: 'Rename',
+    newName: 'Name of the new PDF',
+    moreOptions: 'More options',
+  },
+  fr: {
+    undo: 'Annuler',
+    redo: 'Rétablir',
+    split: 'Découper en plusieurs fichiers',
+    rename: 'Renommer',
+    newName: 'Nom du nouveau PDF',
+    moreOptions: 'Plus d’options',
+  },
+});
+
 interface ActionBarProps {
-  /** "15 pages, environ 2,1 Mo". */
+  /** "15 pages, about 2.1 MB". */
   readonly summary: string;
   readonly fileName: string;
   readonly onRename: (name: string) => void;
@@ -11,9 +31,9 @@ interface ActionBarProps {
   readonly canRedo: boolean;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
-  /** Content of the "Plus d'options" panel. */
+  /** Content of the "More options" panel. */
   readonly options: ReactNode;
-  /** "Découper en plusieurs fichiers": opens or closes the split choices (D-039). */
+  /** "Split into several files": opens or closes the split choices (D-039). */
   readonly splitting: boolean;
   readonly onToggleSplit: () => void;
   readonly primaryLabel: string;
@@ -25,6 +45,7 @@ interface ActionBarProps {
 
 /** The bar fixed at the bottom of the organiser: what will be saved, and the save button. */
 export function ActionBar(props: ActionBarProps): React.JSX.Element {
+  const t = useMessages(messages);
   return (
     <div className="action-bar">
       <div className="action-bar-inner">
@@ -36,7 +57,7 @@ export function ActionBar(props: ActionBarProps): React.JSX.Element {
           <button
             type="button"
             className="icon-button"
-            aria-label="Annuler"
+            aria-label={t.undo}
             disabled={!props.canUndo}
             onClick={props.onUndo}
           >
@@ -45,7 +66,7 @@ export function ActionBar(props: ActionBarProps): React.JSX.Element {
           <button
             type="button"
             className="icon-button"
-            aria-label="Rétablir"
+            aria-label={t.redo}
             disabled={!props.canRedo}
             onClick={props.onRedo}
           >
@@ -60,7 +81,7 @@ export function ActionBar(props: ActionBarProps): React.JSX.Element {
           onClick={props.onToggleSplit}
         >
           <Icon name="scissors" size={17} />
-          Découper en plusieurs fichiers
+          {t.split}
         </button>
         <button
           type={props.primaryForm === undefined ? 'button' : 'submit'}
@@ -79,7 +100,7 @@ export function ActionBar(props: ActionBarProps): React.JSX.Element {
   );
 }
 
-/** The name of the new PDF, and a "Renommer" link that turns it into a field. */
+/** The name of the new PDF, and a "Rename" link that turns it into a field. */
 function FileName({
   name,
   onRename,
@@ -87,6 +108,7 @@ function FileName({
   readonly name: string;
   readonly onRename: (name: string) => void;
 }): React.JSX.Element {
+  const t = useMessages(messages);
   const fieldId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -103,7 +125,7 @@ function FileName({
             setEditing(true);
           }}
         >
-          Renommer
+          {t.rename}
         </button>
       </span>
     );
@@ -117,13 +139,13 @@ function FileName({
   return (
     <span className="action-bar-name">
       <label htmlFor={fieldId} className="visually-hidden">
-        Nom du nouveau PDF
+        {t.newName}
       </label>
       <input
         id={fieldId}
         type="text"
         value={draft}
-        // Opened on purpose by "Renommer": the field takes the focus at once.
+        // Opened on purpose by "Rename": the field takes the focus at once.
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus
         onChange={(event) => {
@@ -147,8 +169,9 @@ function FileName({
   );
 }
 
-/** "Plus d'options": a panel that opens above the bar, closed by Escape or a click elsewhere. */
+/** "More options": a panel that opens above the bar, closed by Escape or a click elsewhere. */
 function MoreOptions({ children }: { readonly children: ReactNode }): React.JSX.Element {
+  const t = useMessages(messages);
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLSpanElement>(null);
@@ -189,7 +212,7 @@ function MoreOptions({ children }: { readonly children: ReactNode }): React.JSX.
           setOpen(!open);
         }}
       >
-        Plus d’options
+        {t.moreOptions}
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} />
       </button>
       <div id={panelId} className="more-options-panel" hidden={!open}>

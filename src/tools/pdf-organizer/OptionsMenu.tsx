@@ -1,6 +1,30 @@
 import type { ReactNode } from 'react';
 
+import { defineMessages, useMessages } from '../../app/i18n/translations';
 import type { PdfOrganizerSession } from './PdfOrganizerSession';
+
+const messages = defineMessages({
+  en: {
+    selection: 'Selection',
+    selectAll: 'Select all',
+    deselectAll: 'Deselect all',
+    allPages: 'All pages',
+    reverse: 'Reverse the order',
+    keepOdd: 'Keep odd pages',
+    keepEven: 'Keep even pages',
+    clearPages: 'Empty the new PDF',
+  },
+  fr: {
+    selection: 'Sélection',
+    selectAll: 'Tout sélectionner',
+    deselectAll: 'Tout désélectionner',
+    allPages: 'Toutes les pages',
+    reverse: 'Inverser l’ordre',
+    keepOdd: 'Garder les pages impaires',
+    keepEven: 'Garder les pages paires',
+    clearPages: 'Vider le nouveau PDF',
+  },
+});
 
 interface OptionsMenuProps {
   readonly session: PdfOrganizerSession;
@@ -9,7 +33,7 @@ interface OptionsMenuProps {
 }
 
 /**
- * The less frequent actions, behind "Plus d'options" (D-038). Selecting by number, keeping
+ * The less frequent actions, behind "More options" (D-038). Selecting by number, keeping
  * or removing a selection and splitting are on the page itself (D-039).
  */
 export function OptionsMenu({
@@ -17,17 +41,18 @@ export function OptionsMenu({
   hasSelection,
   hasPages,
 }: OptionsMenuProps): React.JSX.Element {
+  const t = useMessages(messages);
   return (
     <div className="options-menu">
-      <section aria-label="Sélection" className="options-group">
-        <h3>Sélection</h3>
+      <section aria-label={t.selection} className="options-group">
+        <h3>{t.selection}</h3>
         <div className="options-buttons">
           <MenuButton
             onClick={() => {
               session.selectAll();
             }}
           >
-            Tout sélectionner
+            {t.selectAll}
           </MenuButton>
           <MenuButton
             disabled={!hasSelection}
@@ -35,34 +60,34 @@ export function OptionsMenu({
               session.clearSelection();
             }}
           >
-            Tout désélectionner
+            {t.deselectAll}
           </MenuButton>
         </div>
       </section>
 
-      <section aria-label="Toutes les pages" className="options-group">
-        <h3>Toutes les pages</h3>
+      <section aria-label={t.allPages} className="options-group">
+        <h3>{t.allPages}</h3>
         <div className="options-buttons">
           <MenuButton
             onClick={() => {
               session.reverse();
             }}
           >
-            Inverser l’ordre
+            {t.reverse}
           </MenuButton>
           <MenuButton
             onClick={() => {
               session.keepOdd();
             }}
           >
-            Garder les pages impaires
+            {t.keepOdd}
           </MenuButton>
           <MenuButton
             onClick={() => {
               session.keepEven();
             }}
           >
-            Garder les pages paires
+            {t.keepEven}
           </MenuButton>
           <MenuButton
             disabled={!hasPages}
@@ -70,7 +95,7 @@ export function OptionsMenu({
               session.clearPages();
             }}
           >
-            Vider le nouveau PDF
+            {t.clearPages}
           </MenuButton>
         </div>
       </section>
