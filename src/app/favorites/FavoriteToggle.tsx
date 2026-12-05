@@ -5,10 +5,10 @@ interface FavoriteToggleProps {
   readonly toolId: string;
   readonly toolName: string;
   /**
-   * `page`: star and label next to a tool's title. `tile`: star alone in the corner of a
-   * tile, whose label names the tool since several tiles sit side by side.
+   * `band`: star and label on the dark band of a tool page. `tile`: star alone in the
+   * corner of a tile, whose label names the tool since several tiles sit side by side.
    */
-  readonly variant: 'page' | 'tile';
+  readonly variant: 'band' | 'tile';
 }
 
 /** Adds a tool to the favourites or removes it. Renders nothing outside the app. */
@@ -41,12 +41,12 @@ export function FavoriteToggle({
   return (
     <button
       type="button"
-      className="button favorite-toggle favorite-toggle-page"
+      className="favorite-toggle favorite-toggle-band"
       aria-pressed={isFavorite}
       onClick={toggle}
     >
       <Icon name="star" size={18} />
-      {isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+      {isFavorite ? 'Dans tes favoris' : 'Ajouter aux favoris'}
     </button>
   );
 }

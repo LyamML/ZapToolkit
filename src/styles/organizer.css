@@ -1,0 +1,1053 @@
+/*
+ * PDF organiser (D-033 point 5, D-035): dark band, files on the left, the new PDF on the
+ * right, a bar fixed at the bottom. Sizes follow the "Organiseur PDF" mockup at 1280 px.
+ * Colours come only from tokens.css.
+ */
+
+.organizer {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Band under the site header: breadcrumb, title, favourite, tabs. */
+.tool-band {
+  position: relative;
+  overflow: hidden;
+  background: var(--zap-header-bg);
+  color: var(--zap-header-ink);
+}
+
+.tool-band-bolt {
+  position: absolute;
+  top: -40px;
+  right: 120px;
+  width: 200px;
+  opacity: 0.07;
+}
+
+.tool-band-bolt path {
+  fill: var(--zap-header-accent);
+}
+
+.tool-band-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 18px 32px 0;
+}
+
+.tool-band-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--zap-header-soft);
+  font-size: 14px;
+}
+
+.tool-band-breadcrumb a {
+  color: var(--zap-header-soft);
+}
+
+.tool-band-breadcrumb a:hover {
+  color: var(--zap-header-strong);
+}
+
+.tool-band-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.tool-band-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--zap-band-coral);
+  color: var(--zap-band-coral-ink);
+}
+
+.tool-band-title h1 {
+  color: var(--zap-header-strong);
+  font-size: 34px;
+}
+
+.tool-band-title p {
+  margin: 0;
+  color: var(--zap-header-soft);
+}
+
+.favorite-toggle-band {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--zap-radius-sm);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--zap-header-line);
+  color: var(--zap-header-ink);
+  font: 600 15px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.favorite-toggle-band[aria-pressed='true'] {
+  background: var(--zap-header-tint);
+  box-shadow: none;
+  color: var(--zap-header-accent);
+}
+
+.favorite-toggle-band:hover {
+  box-shadow: inset 0 0 0 1px var(--zap-header-soft);
+}
+
+.favorite-toggle-band:focus-visible,
+.tool-band a:focus-visible {
+  outline: 2px solid var(--zap-header-ink);
+  outline-offset: 2px;
+}
+
+.tool-band-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+
+.tool-band-tabs a {
+  padding: 12px 4px;
+  color: var(--zap-header-soft);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tool-band-tabs a:hover {
+  color: var(--zap-header-strong);
+}
+
+.tool-band-tabs a[aria-current='page'] {
+  color: var(--zap-header-strong);
+  font-weight: 700;
+  box-shadow: inset 0 -4px 0 var(--zap-accent);
+}
+
+/* Messages: what is happening, what went wrong. */
+.organizer-messages {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.organizer-status {
+  margin: 16px 0 0;
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+.organizer-status:empty {
+  display: none;
+}
+
+.organizer-errors {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--zap-ink);
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-surface);
+}
+
+.organizer-errors ul {
+  margin: 0;
+  padding-left: 1rem;
+}
+
+/* Work area: files on the left, the new PDF on the right. */
+.organizer-work {
+  display: grid;
+  grid-template-columns: 400px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 32px;
+}
+
+.organizer-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.source-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.source-panel-title {
+  margin: 0;
+  color: var(--zap-muted);
+  font: 700 15px/1.5 var(--zap-font-body);
+}
+
+.source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+}
+
+.source-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.source-badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.source-card-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.source-card-name strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.source-card-name span {
+  color: var(--zap-muted);
+  font-size: 12px;
+}
+
+.source-card-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--zap-muted);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+}
+
+.icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.source-pages {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: grab;
+}
+
+.source-page.is-unused {
+  opacity: 0.35;
+}
+
+.source-page-sheet {
+  display: flex;
+  border-radius: 3px;
+  background: var(--zap-paper);
+  box-shadow: 0 1px 2px rgb(28 26 20 / 15%);
+}
+
+.source-page-sheet .thumbnail canvas {
+  width: 40px;
+  height: auto;
+  max-height: 57px;
+  box-shadow: none;
+}
+
+.source-page-sheet .thumbnail:not(.is-drawn) canvas {
+  width: 40px;
+  height: 57px;
+  background: var(--zap-paper);
+}
+
+.source-page-sheet .thumbnail-number {
+  display: none;
+}
+
+.source-page-number {
+  color: var(--zap-muted);
+  font-size: 11px;
+}
+
+.source-card-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.source-choose {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.source-choose-row,
+.options-range-row {
+  display: flex;
+  gap: 8px;
+}
+
+.source-choose input,
+.options-range input,
+.action-bar-name input,
+.split-form .field input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.source-choose input,
+.options-range input {
+  width: 9rem;
+}
+
+/* Buttons of the organiser: soft (tinted), outlined, and the big yellow save button. */
+.soft-button,
+.outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 600 13px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.outline-button {
+  padding: 0 10px;
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+}
+
+.outline-button-large {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+}
+
+.soft-button:hover:not(:disabled) {
+  background: var(--zap-tint);
+}
+
+.outline-button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--zap-ink);
+}
+
+.soft-button:disabled,
+.outline-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Where PDF files come in: a yellow block with its corner cut off. */
+.pdf-drop {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  cursor: pointer;
+}
+
+.pdf-drop-compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  height: 96px;
+  padding: 0 20px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+
+.pdf-drop-large {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 14px;
+  height: 320px;
+  padding: 32px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 44px), calc(100% - 44px) 100%, 0 100%);
+}
+
+.pdf-drop.is-dragging {
+  box-shadow: inset 0 0 0 4px var(--zap-on-accent);
+}
+
+.pdf-drop.is-disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* The cut corner would clip an outer ring: draw it inside. */
+.pdf-drop:has(input:focus-visible) {
+  outline: 3px solid var(--zap-on-accent);
+  outline-offset: -8px;
+}
+
+.pdf-drop-bolt {
+  position: absolute;
+  opacity: 0.14;
+}
+
+.pdf-drop-bolt path {
+  fill: var(--zap-on-accent);
+}
+
+.pdf-drop-compact .pdf-drop-bolt {
+  top: -14px;
+  right: 16px;
+  width: 60px;
+}
+
+.pdf-drop-large .pdf-drop-bolt {
+  top: -30px;
+  right: 40px;
+  width: 180px;
+}
+
+.pdf-drop-icon {
+  display: flex;
+  flex: none;
+}
+
+.pdf-drop-large .pdf-drop-icon {
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--zap-on-accent);
+  color: var(--zap-accent);
+}
+
+.pdf-drop-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-drop-compact .pdf-drop-text strong {
+  font-size: 16px;
+}
+
+.pdf-drop-compact .pdf-drop-text span {
+  font-size: 13px;
+}
+
+.pdf-drop-large .pdf-drop-text strong {
+  font: 800 30px/1.1 var(--zap-font-display);
+}
+
+.pdf-drop-large .pdf-drop-text span {
+  font-size: 16px;
+}
+
+.privacy-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.privacy-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Empty screen: no file yet. */
+.organizer-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 32px;
+}
+
+.organizer-empty-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+/* The new PDF. */
+.output-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.output-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.output-panel-head h2 {
+  font-size: 22px;
+}
+
+.output-selected {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--zap-tint);
+  font-size: 14px;
+}
+
+.output-selected-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.output-hint {
+  margin-left: auto;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.output-split {
+  padding: 16px;
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-bg);
+}
+
+.output-empty {
+  padding: 32px;
+  border: 2px dashed var(--zap-line-strong);
+  border-radius: var(--zap-radius-md);
+  color: var(--zap-muted);
+}
+
+.output-empty p {
+  margin: 0;
+}
+
+.output-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 24px 12px;
+  margin: 0;
+  padding: 8px 4px;
+  list-style: none;
+}
+
+/* One page: a white sheet, its number in a dark pill, its tools on hover or focus. */
+.output-page {
+  position: relative;
+  justify-self: center;
+  width: 104px;
+  height: 150px;
+  cursor: grab;
+}
+
+.output-page.is-sideways {
+  width: 150px;
+}
+
+.output-page-sheet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: var(--zap-paper);
+  box-shadow: 0 1px 3px rgb(28 26 20 / 14%);
+  cursor: pointer;
+  transition: box-shadow 0.12s;
+}
+
+.output-page:hover .output-page-sheet {
+  box-shadow: 0 10px 22px rgb(28 26 20 / 18%);
+}
+
+.output-page.is-selected .output-page-sheet {
+  box-shadow: 0 0 0 3px var(--zap-ink);
+}
+
+.output-page-sheet:focus-visible {
+  outline: 3px solid var(--zap-focus);
+  outline-offset: 4px;
+}
+
+.output-page-turn {
+  display: grid;
+  place-items: center;
+  transition: transform 150ms ease;
+}
+
+.output-page-turn.rotate-90 {
+  transform: rotate(90deg);
+}
+
+.output-page-turn.rotate-180 {
+  transform: rotate(180deg);
+}
+
+.output-page-turn.rotate-270 {
+  transform: rotate(270deg);
+}
+
+.output-page-turn .thumbnail canvas {
+  display: block;
+  width: auto;
+  max-width: 104px;
+  height: auto;
+  max-height: 147px;
+  box-shadow: none;
+}
+
+.output-page-turn .thumbnail:not(.is-drawn) canvas {
+  width: 104px;
+  height: 147px;
+  background: var(--zap-paper);
+}
+
+.output-page-number {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--zap-header-bg);
+  color: var(--zap-header-strong);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.output-page.is-selected .output-page-number {
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+.output-page-tools {
+  position: absolute;
+  top: 10px;
+  right: -8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--zap-header-bg);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.output-page:hover .output-page-tools,
+.output-page:focus-within .output-page-tools {
+  opacity: 1;
+}
+
+.output-page-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--zap-header-strong);
+  cursor: pointer;
+}
+
+.output-page-tools button:hover {
+  background: rgb(255 255 255 / 14%);
+}
+
+.output-page-tools button:focus-visible {
+  outline: 2px solid var(--zap-header-accent);
+  outline-offset: -2px;
+}
+
+.output-drop-here {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 104px;
+  height: 150px;
+  padding: 8px;
+  border: 2px dashed var(--zap-ink);
+  border-radius: 6px;
+  background: var(--zap-tint);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Thumbnail drawn by pdf.js; a number while it waits. */
+.thumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.thumbnail canvas {
+  display: block;
+}
+
+.thumbnail-number {
+  position: absolute;
+  color: var(--zap-muted);
+  font-weight: 600;
+}
+
+/* Split form: in "Plus d'options", or on the page for "Découper". */
+.split-form {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.split-form fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.split-form legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--zap-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--zap-ink);
+  border-width: 2px;
+}
+
+/* Bar fixed at the bottom of the screen while the organiser is in view. */
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  border-top: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  box-shadow: 0 -8px 24px rgb(28 26 20 / 6%);
+}
+
+.action-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 12px 32px;
+}
+
+.action-bar-summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.action-bar-summary strong {
+  font-size: 18px;
+}
+
+.action-bar-name {
+  color: var(--zap-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.action-bar-name input {
+  min-height: 32px;
+  margin-right: 2px;
+}
+
+.action-bar-history {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.action-bar-history .icon-button {
+  width: 44px;
+  height: 44px;
+  color: var(--zap-ink);
+}
+
+.save-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font: 600 16px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.save-button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.save-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.save-button-bolt {
+  width: 13px;
+  height: 23px;
+}
+
+.save-button-bolt path {
+  fill: var(--zap-on-accent);
+}
+
+.more-options {
+  position: relative;
+}
+
+.more-options-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 10;
+  width: min(440px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-dialog);
+}
+
+.more-options-panel[hidden] {
+  display: none;
+}
+
+.options-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.options-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.options-group h3 {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.options-range {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.options-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.organizer-help {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 8px 32px 32px;
+}
+
+/* Below 1000 px: the new PDF goes under the files. */
+@media (max-width: 1000px) {
+  .organizer-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .output-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .tool-band-inner,
+  .organizer-messages,
+  .organizer-work,
+  .organizer-empty,
+  .organizer-help,
+  .action-bar-inner {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .tool-band-title {
+    flex-wrap: wrap;
+  }
+
+  .tool-band-title h1 {
+    font-size: 28px;
+  }
+
+  .favorite-toggle-band {
+    margin-left: 0;
+  }
+
+  .tool-band-tabs {
+    flex-wrap: nowrap;
+    gap: 0 20px;
+    overflow-x: auto;
+  }
+
+  .tool-band-tabs a {
+    white-space: nowrap;
+  }
+
+  .output-panel {
+    padding: 16px;
+  }
+
+  .output-pages {
+    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  }
+
+  .pdf-drop-large {
+    height: 260px;
+  }
+
+  .save-button {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .output-page-turn,
+  .output-page-sheet,
+  .output-page-tools {
+    transition: none;
+  }
+}

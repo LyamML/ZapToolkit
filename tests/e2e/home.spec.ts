@@ -54,7 +54,7 @@ test('a tile opens its tool without reloading the page', async ({ page }) => {
   await pdf.getByRole('link', { name: 'Organiseur PDF' }).click();
 
   await expect(page).toHaveURL(/\/pdf\/organiser$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Organiser un PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeVisible();
 });
 
 test('a PDF dropped on the home page opens in the PDF organiser', async ({ page }) => {
@@ -127,7 +127,7 @@ test('Ctrl K, the arrows and Enter open a tool from the palette', async ({ page 
 
   await expect(page).toHaveURL(/\/pdf\/organiser$/);
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.getByRole('heading', { level: 1, name: 'Organiser un PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeVisible();
 });
 
 test('the palette keeps the focus inside while open', async ({ page }) => {

@@ -30,17 +30,26 @@ function watchNetwork(page: Page, baseURL: string | undefined): string[] {
 
 async function drop(page: Page, files: { name: string; buffer: Buffer }[]): Promise<void> {
   await page
-    .getByLabel(/Choisir des fichiers|Ajouter des fichiers/)
+    .getByLabel(/Dépose tes PDF ici|Ajouter des PDF/)
     .setInputFiles(files.map((file) => ({ ...file, mimeType: 'application/pdf' })));
 }
 
-test('merge two PDFs, rotate a page and download the result, all in the browser', async ({
+/** The pages of the new PDF: one toggle button each. */
+function pages(page: Page) {
+  return page.getByRole('button', { name: /^Page \d+ :/ });
+}
+
+test('merge two PDFs, rotate and copy a page, and save the result, all in the browser', async ({
   page,
   baseURL,
 }) => {
   const unexpected = watchNetwork(page, baseURL);
   await page.goto('/pdf/fusionner');
-  await expect(page.getByRole('heading', { level: 1, name: 'Fusionner des PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Organiseur PDF' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Fusionner' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 
   await drop(page, [
     { name: 'devis.pdf', buffer: await makePdf(2, 200) },
@@ -48,18 +57,27 @@ test('merge two PDFs, rotate a page and download the result, all in the browser'
   ]);
 
   await expect(page.getByText('2 fichiers ajoutés.')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^Page \d+/ })).toHaveCount(3);
+  await expect(pages(page)).toHaveCount(3);
   // pdf.js drew the previews (only those on screen: the others wait until scrolled to).
-  await page.locator('.page-card').first().scrollIntoViewIfNeeded();
-  await expect(page.locator('.thumbnail.is-drawn').first()).toBeVisible();
+  await expect(page.locator('.output-page .thumbnail.is-drawn').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Monter annexe.pdf' }).click();
-  await page.getByRole('checkbox', { name: 'Page 1 : page 1 de annexe.pdf' }).check();
-  await page.getByRole('button', { name: 'Pivoter à droite' }).click();
-  await expect(page.getByRole('checkbox', { name: /pivotée de 90°/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Page 1 : page 1 de annexe.pdf' }).click();
+  await page
+    .getByRole('group', { name: 'Pages sélectionnées' })
+    .getByRole('button', { name: 'Pivoter' })
+    .click();
+  await expect(page.getByRole('button', { name: /pivotée de 90°/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // The tools of a page show on hover.
+  await page.getByRole('button', { name: 'Page 3 : page 2 de devis.pdf' }).hover();
+  await page.getByRole('button', { name: 'Dupliquer la page 3' }).click();
+  await expect(pages(page)).toHaveCount(4);
 
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Télécharger le PDF fusionné' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le PDF de 4 pages' }).click();
   const download = await downloading;
 
   expect(download.suggestedFilename()).toBe('annexe-fusionne.pdf');
@@ -68,27 +86,62 @@ test('merge two PDFs, rotate a page and download the result, all in the browser'
     [400, 90],
     [200, 0],
     [201, 0],
+    [201, 0],
   ]);
   await expect(page.getByRole('status')).toHaveText('C’est prêt : annexe-fusionne.pdf');
   expect(unexpected).toEqual([]);
 });
 
+test('drag a page of a file into the new PDF', async ({ page, isMobile }) => {
+  test.skip(
+    isMobile,
+    'Drag and drop is a mouse shortcut; on a phone, « Choisir des pages » does it.',
+  );
+  await page.goto('/pdf/organiser');
+  await drop(page, [{ name: 'rapport.pdf', buffer: await makePdf(3, 100) }]);
+  await page.getByRole('button', { name: 'Retirer la page 3' }).click({ force: true });
+  await expect(pages(page)).toHaveCount(2);
+
+  const sourcePage = page
+    .getByRole('list', { name: 'Pages de rapport.pdf' })
+    .getByRole('listitem')
+    .nth(2);
+  await sourcePage.dragTo(page.getByRole('button', { name: 'Page 1 : page 1 d’origine' }), {
+    targetPosition: { x: 10, y: 60 },
+  });
+
+  await expect(page.getByRole('button', { name: 'Page 1 : page 3 d’origine' })).toBeVisible();
+  await expect(pages(page)).toHaveCount(3);
+});
+
 test('split a PDF by ranges into a ZIP', async ({ page }) => {
   await page.goto('/pdf/decouper');
   await drop(page, [{ name: 'rapport.pdf', buffer: await makePdf(5, 100) }]);
-  await expect(page.getByRole('checkbox', { name: /^Page \d+/ })).toHaveCount(5);
+  await expect(pages(page)).toHaveCount(5);
 
   await page.getByLabel('Plages', { exact: true }).fill('1-2, 3-');
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Télécharger les parties' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les parties' }).click();
 
   expect((await downloading).suggestedFilename()).toBe('rapport-decoupe.zip');
+});
+
+test('the tabs keep the loaded files', async ({ page }) => {
+  await page.goto('/pdf/organiser');
+  await drop(page, [{ name: 'rapport.pdf', buffer: await makePdf(2, 100) }]);
+  await expect(pages(page)).toHaveCount(2);
+
+  await page.getByRole('link', { name: 'Extraire des pages' }).click();
+
+  await expect(page).toHaveURL(/\/pdf\/extraire$/);
+  await expect(pages(page)).toHaveCount(2);
+  await expect(page.getByText('rapport-extrait.pdf')).toBeVisible();
 });
 
 test('refuses a file that is not a PDF, with a clear message', async ({ page }) => {
   await page.goto('/pdf/organiser');
 
-  await page.getByLabel('Choisir des fichiers').setInputFiles({
+  await page.getByLabel(/Dépose tes PDF ici/).setInputFiles({
     name: 'photo.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -100,7 +153,7 @@ test('refuses a file that is not a PDF, with a clear message', async ({ page }) 
 test('the example loads from the site itself', async ({ page }) => {
   await page.goto('/pdf/extraire');
 
-  await page.getByRole('button', { name: 'Essayer avec un exemple' }).click();
+  await page.getByRole('button', { name: 'Essayer avec un exemple' }).first().click();
 
-  await expect(page.getByRole('checkbox', { name: /^Page \d+/ })).toHaveCount(6);
+  await expect(pages(page)).toHaveCount(6);
 });

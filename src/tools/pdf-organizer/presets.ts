@@ -1,64 +1,72 @@
-/** What changes from one entry point of the organiser to another (D-025, D-027). */
+/** What changes from one entry point of the organiser to another (D-025, D-027, D-035). */
 export interface OrganizerPreset {
+  /** Name of the entry point in the tabs under the title. */
+  readonly tabLabel: string;
   /** Added to the output file name: "devis-fusionne.pdf". */
   readonly suffix: string;
-  readonly downloadLabel: string;
   readonly steps: readonly string[];
-  /** The split panel is the main action. */
+  /** The split form is shown on the page and drives the main button. */
   readonly splitFirst: boolean;
+  /** "Garder" next to the actions on the selected pages (extract). */
+  readonly keepSelection: boolean;
 }
 
-const DOWNLOAD = 'Télécharger le PDF';
+const SAVE_STEP = 'Clique sur « Enregistrer » : le PDF est créé dans ton navigateur.';
 
 export const PRESETS = {
   organize: {
+    tabLabel: 'Tout organiser',
     suffix: 'organise',
-    downloadLabel: DOWNLOAD,
     splitFirst: false,
+    keepSelection: false,
     steps: [
       'Dépose un ou plusieurs PDF.',
-      'Réorganise les pages : glisse-les, ou coche-les puis utilise les boutons.',
-      'Télécharge le résultat.',
+      'Compose ton nouveau PDF : glisse les pages, clique pour les choisir, ou utilise les boutons qui apparaissent sur une page.',
+      SAVE_STEP,
     ],
   },
   merge: {
+    tabLabel: 'Fusionner',
     suffix: 'fusionne',
-    downloadLabel: 'Télécharger le PDF fusionné',
     splitFirst: false,
+    keepSelection: false,
     steps: [
       'Dépose les PDF à réunir.',
-      'Range les fichiers dans l’ordre voulu, ou déplace des pages une à une.',
-      'Télécharge le PDF fusionné.',
+      'Range les fichiers avec leurs flèches, ou glisse les pages une à une.',
+      SAVE_STEP,
     ],
   },
   split: {
+    tabLabel: 'Découper',
     suffix: 'organise',
-    downloadLabel: DOWNLOAD,
     splitFirst: true,
+    keepSelection: false,
     steps: [
       'Dépose le PDF à découper.',
       'Choisis comment le découper : par plages, toutes les N pages ou page par page.',
-      'Télécharge les parties : un PDF s’il n’y en a qu’une, un ZIP sinon.',
+      'Clique sur « Enregistrer les parties » : un PDF s’il n’y en a qu’une, un ZIP sinon.',
     ],
   },
   extract: {
+    tabLabel: 'Extraire des pages',
     suffix: 'extrait',
-    downloadLabel: DOWNLOAD,
     splitFirst: false,
+    keepSelection: true,
     steps: [
       'Dépose le PDF.',
-      'Coche les pages à garder, ou tape leurs numéros (1-3, 7).',
-      'Clique sur « Garder la sélection », puis télécharge.',
+      'Clique sur les pages à garder, ou tape leurs numéros dans « Plus d’options ».',
+      'Clique sur « Garder », puis sur « Enregistrer ».',
     ],
   },
   delete: {
+    tabLabel: 'Retirer des pages',
     suffix: 'organise',
-    downloadLabel: DOWNLOAD,
     splitFirst: false,
+    keepSelection: false,
     steps: [
       'Dépose le PDF.',
-      'Coche les pages à retirer, ou tape leurs numéros (1-3, 7).',
-      'Clique sur « Retirer la sélection », puis télécharge.',
+      'Clique sur les pages en trop, puis sur « Retirer » ; ou utilise la corbeille d’une page.',
+      SAVE_STEP,
     ],
   },
 } as const satisfies Readonly<Record<string, OrganizerPreset>>;
