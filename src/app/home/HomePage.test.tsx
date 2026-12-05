@@ -9,8 +9,6 @@ import { HomePage } from './HomePage';
 function renderHome(
   options: {
     favorites?: FavoritesStore;
-    query?: string;
-    family?: string;
     onFiles?: (files: File[]) => string | undefined;
   } = {},
 ): void {
@@ -20,8 +18,6 @@ function renderHome(
       <HomePage
         catalog={siteCatalog}
         favorites={favorites}
-        query={options.query ?? ''}
-        family={options.family ?? null}
         onFiles={options.onFiles ?? (() => undefined)}
       />
     </FavoritesContext>,
@@ -136,15 +132,11 @@ describe('HomePage', () => {
   });
 
   describe('all tools', () => {
-    it('offers a shortcut to each family', () => {
+    it('lists the families one after the other, with no filter (D-033)', () => {
       renderHome();
-      const families = screen.getByRole('navigation', { name: 'Familles' });
 
-      expect(within(families).getAllByRole('link')).toHaveLength(15);
-      expect(within(families).getByRole('link', { name: 'PDF' })).toHaveAttribute(
-        'href',
-        '/?famille=pdf',
-      );
+      expect(screen.queryByRole('navigation', { name: 'Familles' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('region')).toHaveLength(1 + 14);
     });
 
     it('ends each family with a tile to all its tools', () => {
@@ -153,7 +145,7 @@ describe('HomePage', () => {
       const links = within(pdf).getAllByRole('link');
 
       expect(links.at(-1)).toHaveTextContent('+8Voir les 13 outils PDF →');
-      expect(links.at(-1)).toHaveAttribute('href', '/?famille=pdf');
+      expect(links.at(-1)).toHaveAttribute('href', '/pdf');
     });
 
     it('links a built tool, with a star to add it to the favourites', () => {
@@ -179,40 +171,11 @@ describe('HomePage', () => {
       expect(within(pdf).queryByRole('button', { name: /Tamponner/ })).not.toBeInTheDocument();
     });
 
-    it('shows every tool of one family when asked', () => {
-      renderHome({ family: 'pdf' });
-
-      // The list of all tools, then the one family.
-      expect(screen.getAllByRole('region')).toHaveLength(2);
-      expect(screen.getByText('Signer un PDF')).toBeInTheDocument();
-      expect(screen.queryByText(/Voir les/)).not.toBeInTheDocument();
-    });
-
-    it('shows all families when the family asked for is unknown', () => {
-      renderHome({ family: 'nope' });
-
-      expect(screen.getAllByRole('region')).toHaveLength(1 + 14);
-    });
-
     it('shows no such tile when the home page already lists them all', () => {
       renderHome();
       const social = screen.getByRole('region', { name: 'Réseaux sociaux' });
 
       expect(within(social).queryByText(/Voir les/)).not.toBeInTheDocument();
-    });
-
-    it('keeps only the matching tools while searching', () => {
-      renderHome({ query: 'json' });
-
-      expect(screen.getByText('Atelier JSON')).toBeInTheDocument();
-      expect(screen.queryByText(/Voir les/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('region', { name: 'PDF' })).not.toBeInTheDocument();
-    });
-
-    it('says so when nothing matches', () => {
-      renderHome({ query: 'xyz' });
-
-      expect(screen.getByText('Aucun outil ne correspond à « xyz ».')).toBeInTheDocument();
     });
   });
 });

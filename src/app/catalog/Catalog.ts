@@ -17,6 +17,8 @@ export interface CatalogTool {
 
 export interface CatalogCategory {
   readonly id: string;
+  /** Address of the family's page, in French (D-030, D-033): `/pdf`, `/donnees`… */
+  readonly path: string;
   readonly name: string;
   readonly icon: IconName;
   readonly tint: Tint;
@@ -35,13 +37,18 @@ export interface CatalogEntry {
 export class Catalog {
   private readonly byId = new Map<string, CatalogEntry>();
   private readonly categoriesById = new Map<string, CatalogCategory>();
+  private readonly categoriesByPath = new Map<string, CatalogCategory>();
 
   constructor(readonly categories: readonly CatalogCategory[]) {
     for (const category of categories) {
       if (category.shownOnHome > category.tools.length) {
         throw new Error(`Category ${category.id} shows more tools than it has`);
       }
+      if (this.categoriesByPath.has(category.path)) {
+        throw new Error(`Two families share the address ${category.path}`);
+      }
       this.categoriesById.set(category.id, category);
+      this.categoriesByPath.set(category.path, category);
       for (const tool of category.tools) {
         if (this.byId.has(tool.id)) {
           throw new Error(`Tool ${tool.id} is listed twice`);
@@ -76,5 +83,10 @@ export class Catalog {
 
   findCategory(id: string): CatalogCategory | undefined {
     return this.categoriesById.get(id);
+  }
+
+  /** The family whose page lives at this address, if any. */
+  findCategoryByPath(path: string): CatalogCategory | undefined {
+    return this.categoriesByPath.get(path);
   }
 }

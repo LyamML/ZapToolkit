@@ -1,4 +1,5 @@
 import { toolRegistry } from '../../tools';
+import { SHORTCUTS_PATH } from '../shell/KeyboardShortcutsPage';
 import { Catalog } from './Catalog';
 import { catalog } from './catalogData';
 import { pdfCategory } from './testing';
@@ -29,6 +30,18 @@ describe('Catalog', () => {
     expect(small.findCategory('nope')).toBeUndefined();
   });
 
+  it('finds a family by the address of its page', () => {
+    expect(small.findCategoryByPath('/pdf')).toBe(pdf);
+    expect(small.findCategoryByPath('/pdf/organiser')).toBeUndefined();
+    expect(small.findCategoryByPath('/')).toBeUndefined();
+  });
+
+  it('refuses two families at the same address', () => {
+    const same = pdfCategory({ id: 'other', name: 'Autre', tools: [], shownOnHome: 0 });
+
+    expect(() => new Catalog([pdf, same])).toThrow(/\/pdf/);
+  });
+
   it('counts every tool', () => {
     expect(small.toolCount).toBe(4);
   });
@@ -38,7 +51,7 @@ describe('Catalog', () => {
   });
 
   it('refuses two tools with the same id', () => {
-    const twice = pdfCategory({ id: 'other', name: 'Autre' });
+    const twice = pdfCategory({ id: 'other', path: '/autre', name: 'Autre' });
 
     expect(() => new Catalog([pdf, twice])).toThrow(/pdf-organizer/);
   });
@@ -128,6 +141,34 @@ describe('the site catalogue', () => {
     ]);
 
     expect(names.filter((name) => name.includes("'"))).toEqual([]);
+  });
+
+  it('gives every family a page with a short French address (D-030)', () => {
+    const paths = catalog.categories.map((category) => category.path);
+
+    expect(paths).toEqual([
+      '/pdf',
+      '/images',
+      '/donnees',
+      '/texte',
+      '/developpeur',
+      '/design',
+      '/calculs',
+      '/dates-et-heures',
+      '/finances',
+      '/business',
+      '/pratique',
+      '/reseaux-sociaux',
+      '/audio-et-video',
+      '/fichiers-et-securite',
+    ]);
+  });
+
+  it('keeps family pages apart from tool pages and the other pages of the site', () => {
+    for (const category of catalog.categories) {
+      expect(toolRegistry.resolve(category.path), category.path).toBeUndefined();
+      expect(category.path).not.toBe(SHORTCUTS_PATH);
+    }
   });
 
   it('points every built tool to its real page, and lists every tool of the registry', () => {

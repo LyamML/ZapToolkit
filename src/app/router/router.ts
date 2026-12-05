@@ -23,13 +23,6 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, currentPath);
 }
 
-/** A parameter of the address (`?famille=pdf`), or null; updates on navigation. */
-export function useSearchParam(name: string): string | null {
-  return useSyncExternalStore(subscribe, () =>
-    new URLSearchParams(window.location.search).get(name),
-  );
-}
-
 export function navigate(path: string): void {
   window.history.pushState(null, '', path);
   window.scrollTo(0, 0);

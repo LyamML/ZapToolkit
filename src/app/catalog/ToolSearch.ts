@@ -1,10 +1,4 @@
-import type { Catalog, CatalogCategory, CatalogTool } from './Catalog';
-
-/** The tools of one family that match a search. */
-export interface ToolGroup {
-  readonly category: CatalogCategory;
-  readonly tools: readonly CatalogTool[];
-}
+import type { Catalog, CatalogEntry } from './Catalog';
 
 /** Lower case, without accents, dashes read as spaces: "Éditeur" and "jpg-to-png" become searchable. */
 function fold(text: string): string {
@@ -17,8 +11,11 @@ function fold(text: string): string {
     .trim();
 }
 
-interface IndexedTool {
-  readonly tool: CatalogTool;
+interface IndexedEntry {
+  readonly entry: CatalogEntry;
+  /** The tool's name alone, to rank name matches first. */
+  readonly name: string;
+  /** Name, aliases and family name. */
   readonly text: string;
 }
 
@@ -27,31 +24,32 @@ interface IndexedTool {
  * name. Every word of the query must appear; case and accents do not matter.
  */
 export class ToolSearch {
-  private readonly index: readonly { category: CatalogCategory; tools: IndexedTool[] }[];
+  private readonly index: readonly IndexedEntry[];
 
   constructor(catalog: Catalog) {
-    this.index = catalog.categories.map((category) => ({
-      category,
-      tools: category.tools.map((tool) => ({
-        tool,
+    this.index = catalog.categories.flatMap((category) =>
+      category.tools.map((tool) => ({
+        entry: { tool, category },
+        name: fold(tool.name),
         text: fold([category.name, tool.name, ...tool.aliases].join(' ')),
       })),
-    }));
+    );
   }
 
-  /** Matching tools grouped by family, in catalogue order; nothing for a blank query. */
-  search(query: string): readonly ToolGroup[] {
+  /**
+   * Matching tools, those whose name matches first, then catalogue order.
+   * Nothing for a blank query.
+   */
+  find(query: string): readonly CatalogEntry[] {
     const words = fold(query)
       .split(' ')
       .filter((word) => word !== '');
     if (words.length === 0) {
       return [];
     }
-    return this.index.flatMap(({ category, tools }) => {
-      const matches = tools
-        .filter(({ text }) => words.every((word) => text.includes(word)))
-        .map(({ tool }) => tool);
-      return matches.length > 0 ? [{ category, tools: matches }] : [];
-    });
+    const matches = this.index.filter(({ text }) => words.every((word) => text.includes(word)));
+    const byName = matches.filter(({ name }) => words.every((word) => name.includes(word)));
+    const others = matches.filter((match) => !byName.includes(match));
+    return [...byName, ...others].map(({ entry }) => entry);
   }
 }

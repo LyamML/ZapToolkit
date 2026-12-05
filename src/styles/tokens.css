@@ -19,8 +19,6 @@
   --zap-bg: light-dark(#faf8f1, #0e0f13);
   --zap-surface: light-dark(#ffffff, #181a20);
   --zap-focus: light-dark(#1c1a14, #f2f1ea);
-  /* Text on an ink surface (the selected family pill). */
-  --zap-on-ink: light-dark(#ffffff, #16140f);
 
   /* Family tints: icon squares and the "see all" tile of each category. */
   --zap-tint-coral: light-dark(#ffdcd2, #3a231d);
@@ -41,6 +39,8 @@
   /* Shadows: a lifted tile, a sheet of paper in the drop zone. */
   --zap-shadow-lift: 0 10px 24px light-dark(rgb(28 26 20 / 12%), rgb(0 0 0 / 45%));
   --zap-shadow-paper: 0 8px 20px rgb(28 26 20 / 18%);
+  --zap-shadow-dialog: 0 24px 64px rgb(28 26 20 / 35%);
+  --zap-backdrop: rgb(28 26 20 / 45%);
 
   --zap-radius-sm: 12px;
   --zap-radius-md: 16px;

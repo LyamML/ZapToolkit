@@ -27,6 +27,7 @@ function tool(
 export const catalog = new Catalog([
   {
     id: 'pdf',
+    path: '/pdf',
     name: 'PDF',
     icon: 'file',
     tint: 'coral',
@@ -36,7 +37,7 @@ export const catalog = new Catalog([
         'pdf-organizer',
         'Organiseur PDF',
         'organize',
-        'pdf-organizer pdf-merge pdf-split pdf-extract pdf-delete-pages pdf-delete-blank pdf-reorder pdf-rotate pdf-duplicate pdf-reverse pdf-extract-odd-even pdf-interleave',
+        'pdf-organizer fusionner-des-pdf decouper-un-pdf extraire-des-pages supprimer-des-pages reordonner pivoter pdf-merge pdf-split pdf-extract pdf-delete-pages pdf-delete-blank pdf-reorder pdf-rotate pdf-duplicate pdf-reverse pdf-extract-odd-even pdf-interleave',
         '/pdf/organiser',
       ),
       tool(
@@ -75,6 +76,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'images',
+    path: '/images',
     name: 'Images',
     icon: 'image',
     tint: 'blue',
@@ -166,6 +168,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'data',
+    path: '/donnees',
     name: 'Données',
     icon: 'table',
     tint: 'green',
@@ -211,6 +214,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'text',
+    path: '/texte',
     name: 'Texte',
     icon: 'type',
     tint: 'coral',
@@ -253,6 +257,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'dev',
+    path: '/developpeur',
     name: 'Développeur',
     icon: 'code',
     tint: 'green',
@@ -338,6 +343,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'design',
+    path: '/design',
     name: 'Design',
     icon: 'palette',
     tint: 'blue',
@@ -368,6 +374,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'calc',
+    path: '/calculs',
     name: 'Calculs',
     icon: 'calculator',
     tint: 'violet',
@@ -406,6 +413,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'dates',
+    path: '/dates-et-heures',
     name: 'Dates et heures',
     icon: 'calendar',
     tint: 'violet',
@@ -431,6 +439,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'money',
+    path: '/finances',
     name: 'Finances',
     icon: 'euro',
     tint: 'violet',
@@ -454,6 +463,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'business',
+    path: '/business',
     name: 'Business',
     icon: 'briefcase',
     tint: 'violet',
@@ -482,6 +492,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'daily',
+    path: '/pratique',
     name: 'Pratique',
     icon: 'qr',
     tint: 'yellow',
@@ -497,6 +508,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'social',
+    path: '/reseaux-sociaux',
     name: 'Réseaux sociaux',
     icon: 'chat',
     tint: 'blue',
@@ -519,6 +531,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'media',
+    path: '/audio-et-video',
     name: 'Audio et vidéo',
     icon: 'wave',
     tint: 'blue',
@@ -549,6 +562,7 @@ export const catalog = new Catalog([
   },
   {
     id: 'files',
+    path: '/fichiers-et-securite',
     name: 'Fichiers et sécurité',
     icon: 'lock',
     tint: 'green',

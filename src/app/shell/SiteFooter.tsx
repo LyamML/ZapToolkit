@@ -12,7 +12,7 @@ export function SiteFooter(): React.JSX.Element {
         <span className="site-footer-credit">
           <ZapIcon size={20} />
           <span>
-            Zap, une boîte à outils faite par <a href="https://lyamml.fr">LyamML</a>.
+            Zap, une boîte à outils faite par <a href="https://lyamml.fr">LyamML</a>
           </span>
         </span>
         <a href={REPOSITORY}>Code source (MIT)</a>

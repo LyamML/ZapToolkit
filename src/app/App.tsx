@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 
 import { toolRegistry } from '../tools';
 import type { Catalog } from './catalog/Catalog';
@@ -6,10 +6,12 @@ import { catalog as siteCatalog } from './catalog/catalogData';
 import { FavoritesContext } from './favorites/favoritesContext';
 import { FavoritesStore } from './favorites/FavoritesStore';
 import { fileHandoff as siteHandoff, toolPathFor, type FileHandoff } from './handoff/FileHandoff';
+import { CategoryPage } from './home/CategoryPage';
 import { HomePage } from './home/HomePage';
 import type { ToolRegistry } from './registry/ToolRegistry';
 import { Link } from './router/Link';
-import { navigate, usePathname, useSearchParam } from './router/router';
+import { navigate, usePathname } from './router/router';
+import { SearchPalette } from './search/SearchPalette';
 import {
   KeyboardShortcutsPage,
   SHORTCUTS_PATH,
@@ -49,42 +51,71 @@ export function App({
   handoff = siteHandoff,
 }: AppProps): React.JSX.Element {
   const pathname = usePathname();
-  const family = useSearchParam('famille');
   const main = useRef<HTMLElement>(null);
   const firstRender = useRef(true);
-  /** Set when typing in the search field leads back home: the field keeps the focus. */
-  const keepFocus = useRef(false);
+  /** Where the focus goes back when the search palette closes. */
+  const beforeSearch = useRef<Element | null>(null);
   const [favorites] = useState(() => favoritesStore ?? FavoritesStore.forBrowser());
   const [preference] = useState(() => themePreference ?? ThemePreference.forBrowser());
   const [theme, setTheme] = useState(() => preference.current());
-  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState<{ open: boolean; initialQuery: string }>({
+    open: false,
+    initialQuery: '',
+  });
   const match = registry.resolve(pathname);
+  const category = catalog.findCategoryByPath(pathname);
   const isHome = pathname === '/';
 
   useEffect(() => {
-    const title = match?.alias.title ?? (pathname === SHORTCUTS_PATH ? SHORTCUTS_TITLE : undefined);
+    const title =
+      match?.alias.title ??
+      category?.name ??
+      (pathname === SHORTCUTS_PATH ? SHORTCUTS_TITLE : undefined);
     document.title = title === undefined ? SITE_NAME : `${title} – ${SITE_NAME}`;
     if (match !== undefined) {
       favorites.touch(match.tool.id, new Date());
     }
-  }, [match, pathname, favorites]);
+  }, [match, category, pathname, favorites]);
 
   // After a navigation, move focus to the new page so screen readers announce it.
   useEffect(() => {
-    if (firstRender.current || keepFocus.current) {
+    if (firstRender.current) {
       firstRender.current = false;
-      keepFocus.current = false;
       return;
     }
     main.current?.focus();
   }, [pathname]);
 
-  function changeQuery(value: string): void {
-    setQuery(value);
-    if (!isHome) {
-      keepFocus.current = true;
-      navigate('/');
+  const openSearch = useCallback((initialQuery: string): void => {
+    if (beforeSearch.current !== null) {
+      return; // Already open.
     }
+    beforeSearch.current = document.activeElement ?? document.body;
+    setSearch({ open: true, initialQuery });
+  }, []);
+
+  // Give the focus back once the palette has left the page: while the modal window is
+  // open, the rest of the page is inert and the browser refuses to focus it.
+  useEffect(() => {
+    if (search.open || beforeSearch.current === null) {
+      return;
+    }
+    const target = beforeSearch.current;
+    beforeSearch.current = null;
+    if (target instanceof HTMLElement && target.isConnected) {
+      target.focus();
+    }
+  }, [search.open]);
+
+  function closeSearch(): void {
+    setSearch({ open: false, initialQuery: '' });
+  }
+
+  function openTool(path: string): void {
+    // The new page takes the focus: nothing to give back.
+    beforeSearch.current = null;
+    closeSearch();
+    navigate(path);
   }
 
   function toggleTheme(): void {
@@ -111,15 +142,9 @@ export function App({
       </Suspense>
     );
   } else if (isHome) {
-    content = (
-      <HomePage
-        catalog={catalog}
-        favorites={favorites}
-        query={query}
-        family={family}
-        onFiles={openFiles}
-      />
-    );
+    content = <HomePage catalog={catalog} favorites={favorites} onFiles={openFiles} />;
+  } else if (category !== undefined) {
+    content = <CategoryPage category={category} />;
   } else if (pathname === SHORTCUTS_PATH) {
     content = <KeyboardShortcutsPage />;
   } else {
@@ -131,16 +156,18 @@ export function App({
       <a className="skip-link" href="#contenu">
         Aller au contenu
       </a>
-      <SiteHeader
-        query={query}
-        onQueryChange={changeQuery}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
+      <SiteHeader onOpenSearch={openSearch} theme={theme} onToggleTheme={toggleTheme} />
       <main id="contenu" ref={main} tabIndex={-1}>
         {content}
       </main>
       <SiteFooter />
+      <SearchPalette
+        catalog={catalog}
+        open={search.open}
+        initialQuery={search.initialQuery}
+        onClose={closeSearch}
+        onOpenTool={openTool}
+      />
     </FavoritesContext>
   );
 }

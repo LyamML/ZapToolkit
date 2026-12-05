@@ -78,38 +78,35 @@
   max-width: 520px;
 }
 
-.site-search-icon {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  color: var(--zap-header-muted);
-}
-
-.site-search input {
+.site-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   height: 44px;
-  padding: 0 44px;
+  padding: 0 12px 0 14px;
   border: 1px solid var(--zap-header-line);
   border-radius: 12px;
   background: var(--zap-header-field);
-  color: var(--zap-header-ink);
-  font: inherit;
-  appearance: none;
-}
-
-.site-search input::placeholder {
   color: var(--zap-header-muted);
-  opacity: 1;
+  font: inherit;
+  text-align: left;
+  cursor: text;
 }
 
-.site-search input::-webkit-search-cancel-button {
-  display: none;
+.site-search-field:hover {
+  border-color: var(--zap-header-muted);
+}
+
+.site-search-field > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .site-search-kbd {
-  position: absolute;
-  top: 12px;
-  right: 12px;
   color: var(--zap-header-muted);
 }
 
@@ -157,10 +154,6 @@
 
   .site-search-kbd {
     display: none;
-  }
-
-  .site-search input {
-    padding-right: 14px;
   }
 }
 
@@ -262,4 +255,172 @@
 
 .shortcut dd {
   margin: 0;
+}
+
+/* Search palette (D-033): a modal window over the page, after the first mock-up batch. */
+.palette {
+  width: min(660px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 120px);
+  margin: 96px auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  box-shadow: var(--zap-shadow-dialog);
+}
+
+.palette::backdrop {
+  background: var(--zap-backdrop);
+}
+
+.palette-box {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.palette-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--zap-line);
+  color: var(--zap-muted);
+}
+
+.palette-field input {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--zap-ink);
+  font: 18px var(--zap-font-body);
+}
+
+.palette-field input::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.palette-close {
+  position: relative;
+  background: var(--zap-surface);
+  color: var(--zap-muted);
+  cursor: pointer;
+}
+
+/* 44 px hit area around the small key. */
+.palette-close::after {
+  position: absolute;
+  inset: -12px -8px;
+  content: '';
+}
+
+.palette-close:hover {
+  color: var(--zap-ink);
+}
+
+.palette-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 10px 6px;
+  overflow-y: auto;
+}
+
+.palette-section,
+.palette-hint,
+.palette-empty {
+  margin: 6px 14px;
+  color: var(--zap-muted);
+}
+
+.palette-section {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.palette-hint,
+.palette-empty {
+  padding: 8px 0 10px;
+  font-size: 15px;
+}
+
+.palette-body [role='listbox'] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.palette-option.is-active {
+  background: var(--zap-tint);
+}
+
+.palette-option.is-soon {
+  cursor: default;
+}
+
+.palette-option.is-soon.is-active {
+  background: var(--zap-bg);
+}
+
+.palette-option-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.palette-option-name strong {
+  font-weight: 600;
+}
+
+.palette-option-soon,
+.palette-option-family {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.palette-option .kbd {
+  color: var(--zap-muted);
+}
+
+.palette-foot {
+  display: flex;
+  gap: 18px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .palette {
+    max-height: calc(100dvh - 32px);
+    margin-top: 16px;
+  }
+
+  /* No keyboard on most phones: the key hints would only take room. */
+  .palette-foot {
+    display: none;
+  }
 }
