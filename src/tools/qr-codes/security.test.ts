@@ -41,11 +41,15 @@ describe('QR tool security rules (D-043 § 2)', () => {
     );
   });
 
-  it('keeps a CSP without eval or WebAssembly, and no connection elsewhere', () => {
+  it('keeps the exact CSP: WebAssembly for the image encoders only (D-050), no eval', () => {
     const csp = header('Content-Security-Policy') ?? '';
 
-    expect(csp).not.toMatch(/unsafe-eval|wasm-unsafe-eval|unsafe-inline/);
-    expect(csp).toContain("connect-src 'self'");
-    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toBe(
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
+        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; " +
+        "worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; " +
+        "frame-ancestors 'none'; upgrade-insecure-requests",
+    );
+    expect(csp).not.toMatch(/'unsafe-eval'|'unsafe-inline'/);
   });
 });
