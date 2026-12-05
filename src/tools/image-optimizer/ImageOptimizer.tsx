@@ -6,11 +6,14 @@ import { ImageError } from '../../engines/image/ImageError';
 import { OutputFormats } from '../../engines/image/OutputFormats';
 import { Icon } from '../../ui/icons';
 import { saveFile } from '../../ui/saveFile';
+import { useStore } from '../../ui/store';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
+import { useNarrow } from '../../ui/useNarrow';
 import { BatchList } from './BatchList';
 import { CompareView } from './CompareView';
+import { IMAGE_OPTIMIZER_ID } from './definition';
 import { EmptyDrop } from './EmptyDrop';
 import { numbersFor } from './format';
 import {
@@ -26,9 +29,7 @@ import {
 import { errorMessage } from './messages';
 import { presetFor } from './presets';
 import { NamesSection, SettingsPanel } from './SettingsPanel';
-import { IMAGE_OPTIMIZER_ID, useStore } from './store';
 import { ALL_SOURCES, FORMAT_NAMES, GUIDE, texts } from './texts';
-import { useNarrow } from './useNarrow';
 
 export interface ImageOptimizerProps {
   readonly alias: ToolAlias;

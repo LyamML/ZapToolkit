@@ -15,7 +15,7 @@ import { Icon } from '../../ui/icons';
 import { frameGrabber } from './canvas';
 import { FrameScanner, type CameraSession, type CameraState } from './CameraSession';
 import { messageFor } from './messages';
-import { useStore } from './store';
+import { useStore } from '../../ui/store';
 import type { QrReaderSession, ReaderState } from './QrReaderSession';
 import {
   CodeList,
@@ -27,7 +27,7 @@ import {
 } from './ScanResult';
 import { useObjectUrl } from './readHelpers';
 import { texts } from './texts';
-import { useNarrow } from './useNarrow';
+import { useNarrow } from '../../ui/useNarrow';
 
 /** Image types the picker offers; the content is checked anyway (spec § 5). */
 const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/gif,image/bmp';

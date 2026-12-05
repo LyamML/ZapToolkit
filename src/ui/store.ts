@@ -1,8 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-/** Id of the tool in the registry and the catalogue: one favourite for every alias. */
-export const IMAGE_OPTIMIZER_ID = 'image-optimizer';
-
 /** A session the page reads with `useSyncExternalStore`. */
 export interface Store<T> {
   subscribe(listener: () => void): () => void;

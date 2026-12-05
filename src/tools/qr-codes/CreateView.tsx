@@ -9,7 +9,7 @@ import { QrStage } from './QrPreview';
 import { StylePanel } from './StylePanel';
 import { texts } from './texts';
 import { useExports, type Exports } from './useExports';
-import { useNarrow } from './useNarrow';
+import { useNarrow } from '../../ui/useNarrow';
 
 interface CreateViewProps {
   /** Create ⇄ Read, on the left of the tool bar. */
