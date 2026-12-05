@@ -159,6 +159,35 @@ describe('the site catalogue', () => {
     }
   });
 
+  it('describes every tool in one short sentence per language, without its name (D-048)', () => {
+    for (const category of catalog.categories) {
+      for (const tool of category.tools) {
+        for (const locale of LOCALES) {
+          const summary = tool.summary[locale];
+          expect(summary.length, `${tool.id} ${locale}`).toBeGreaterThanOrEqual(20);
+          expect(summary.length, `${tool.id} ${locale}`).toBeLessThanOrEqual(70);
+          expect(summary, `${tool.id} ${locale}`).toMatch(/\.$/);
+          expect(summary, `${tool.id} ${locale}`).not.toContain("'");
+          expect(summary.toLowerCase(), `${tool.id} ${locale}`).not.toContain(
+            tool.name[locale].toLowerCase(),
+          );
+        }
+      }
+    }
+  });
+
+  it('gives every family a page title and a short line for its band (D-048)', () => {
+    for (const category of catalog.categories) {
+      for (const locale of LOCALES) {
+        expect(category.title[locale].trim(), category.id).not.toBe('');
+        expect(category.title[locale], category.id).not.toContain("'");
+        expect(category.summary[locale], category.id).toMatch(/^\S.{10,60}\.$/);
+        expect(category.summary[locale], category.id).not.toContain("'");
+      }
+    }
+    expect(catalog.findCategory('pdf')?.title).toEqual({ en: 'PDF tools', fr: 'Outils PDF' });
+  });
+
   it('gives every family a page with a short English address (D-042)', () => {
     const paths = catalog.categories.map((category) => category.path);
 

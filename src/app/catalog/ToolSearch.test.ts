@@ -8,6 +8,8 @@ const text = {
   id: 'text',
   path: '/text',
   name: { en: 'Text', fr: 'Texte' },
+  title: { en: 'Text tools', fr: 'Outils Text' },
+  summary: { en: 'Tools for the tests.', fr: 'Des outils pour les tests.' },
   icon: 'type',
   tint: 'coral',
   shownOnHome: 1,
@@ -15,12 +17,20 @@ const text = {
     {
       id: 'md',
       name: { en: 'Markdown editor', fr: 'Éditeur Markdown' },
+      summary: {
+        en: 'Write with a live preview, export to HTML.',
+        fr: 'Écrire avec l’aperçu en direct, exporter en HTML.',
+      },
       icon: 'markdown',
       aliases: ['markdown-to-html'],
     },
     {
       id: 'lorem',
       name: { en: 'Placeholder text', fr: 'Faux texte' },
+      summary: {
+        en: 'Lorem ipsum paragraphs to fill a layout.',
+        fr: 'Des paragraphes de lorem ipsum pour remplir une maquette.',
+      },
       icon: 'type',
       aliases: ['lorem-ipsum'],
     },

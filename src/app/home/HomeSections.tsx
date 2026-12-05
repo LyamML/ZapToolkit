@@ -6,7 +6,7 @@ import { defineMessages, useMessages } from '../i18n/translations';
 import { Link } from '../router/Link';
 import { REPOSITORY } from '../shell/release';
 import { HeroDrop } from './HeroDrop';
-import { DESCRIPTIONS, MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, type Showcase } from './homeContent';
+import { MOST_USED, PRIVACY_TOOLS, QUICK_ACCESS, type Showcase } from './homeContent';
 import { ToolCard } from './ToolCard';
 import { ToolIcon } from './ToolIcon';
 
@@ -188,7 +188,7 @@ export function HowItWorks({ catalog }: { readonly catalog: Catalog }): React.JS
               <ToolCard entry={entry} className="how-tool">
                 <span className="tool-card-text">
                   <strong>{entry.tool.name[locale]}</strong>
-                  <span>{DESCRIPTIONS[entry.tool.id]?.[locale]}</span>
+                  <span>{entry.tool.summary[locale]}</span>
                 </span>
               </ToolCard>
             </li>
@@ -346,7 +346,7 @@ export function FamilyShowcase({
             <ToolCard entry={entry} className="featured-card" iconSize="regular">
               <span className="tool-card-text">
                 <strong>{entry.tool.name[locale]}</strong>
-                <span>{DESCRIPTIONS[entry.tool.id]?.[locale]}</span>
+                <span>{entry.tool.summary[locale]}</span>
               </span>
             </ToolCard>
           </li>
@@ -358,9 +358,7 @@ export function FamilyShowcase({
             <ToolCard entry={entry} className="small-card" iconSize="small">
               <span className="tool-card-text">
                 <strong>{entry.tool.name[locale]}</strong>
-                {DESCRIPTIONS[entry.tool.id] !== undefined && (
-                  <span>{DESCRIPTIONS[entry.tool.id]?.[locale]}</span>
-                )}
+                <span>{entry.tool.summary[locale]}</span>
               </span>
             </ToolCard>
           </li>

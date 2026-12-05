@@ -55,6 +55,8 @@ const catalog = new Catalog([
     id: 'pdf',
     path: '/pdf',
     name: { en: 'PDF', fr: 'PDF' },
+    title: { en: 'PDF tools', fr: 'Outils PDF' },
+    summary: { en: 'Tools for the tests.', fr: 'Des outils pour les tests.' },
     icon: 'file',
     tint: 'coral',
     shownOnHome: 2,
@@ -62,6 +64,7 @@ const catalog = new Catalog([
       {
         id: 'fake',
         name: { en: 'Test tool', fr: 'Outil de test' },
+        summary: { en: 'Does nothing, for the tests.', fr: 'Ne fait rien, pour les tests.' },
         icon: 'organize',
         aliases: ['fake'],
         path: '/test/tool',
@@ -69,12 +72,20 @@ const catalog = new Catalog([
       {
         id: 'pdf-stamp',
         name: { en: 'Stamp a PDF', fr: 'Tamponner un PDF' },
+        summary: {
+          en: 'Watermark, page numbers, header, date.',
+          fr: 'Filigrane, numéros de page, en-tête, date.',
+        },
         icon: 'stamp',
         aliases: ['pdf-watermark'],
       },
       {
         id: 'pdf-sign',
         name: { en: 'Sign a PDF', fr: 'Signer un PDF' },
+        summary: {
+          en: 'Draw or type a signature, then place it.',
+          fr: 'Dessiner ou taper une signature, puis la placer.',
+        },
         icon: 'file',
         aliases: ['pdf-sign'],
       },
