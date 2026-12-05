@@ -1,0 +1,1695 @@
+/*
+ * The QR codes tool (mock-up docs/mockups/qr-codes-v3.html, D-047). The band and the buttons
+ * come from organizer.css and shell.css; everything here starts with `qr-`.
+ */
+
+/*
+ * On a computer the tool fills the window below the top bar (60 px and its border): the band,
+ * the tool bar, then the work area, whose settings panel scrolls alone. The band may change
+ * height (D-046 § 2): the work area takes what is left.
+ */
+.qr-tool {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 61px);
+  min-height: 560px;
+}
+
+.qr-tool > .tool-band {
+  flex: none;
+}
+
+/* The "Everyday" family on the dark band: a dark square and a yellow icon. */
+.qr-band-icon {
+  background: var(--zap-header-tint);
+  color: var(--zap-header-accent);
+}
+
+/* Tool bar: the mode on the left, the exports (or the camera) on the right. */
+.qr-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.qr-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.qr-no-camera {
+  color: var(--zap-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* A switch with two positions: a group of radio buttons, not tabs. */
+.qr-mode-switch {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  background: var(--zap-bg);
+}
+
+.qr-mode-switch legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.qr-mode-switch label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: var(--zap-muted);
+  font: 600 14px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.qr-mode-switch label:hover {
+  color: var(--zap-ink);
+}
+
+.qr-mode-switch input,
+.qr-seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qr-mode-switch label:has(input:checked) {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.qr-mode-switch label:has(input:focus-visible),
+.qr-seg label:has(input:focus-visible),
+.qr-color-pick:has(input:focus-visible),
+.qr-drop-choose:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+/* Create: the code in the middle, the settings on the right. */
+.qr-create {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  min-height: 0;
+}
+
+.qr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--zap-bg);
+}
+
+.qr-card {
+  flex: none;
+  width: min(360px, 100%);
+  padding: 22px;
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-paper);
+  box-shadow:
+    0 0 0 1px var(--zap-line),
+    0 14px 34px rgb(28 26 20 / 10%);
+}
+
+.qr-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* No code yet: the card keeps its place, with no text (D-047). */
+.qr-card.is-empty {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  color: #c9c3b3;
+}
+
+.qr-check-status,
+.qr-stage > .field-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, 100%);
+}
+
+.qr-check-status:empty {
+  display: none;
+}
+
+.qr-stage-problem {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--zap-tint);
+  box-shadow: inset 0 0 0 1px var(--zap-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.qr-read-ok,
+.qr-read-warn,
+.qr-read-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.qr-read-ok {
+  background: var(--zap-tint-green);
+}
+
+.qr-read-pending {
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 1px var(--zap-line);
+  color: var(--zap-muted);
+}
+
+.qr-read-ok-dot,
+.qr-read-warn-dot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.qr-read-ok-dot {
+  background: var(--zap-ok);
+  color: #ffffff;
+}
+
+/* Cannot read back, or a link to check: a warning, not a block (D-043 § 5). */
+.qr-read-warn {
+  background: var(--zap-tint);
+  box-shadow: inset 0 0 0 1px var(--zap-accent-text);
+}
+
+.qr-read-warn-dot {
+  background: var(--zap-ink);
+  color: var(--zap-surface);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.qr-read-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.qr-read-text .btn {
+  margin-top: 8px;
+}
+
+/* On a phone: only the headline, in a pill (no dot of its own). */
+.qr-read-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: var(--zap-tint-green);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qr-read-pill .qr-read-ok-dot {
+  width: 18px;
+  height: 18px;
+}
+
+/* The settings panel: it scrolls alone, the code and the exports stay on screen. */
+.qr-side {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  scrollbar-width: thin;
+}
+
+.qr-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 20px;
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.qr-side-label {
+  margin: 0;
+  color: var(--zap-muted);
+  font: 700 12px/1.3 var(--zap-font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Fields */
+.qr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qr-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qr-field-head output {
+  font-weight: 600;
+}
+
+.qr-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.qr-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px var(--zap-font-body);
+}
+
+textarea.qr-input {
+  height: auto;
+  min-height: 40px;
+  padding: 9px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.qr-input:hover {
+  border-color: var(--zap-ink);
+}
+
+.qr-input-with-button {
+  position: relative;
+  display: flex;
+}
+
+.qr-input-with-button .qr-input {
+  padding-right: 104px;
+}
+
+.qr-input-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 600 12.5px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+/* Lists: the type of content (with its icon) and the camera. */
+.qr-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.qr-select select {
+  width: 100%;
+  height: 42px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  appearance: none;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.qr-select select:hover {
+  border-color: var(--zap-ink);
+}
+
+.qr-select svg {
+  position: absolute;
+  pointer-events: none;
+}
+
+.qr-select svg:last-child {
+  right: 12px;
+  color: var(--zap-muted);
+}
+
+.qr-select-icon select {
+  padding-left: 40px;
+}
+
+.qr-select-icon svg:first-child {
+  left: 12px;
+}
+
+/* Segments: security, correction, logo size, format. */
+.qr-segmented {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.qr-segmented legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qr-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line);
+}
+
+.qr-seg label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  color: var(--zap-ink);
+  font: 600 13px/1.15 var(--zap-font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.qr-seg label:hover {
+  background: var(--zap-surface);
+}
+
+.qr-seg label small {
+  color: var(--zap-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.qr-seg label:has(input:checked) {
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.qr-seg label:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.qr-seg label:has(input:disabled:checked) {
+  opacity: 1;
+}
+
+.qr-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qr-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--zap-ink);
+}
+
+.qr-check-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.qr-check-text span {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* Colours: the swatch opens the picker, the code is typed beside it. */
+.qr-colors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.qr-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qr-color-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 6px 0 4px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+}
+
+.qr-color-pick {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.qr-swatch {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 7px;
+}
+
+.qr-hex {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--zap-ink);
+  font:
+    500 13px ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+}
+
+.qr-hex:hover {
+  background: var(--zap-bg);
+}
+
+.qr-hex[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+/* Sliders: margin and PNG size. The filled part comes from `--filled`. */
+.qr-range {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.qr-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(
+    to right,
+    var(--zap-ink) var(--filled, 0%),
+    var(--zap-line) var(--filled, 0%)
+  );
+}
+
+.qr-range::-moz-range-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--zap-line);
+}
+
+.qr-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--zap-ink);
+}
+
+.qr-range::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--zap-accent);
+  box-shadow: 0 0 0 2px var(--zap-ink);
+}
+
+.qr-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--zap-accent);
+  box-shadow: 0 0 0 2px var(--zap-ink);
+}
+
+.qr-range:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* The logo, at the bottom of the panel. */
+.qr-logo-add {
+  align-self: flex-start;
+}
+
+.qr-logo-chosen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.qr-logo-thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: var(--zap-paper);
+  object-fit: contain;
+}
+
+.qr-logo-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qr-text-button,
+.qr-recreate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 600 13px/1 var(--zap-font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.qr-text-button:hover,
+.qr-recreate:hover {
+  background: var(--zap-tint);
+}
+
+.qr-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.qr-error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--zap-tint);
+  box-shadow: inset 0 0 0 1px var(--zap-accent-text);
+  font-weight: 600;
+}
+
+/* Read: the source on the left, the results on the right. */
+.qr-read {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px;
+  min-height: 0;
+  padding: 22px 24px;
+  overflow-y: auto;
+  background: var(--zap-bg);
+}
+
+.qr-read-source-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* The yellow drop zone of the site, with its cut corner. */
+.qr-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 420px;
+  padding: 28px;
+  overflow: hidden;
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  text-align: center;
+  clip-path: polygon(0 0, calc(100% - 48px) 0, 100% 48px, 100% 100%, 0 100%);
+}
+
+.qr-drop > :not(.qr-drop-bolt) {
+  position: relative;
+}
+
+.qr-drop.is-dragging {
+  box-shadow: inset 0 0 0 4px var(--zap-on-accent);
+}
+
+.qr-drop.is-busy {
+  cursor: progress;
+}
+
+.qr-drop-bolt {
+  position: absolute;
+  bottom: -40px;
+  left: -10px;
+  width: 170px;
+  opacity: 0.12;
+}
+
+.qr-drop-bolt path {
+  fill: var(--zap-on-accent);
+}
+
+.qr-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  background: var(--zap-on-accent);
+  color: var(--zap-accent);
+}
+
+.qr-drop h2 {
+  margin: 0;
+  font-size: clamp(26px, 2vw, 32px);
+}
+
+.qr-drop p {
+  max-width: 34ch;
+  margin: 0;
+  font-size: 15px;
+}
+
+.qr-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.qr-drop-choose {
+  background: var(--zap-on-accent);
+  color: var(--zap-header-ink);
+  cursor: pointer;
+}
+
+.qr-drop-or {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.qr-drop-sample {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--zap-on-accent-soft);
+  color: var(--zap-on-accent);
+  font: 600 14px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.qr-drop-sample:hover {
+  box-shadow: inset 0 0 0 1px var(--zap-on-accent);
+}
+
+/* On a phone after a reading: the drop zone as one line. */
+.qr-drop-line {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 14px;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font-size: 15px;
+  font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+  cursor: pointer;
+}
+
+.qr-drop-line:has(input:focus-visible),
+.qr-drop-line.is-dragging {
+  box-shadow: inset 0 0 0 3px var(--zap-on-accent);
+}
+
+.qr-drop-line-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--zap-on-accent);
+  color: var(--zap-accent);
+}
+
+/* The refused-camera card still takes a dropped image (E16). */
+.qr-drop-area.is-dragging .qr-blocked {
+  border-color: var(--zap-ink);
+  border-style: dashed;
+}
+
+/* The results card: nothing before a reading (D-047). */
+.qr-results {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-height: 100%;
+  padding: 20px;
+  overflow-y: auto;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+  scrollbar-width: thin;
+}
+
+.qr-results > * {
+  flex: none;
+}
+
+.qr-results > h2,
+.qr-results-head h2,
+.qr-no-code-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.qr-results-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.qr-results-file {
+  margin-left: auto;
+  color: var(--zap-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.qr-reading {
+  margin: 0;
+  color: var(--zap-muted);
+  font-weight: 600;
+}
+
+/* While the camera films: the place of the result, hatched, with no text. */
+.qr-results-empty {
+  min-height: 120px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 11px,
+      color-mix(in srgb, var(--zap-ink) 4%, transparent) 11px 22px
+    ),
+    var(--zap-surface);
+}
+
+.qr-read-source {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border-radius: var(--zap-radius-sm);
+  background: var(--zap-bg);
+}
+
+.qr-read-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #d9d3c2;
+}
+
+.qr-read-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.qr-read-thumb.is-empty {
+  background: linear-gradient(160deg, #d8d1bf, #b9b19c);
+}
+
+.qr-thumb-frame {
+  fill: none;
+  stroke: var(--zap-accent);
+}
+
+.qr-read-source-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.qr-read-source-name strong {
+  overflow-wrap: anywhere;
+}
+
+.qr-read-source-name span {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.qr-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--zap-tint);
+  color: var(--zap-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.qr-read-source .qr-type-badge {
+  margin-left: auto;
+}
+
+.qr-read-content {
+  display: grid;
+  gap: 10px;
+}
+
+.qr-read-content h3 {
+  margin: 0;
+  color: var(--zap-muted);
+  font: 700 13px/1.2 var(--zap-font-body);
+}
+
+.qr-read-value {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-bg);
+  font:
+    500 15px/1.5 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.qr-read-value mark {
+  padding: 0 2px;
+  background: var(--zap-tint);
+  color: inherit;
+  font-weight: 700;
+}
+
+.qr-show-all {
+  justify-self: start;
+}
+
+/* Warnings of a link read: sentences, never a colour alone (spec § 3). */
+.qr-warnings {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qr-warnings li {
+  display: flex;
+  flex-direction: column;
+}
+
+.qr-read-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.qr-read-facts dt {
+  color: var(--zap-muted);
+}
+
+.qr-read-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.qr-read-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Wi-Fi, contact, event: one line per field, each one copied on its own. */
+.qr-field-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-sm);
+}
+
+.qr-field-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 6px 4px 14px;
+  border-top: 1px solid var(--zap-line);
+  font-size: 15px;
+}
+
+.qr-field-row:first-child {
+  border-top: 0;
+}
+
+.qr-field-row dt {
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+.qr-field-row dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.qr-field-row .qr-secret {
+  letter-spacing: 0.12em;
+}
+
+.qr-field-row .qr-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.qr-row-actions .icon-button {
+  width: 40px;
+  height: 40px;
+  color: var(--zap-ink);
+}
+
+/* Several codes: the image, each code framed and numbered. */
+.qr-read-photo {
+  display: block;
+  width: 100%;
+  height: 150px;
+  border-radius: var(--zap-radius-sm);
+  background: linear-gradient(160deg, #d8d1bf, #b9b19c);
+}
+
+.qr-spot rect {
+  fill: none;
+  stroke: var(--zap-accent);
+}
+
+.qr-spot.is-current rect {
+  stroke: var(--zap-ink);
+}
+
+.qr-spot circle {
+  fill: var(--zap-accent);
+  stroke: #1c1a14;
+}
+
+.qr-spot text {
+  fill: #1c1a14;
+  font-family: var(--zap-font-body);
+  font-weight: 700;
+}
+
+.qr-code-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.qr-code-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qr-code-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-sm);
+}
+
+.qr-code-item.is-current {
+  border-color: var(--zap-ink);
+  box-shadow: inset 0 0 0 1px var(--zap-ink);
+}
+
+.qr-code-item-body {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qr-code-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.qr-code-item-value {
+  margin: 0;
+  font:
+    500 14px/1.45 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.qr-code-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qr-code-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--zap-line);
+}
+
+/* No code found: neutral, the error colour is not chosen yet (D-031). */
+.qr-no-code-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.qr-no-code-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  color: var(--zap-ink);
+}
+
+.qr-no-code ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.qr-no-code li + li {
+  margin-top: 4px;
+}
+
+/* The live camera */
+.qr-camera {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 420px;
+  overflow: hidden;
+  border-radius: var(--zap-radius-lg);
+  background: radial-gradient(circle at 35% 30%, #6b6556 0%, #3b372e 55%, #24221c 100%);
+}
+
+.qr-camera-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qr-viewfinder {
+  position: relative;
+  z-index: 1;
+  width: 200px;
+  height: 200px;
+  animation: qr-aim 1.6s ease-in-out infinite alternate;
+}
+
+.qr-viewfinder i {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border: 0 solid var(--zap-header-accent);
+}
+
+.qr-viewfinder i:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 5px 0 0 5px;
+  border-top-left-radius: 14px;
+}
+
+.qr-viewfinder i:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 5px 5px 0 0;
+  border-top-right-radius: 14px;
+}
+
+.qr-viewfinder i:nth-child(3) {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 5px 5px;
+  border-bottom-left-radius: 14px;
+}
+
+.qr-viewfinder i:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 5px 5px 0;
+  border-bottom-right-radius: 14px;
+}
+
+@keyframes qr-aim {
+  to {
+    transform: scale(0.96);
+  }
+}
+
+/* The light of spec § 7: a word next to its dot, top left, while the stream runs. */
+.qr-camera-live {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgb(22 20 15 / 78%);
+  color: var(--zap-header-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.qr-camera-live::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5a4a;
+  content: '';
+}
+
+.qr-camera-live.is-starting::before {
+  background: var(--zap-header-muted);
+}
+
+/* Under the camera: the choice of camera (when there are several) and an image. */
+.qr-camera-below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.qr-camera-below .qr-field {
+  flex: 1;
+  min-width: 220px;
+}
+
+/* Camera refused (E16) */
+.qr-blocked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.qr-blocked-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--zap-tint);
+  color: var(--zap-ink);
+}
+
+.qr-blocked h3 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.qr-blocked p {
+  max-width: 46ch;
+  margin: 0;
+}
+
+.qr-blocked ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.qr-help {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 32px;
+}
+
+.qr-help .tool-help > .btn {
+  margin-bottom: 0.5rem;
+}
+
+/* The phone bar and its drawer exist only on a phone (useNarrow). */
+.qr-drawer[hidden],
+.qr-more-panel[hidden] {
+  display: none;
+}
+
+.qr-more {
+  position: relative;
+}
+
+.qr-more-button {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+}
+
+.qr-more-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-lift);
+}
+
+.qr-more-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.qr-more-item:hover:not(:disabled) {
+  background: var(--zap-bg);
+}
+
+.qr-more-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* A narrow computer: the mode switch gives its room to the exports. */
+@media (max-width: 1100px) {
+  .qr-mode-switch label {
+    min-width: 0;
+  }
+}
+
+/* Between a phone and a computer: the two columns of Read stack. */
+@media (max-width: 1000px) {
+  .qr-read {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qr-results {
+    max-height: none;
+  }
+}
+
+/* A phone (the same width as useNarrow): the page flows, the code first (mockup, mobile). */
+@media (max-width: 719px) {
+  .qr-tool {
+    height: auto;
+    min-height: 0;
+  }
+
+  .qr-toolbar {
+    gap: 6px;
+    min-height: 56px;
+    padding: 8px 12px;
+  }
+
+  .qr-mode-switch {
+    flex: 1;
+  }
+
+  .qr-mode-switch label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .qr-toolbar-actions .btn {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .qr-no-camera {
+    font-size: 13px;
+  }
+
+  .qr-create {
+    display: block;
+  }
+
+  .qr-stage {
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 12px 16px;
+    overflow: visible;
+  }
+
+  .qr-card {
+    width: 150px;
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .qr-check-status {
+    align-items: center;
+    width: 100%;
+  }
+
+  .qr-drawer {
+    position: fixed;
+    right: 0;
+    bottom: 68px;
+    left: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    height: min(336px, 50dvh);
+    overflow: hidden;
+    border-radius: 22px 22px 0 0;
+    background: var(--zap-surface);
+    box-shadow: 0 -10px 30px rgb(28 26 20 / 16%);
+  }
+
+  .qr-drawer-handle {
+    flex: none;
+    align-self: center;
+    width: 44px;
+    height: 5px;
+    margin: 8px 0 2px;
+    border-radius: 999px;
+    background: var(--zap-line-strong);
+  }
+
+  .qr-drawer-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 0 18px;
+    border-bottom: 1px solid var(--zap-line);
+  }
+
+  .qr-drawer-head h2 {
+    margin: 0;
+    font: 700 16px/1.2 var(--zap-font-body);
+  }
+
+  .qr-drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .qr-drawer .qr-side-section {
+    padding: 14px 18px 18px;
+  }
+
+  .qr-bottom {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 13;
+    display: flex;
+    gap: 8px;
+    height: 68px;
+    padding: 10px 12px 14px;
+    border-top: 1px solid var(--zap-line);
+    background: var(--zap-surface);
+  }
+
+  .qr-bottom > .btn {
+    padding: 0 12px;
+  }
+
+  .qr-bottom-main {
+    flex: 1;
+  }
+
+  /* The fixed bar and the open drawer must not hide the end of the page. */
+  .qr-tool:has(.qr-bottom) + .qr-help {
+    padding-bottom: 92px;
+  }
+
+  .qr-tool:has(.qr-drawer:not([hidden])) + .qr-help {
+    padding-bottom: 430px;
+  }
+
+  .qr-read {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 16px;
+    overflow: visible;
+  }
+
+  .qr-drop {
+    height: auto;
+    min-height: 300px;
+    padding: 24px 18px;
+    clip-path: polygon(0 0, calc(100% - 36px) 0, 100% 36px, 100% 100%, 0 100%);
+  }
+
+  .qr-camera {
+    height: 300px;
+  }
+
+  .qr-results {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .qr-results-head h2,
+  .qr-results > h2,
+  .qr-no-code-head h2 {
+    font-size: 18px;
+  }
+
+  /* One code on a phone: its type, then the file name; no thumbnail (mockup, mobile). */
+  .qr-results:not(.qr-no-code) .qr-read-source {
+    padding: 0;
+    background: none;
+  }
+
+  .qr-results:not(.qr-no-code) .qr-read-source .qr-read-thumb,
+  .qr-results:not(.qr-no-code) .qr-read-source-name > span {
+    display: none;
+  }
+
+  .qr-results:not(.qr-no-code) .qr-read-source .qr-type-badge {
+    order: -1;
+    margin-left: 0;
+  }
+
+  .qr-results:not(.qr-no-code) .qr-read-source-name {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .qr-results:not(.qr-no-code) .qr-read-source-name strong {
+    color: var(--zap-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .qr-field-row {
+    grid-template-columns: 74px minmax(0, 1fr) auto;
+    gap: 8px;
+    min-height: 48px;
+    padding-left: 12px;
+    font-size: 14px;
+  }
+
+  .qr-results .qr-read-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .qr-results .qr-read-actions .qr-recreate {
+    align-self: center;
+  }
+
+  .qr-help {
+    padding: 16px 16px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qr-viewfinder {
+    animation: none;
+  }
+}
