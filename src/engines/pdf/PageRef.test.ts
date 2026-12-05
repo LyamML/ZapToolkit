@@ -47,4 +47,26 @@ describe('PageRef', () => {
 
     expect(PageRef.fromData(page.toData())).toEqual(page);
   });
+
+  describe('blank page', () => {
+    it('belongs to no file and says so', () => {
+      const blank = PageRef.blank();
+
+      expect(blank.isBlank).toBe(true);
+      expect(PageRef.of('a', 0).isBlank).toBe(false);
+      expect(blank.rotation.degrees).toBe(0);
+    });
+
+    it('keeps being blank once turned, copied or sent across the worker boundary', () => {
+      const blank = PageRef.blank().rotated(1).withCopy(2);
+
+      expect(blank.isBlank).toBe(true);
+      expect(PageRef.fromData(blank.toData()).isBlank).toBe(true);
+      expect(PageRef.fromData(blank.toData()).rotation.degrees).toBe(90);
+    });
+
+    it('gives each copy its own key', () => {
+      expect(PageRef.blank().withCopy(1).key).not.toBe(PageRef.blank().key);
+    });
+  });
 });

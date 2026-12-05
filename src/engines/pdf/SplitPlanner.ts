@@ -5,13 +5,19 @@ import type { PageSequence } from './PageSequence';
 export interface SplitPart {
   readonly sequence: PageSequence;
   readonly label: string;
+  /** The positions of its pages in the whole sequence. */
+  readonly selection: PageSelection;
 }
 
 /** Cuts a page sequence into several documents. */
 export class SplitPlanner {
   /** One part per range, in the given order. */
   byRanges(sequence: PageSequence, groups: readonly PageSelection[]): SplitPart[] {
-    return groups.map((group) => ({ sequence: sequence.keep(group), label: group.toLabel() }));
+    return groups.map((group) => ({
+      sequence: sequence.keep(group),
+      label: group.toLabel(),
+      selection: group,
+    }));
   }
 
   /** A part every `size` pages; the last part holds what is left. */
