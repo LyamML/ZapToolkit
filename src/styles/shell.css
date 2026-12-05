@@ -212,10 +212,6 @@
   fill: var(--zap-accent);
 }
 
-.favorite-toggle-page {
-  gap: 0.5rem;
-}
-
 /* Simple text pages: keyboard shortcuts. */
 .text-page {
   max-width: 48rem;

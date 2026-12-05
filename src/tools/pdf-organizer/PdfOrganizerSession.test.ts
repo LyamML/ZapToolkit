@@ -234,6 +234,138 @@ describe('PdfOrganizerSession', () => {
     });
   });
 
+  describe('one page at a time (toolbar on a page)', () => {
+    async function threePages(): Promise<PdfOrganizerSession> {
+      const { session } = newSession();
+      await session.addFiles([await pdfFile('a.pdf', 3)]);
+      return session;
+    }
+
+    function indexes(session: PdfOrganizerSession): number[] {
+      return session.getState().sequence.pages.map((page) => page.pageIndex);
+    }
+
+    it('rotates, duplicates or removes a single page, selected or not', async () => {
+      const session = await threePages();
+      session.toggle(0);
+
+      session.rotatePage(1, 1);
+      expect(session.getState().sequence.at(1)?.rotation.degrees).toBe(90);
+      session.duplicatePage(1);
+      expect(indexes(session)).toEqual([0, 1, 1, 2]);
+      expect(session.getState().sequence.at(2)?.rotation.degrees).toBe(90);
+      session.removePage(3);
+      expect(indexes(session)).toEqual([0, 1, 1]);
+      expect(session.getState().selection.positions).toEqual([0]);
+    });
+
+    it('duplicates the selected pages (A8)', async () => {
+      const session = await threePages();
+      session.toggle(0);
+      session.toggle(2);
+
+      session.duplicateSelected();
+
+      expect(indexes(session)).toEqual([0, 0, 1, 2, 2]);
+      expect(session.getState().selection.positions).toEqual([0, 3]);
+    });
+  });
+
+  describe('adding pages of a loaded file (A7)', () => {
+    async function oneFile(): Promise<{ session: PdfOrganizerSession; id: string }> {
+      const { session } = newSession();
+      await session.addFiles([await pdfFile('a.pdf', 4)]);
+      session.selectPages('2-4');
+      session.removeSelected();
+      const id = session.getState().sources[0]?.id ?? '';
+      return { session, id };
+    }
+
+    function indexes(session: PdfOrganizerSession): number[] {
+      return session.getState().sequence.pages.map((page) => page.pageIndex);
+    }
+
+    it('adds every page of a file again, at the end', async () => {
+      const { session, id } = await oneFile();
+
+      session.addSourcePages(id);
+
+      expect(indexes(session)).toEqual([0, 0, 1, 2, 3]);
+    });
+
+    it('adds the pages typed by the user, numbered as in the file', async () => {
+      const { session, id } = await oneFile();
+
+      session.addSourcePages(id, '3-4, 2');
+
+      expect(indexes(session)).toEqual([0, 2, 3, 1]);
+    });
+
+    it('refuses a range outside the file and changes nothing (E7)', async () => {
+      const { session, id } = await oneFile();
+
+      expect(() => {
+        session.addSourcePages(id, '5');
+      }).toThrow(InvalidRangeError);
+      expect(indexes(session)).toEqual([0]);
+    });
+
+    it('inserts one page of a file where it is dropped', async () => {
+      const { session, id } = await oneFile();
+
+      session.insertSourcePage(id, 3, 0);
+
+      expect(indexes(session)).toEqual([3, 0]);
+      session.undo();
+      expect(indexes(session)).toEqual([0]);
+    });
+
+    it('ignores a file that is no longer loaded', async () => {
+      const { session } = await oneFile();
+
+      session.addSourcePages('gone');
+      session.insertSourcePage('gone', 0, 0);
+
+      expect(indexes(session)).toEqual([0]);
+    });
+  });
+
+  describe('the new PDF: name and size', () => {
+    it('estimates the size from the share of each file it uses', async () => {
+      const { session } = newSession();
+      const a = await pdfFile('a.pdf', 4);
+      await session.addFiles([a]);
+      session.selectPages('1-2');
+      session.removeSelected();
+
+      expect(session.getState().estimatedBytes).toBe(a.size / 2);
+    });
+
+    it('takes the name typed by the user, cleaned and with its extension (A9)', async () => {
+      const { session } = newSession();
+      await session.addFiles([await pdfFile('devis.pdf', 2)]);
+      expect(session.outputName('organise')).toBe('devis-organise.pdf');
+
+      session.rename('  Contrat: complet.pdf ');
+
+      expect(session.getState().customName).toBe('Contrat- complet');
+      expect(session.outputName('organise')).toBe('Contrat- complet.pdf');
+      expect((await session.exportPdf('organise')).name).toBe('Contrat- complet.pdf');
+      expect((await session.split({ kind: 'each' })).name).toBe('Contrat- complet-decoupe.zip');
+    });
+
+    it('goes back to the automatic name when the name is cleared', async () => {
+      const { session } = newSession();
+      await session.addFiles([await pdfFile('devis.pdf', 1)]);
+      session.rename('autre');
+
+      session.rename('   ');
+
+      expect(session.getState().customName).toBeUndefined();
+      expect(session.outputName('extrait')).toBe('devis-extrait.pdf');
+    });
+  });
+
   describe('files (A1 merge)', () => {
     it('moves a whole file earlier or later', async () => {
       const { session } = newSession();

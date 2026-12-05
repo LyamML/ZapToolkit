@@ -1,5 +1,6 @@
 import { OutputName } from '../../engines/pdf/OutputName';
 import { PageRangeParser } from '../../engines/pdf/PageRangeParser';
+import { PageRef } from '../../engines/pdf/PageRef';
 import { PageSelection } from '../../engines/pdf/PageSelection';
 import { PageSequence } from '../../engines/pdf/PageSequence';
 import { PdfError } from '../../engines/pdf/PdfError';
@@ -24,6 +25,10 @@ export interface OrganizerState {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly busy: boolean;
+  /** Rough size of the new PDF: the share of each file's weight that its pages use. */
+  readonly estimatedBytes: number;
+  /** The name chosen by the user, without extension; undefined for the automatic name. */
+  readonly customName: string | undefined;
 }
 
 export interface FileRejection {
@@ -53,6 +58,7 @@ export class PdfOrganizerSession {
   /** Selected pages, by key, so the selection follows pages when they move. */
   private selectedKeys = new Set<string>();
   private busy = false;
+  private customName: string | undefined;
   private state: OrganizerState;
   private readonly listeners = new Set<() => void>();
   private readonly parser = new PageRangeParser();
@@ -153,6 +159,65 @@ export class PdfOrganizerSession {
     this.change(this.sequence.keep(this.selection), { clearSelection: true });
   }
 
+  duplicateSelected(): void {
+    this.change(this.sequence.duplicate(this.selection));
+  }
+
+  /** The toolbar of one page acts on that page alone, whatever is selected. */
+  rotatePage(position: number, quarterTurns: number): void {
+    this.change(this.sequence.rotate(PageSelection.of([position]), quarterTurns));
+  }
+
+  duplicatePage(position: number): void {
+    this.change(this.sequence.duplicate(PageSelection.of([position])));
+  }
+
+  removePage(position: number): void {
+    this.change(this.sequence.remove(PageSelection.of([position])));
+  }
+
+  /**
+   * Adds pages of a loaded file at the end: all of them, or those typed by the user,
+   * numbered as in the file. Throws InvalidRangeError, pages unchanged.
+   */
+  addSourcePages(sourceId: string, input?: string): void {
+    const source = this.sources.find((candidate) => candidate.id === sourceId);
+    if (source === undefined) {
+      return;
+    }
+    const indexes =
+      input === undefined
+        ? [...Array(source.pageCount).keys()]
+        : this.parser.parseGroups(input, source.pageCount).flatMap((group) => [...group.positions]);
+    this.change(
+      this.sequence.append(
+        PageSequence.fromData(indexes.map((pageIndex) => ({ sourceId, pageIndex, rotation: 0 }))),
+      ),
+    );
+  }
+
+  /** Puts one page of a loaded file at position `at` of the new PDF (drag and drop). */
+  insertSourcePage(sourceId: string, pageIndex: number, at: number): void {
+    if (!this.sources.some((source) => source.id === sourceId)) {
+      return;
+    }
+    this.change(this.sequence.insert(PageRef.of(sourceId, pageIndex), at));
+  }
+
+  /** Names the new PDF; a blank name goes back to the automatic one. */
+  rename(name: string): void {
+    const trimmed = name.trim();
+    this.customName = trimmed === '' ? undefined : OutputName.base(trimmed);
+    this.emit();
+  }
+
+  /** The name the new PDF will be saved under. */
+  outputName(suffix: string): string {
+    return this.customName === undefined
+      ? OutputName.pdf(this.baseName(), suffix)
+      : `${this.customName}.pdf`;
+  }
+
   reverse(): void {
     this.change(this.sequence.reverse());
   }
@@ -180,6 +245,7 @@ export class PdfOrganizerSession {
       this.gateway.forget(source.id);
     }
     this.sources = [];
+    this.customName = undefined;
     this.history = this.history.reset(PageSequence.empty());
     this.selectedKeys = new Set();
     this.emit();
@@ -189,7 +255,7 @@ export class PdfOrganizerSession {
   async exportPdf(suffix: string): Promise<OutputFile> {
     return this.whileBusy(async () => ({
       bytes: await this.gateway.build(this.sequence),
-      name: OutputName.pdf(this.baseName(), suffix),
+      name: this.outputName(suffix),
       type: 'application/pdf' as const,
     }));
   }
@@ -270,6 +336,9 @@ export class PdfOrganizerSession {
   }
 
   private baseName(): string {
+    if (this.customName !== undefined) {
+      return this.customName;
+    }
     const firstId = this.sequence.at(0)?.sourceId;
     return this.sources.find((source) => source.id === firstId)?.name ?? 'document';
   }
@@ -326,7 +395,19 @@ export class PdfOrganizerSession {
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
       busy: this.busy,
+      estimatedBytes: this.estimatedBytes(),
+      customName: this.customName,
     };
+  }
+
+  private estimatedBytes(): number {
+    const bytesPerPage = new Map(
+      this.sources.map((source) => [source.id, source.size / Math.max(1, source.pageCount)]),
+    );
+    return this.sequence.pages.reduce(
+      (sum, page) => sum + (bytesPerPage.get(page.sourceId) ?? 0),
+      0,
+    );
   }
 
   private emit(): void {

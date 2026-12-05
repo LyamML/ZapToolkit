@@ -19,9 +19,9 @@ export class PdfLibWriter implements PdfWriter {
       const output = await PDFDocument.create({ updateMetadata: false });
       const copies = await this.copyPages(output, sources, sequence);
       for (const page of sequence.pages) {
-        const copy = copies.get(page.key);
+        const copy = copies.get(page.origin)?.shift();
         if (copy === undefined) {
-          throw new Error(`Page ${page.key} was not copied`);
+          throw new Error(`Page ${page.origin} was not copied`);
         }
         const added = output.addPage(copy);
         added.setRotation(degrees((copy.getRotation().angle + page.rotation.degrees) % 360));
@@ -33,15 +33,15 @@ export class PdfLibWriter implements PdfWriter {
   }
 
   /**
-   * Copies each source page used once. A page used twice is copied twice, because
-   * pdf-lib cannot add the same page object to a document more than once.
+   * Copies each page as many times as the sequence uses it, listed by origin in the order
+   * of the sequence: two copies of a page are two page objects, so each keeps its rotation.
    */
   private async copyPages(
     output: PDFDocument,
     sources: readonly PdfSource[],
     sequence: PageSequence,
-  ): Promise<Map<string, PDFPage>> {
-    const copies = new Map<string, PDFPage>();
+  ): Promise<Map<string, PDFPage[]>> {
+    const copies = new Map<string, PDFPage[]>();
     for (const sourceId of sequence.sourceIds()) {
       const source = sources.find((candidate) => candidate.id === sourceId);
       if (source === undefined) {
@@ -55,8 +55,8 @@ export class PdfLibWriter implements PdfWriter {
       );
       pages.forEach((page, index) => {
         const copy = copied[index];
-        if (copy !== undefined && !copies.has(page.key)) {
-          copies.set(page.key, copy);
+        if (copy !== undefined) {
+          copies.set(page.origin, [...(copies.get(page.origin) ?? []), copy]);
         }
       });
     }

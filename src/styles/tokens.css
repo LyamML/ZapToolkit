@@ -35,6 +35,17 @@
   --zap-header-line: #3a3e49;
   --zap-header-accent: #ffe14a;
   --zap-header-on-accent: #16140f;
+  --zap-header-soft: #c9c6bc;
+  --zap-header-strong: #ffffff;
+  --zap-header-tint: #2a2710;
+  /* Icon square of the PDF family on the dark band. */
+  --zap-band-coral: #3b2320;
+  --zap-band-coral-ink: #ffb4a3;
+
+  /* Outline of secondary buttons, a step darker than the lines. */
+  --zap-line-strong: light-dark(#cfc9b6, #3a3e49);
+  /* A page of a PDF: white paper in both themes. */
+  --zap-paper: #ffffff;
 
   /* Shadows: a lifted tile, a sheet of paper in the drop zone. */
   --zap-shadow-lift: 0 10px 24px light-dark(rgb(28 26 20 / 12%), rgb(0 0 0 / 45%));

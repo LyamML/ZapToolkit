@@ -141,4 +141,56 @@ describe('PageSequence', () => {
       expect(describe_(twoFiles.removeSource('a'))).toBe('b1 b2');
     });
   });
+
+  describe('copies (duplicate, add the same pages again)', () => {
+    function keys(sequence: PageSequence): string[] {
+      return sequence.pages.map((page) => page.key);
+    }
+
+    it('puts a copy of each selected page right after it', () => {
+      const duplicated = twoFiles.duplicate(PageSelection.of([0, 3]));
+
+      expect(describe_(duplicated)).toBe('a1 a1 a2 a3 b1 b1 b2');
+      expect(new Set(keys(duplicated)).size).toBe(7);
+    });
+
+    it('keeps the rotation of the page it copies', () => {
+      const turned = twoFiles.rotate(PageSelection.of([1]), 1);
+
+      expect(describe_(turned.duplicate(PageSelection.of([1])))).toBe('a1 a2@90 a2@90 a3 b1 b2');
+    });
+
+    it('gives a new copy number each time the same page is copied', () => {
+      const twice = PageSequence.fromSource('a', 1)
+        .duplicate(PageSelection.of([0]))
+        .duplicate(PageSelection.of([0]));
+
+      expect(new Set(keys(twice)).size).toBe(3);
+    });
+
+    it('renumbers the pages appended a second time, so every key stays unique', () => {
+      const again = twoFiles.append(PageSequence.fromSource('a', 3));
+
+      expect(describe_(again)).toBe('a1 a2 a3 b1 b2 a1 a2 a3');
+      expect(new Set(keys(again)).size).toBe(8);
+    });
+
+    it('inserts one page at a given position', () => {
+      expect(describe_(twoFiles.insert(PageRef.of('b', 1), 1))).toBe('a1 b2 a2 a3 b1 b2');
+      expect(describe_(twoFiles.insert(PageRef.of('a', 0), 5))).toBe('a1 a2 a3 b1 b2 a1');
+      expect(new Set(keys(twoFiles.insert(PageRef.of('b', 1), 0))).size).toBe(6);
+    });
+
+    it('refuses to insert outside the sequence', () => {
+      expect(() => twoFiles.insert(PageRef.of('a', 0), 6)).toThrow(RangeError);
+      expect(() => twoFiles.insert(PageRef.of('a', 0), -1)).toThrow(RangeError);
+    });
+
+    it('says which pages of a source it uses', () => {
+      const used = twoFiles.remove(PageSelection.of([1])).usedPageIndexes('a');
+
+      expect([...used].sort()).toEqual([0, 2]);
+      expect(twoFiles.usedPageIndexes('c').size).toBe(0);
+    });
+  });
 });

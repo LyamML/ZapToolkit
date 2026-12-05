@@ -5,7 +5,7 @@ import { FavoritesContext } from './favoritesContext';
 import { FavoritesStore } from './FavoritesStore';
 import { FavoriteToggle } from './FavoriteToggle';
 
-function renderToggle(variant: 'page' | 'tile', store: FavoritesStore | null): void {
+function renderToggle(variant: 'band' | 'tile', store: FavoritesStore | null): void {
   render(
     <FavoritesContext value={store}>
       <FavoriteToggle toolId="qr-codes" toolName="QR codes" variant={variant} />
@@ -23,19 +23,19 @@ describe('FavoriteToggle', () => {
 
   it('adds the tool to the favourites, then removes it', async () => {
     const user = userEvent.setup();
-    renderToggle('page', store);
+    renderToggle('band', store);
     const button = screen.getByRole('button', { name: 'Ajouter aux favoris' });
     expect(button).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(button);
 
     expect(store.has('qr-codes')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Retirer des favoris' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Dans tes favoris' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Retirer des favoris' }));
+    await user.click(screen.getByRole('button', { name: 'Dans tes favoris' }));
     expect(store.has('qr-codes')).toBe(false);
   });
 
@@ -61,7 +61,7 @@ describe('FavoriteToggle', () => {
   });
 
   it('renders nothing outside the app', () => {
-    renderToggle('page', null);
+    renderToggle('band', null);
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

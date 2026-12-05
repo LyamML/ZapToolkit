@@ -1,0 +1,244 @@
+import { useId, useState, type SyntheticEvent } from 'react';
+
+import type { PageSequence } from '../../engines/pdf/PageSequence';
+import { Icon } from '../../ui/icons';
+import type { DragControl } from './dragging';
+import { formatBytes, plural, sourceLetter } from './format';
+import { PageThumbnail } from './PageThumbnail';
+import type { SourceInfo } from './PdfOrganizerSession';
+import type { ThumbnailRenderer } from './thumbnails';
+
+const TINTS = ['yellow', 'blue', 'green', 'violet', 'coral'] as const;
+
+interface SourcePanelProps {
+  readonly sources: readonly SourceInfo[];
+  readonly sequence: PageSequence;
+  readonly thumbnails: ThumbnailRenderer;
+  readonly drag: DragControl;
+  readonly busy: boolean;
+  readonly onAddAll: (sourceId: string) => void;
+  /** Adds the pages typed by the user; returns the error to show next to the field, if any. */
+  readonly onAddPages: (sourceId: string, input: string) => string | undefined;
+  readonly onMove: (sourceId: string, direction: -1 | 1) => void;
+  readonly onRemove: (sourceId: string) => void;
+}
+
+/** The left column: every loaded file, with its pages; those left out of the new PDF fade. */
+export function SourcePanel({ sources, ...props }: SourcePanelProps): React.JSX.Element {
+  const titleId = useId();
+  // Files in the order of their pages in the new PDF, the unused ones last.
+  const order = props.sequence.sourceIds();
+  const sorted = [...sources].sort(
+    (a, b) => rank(order, a.id, sources.length) - rank(order, b.id, sources.length),
+  );
+  return (
+    <section className="source-panel" aria-labelledby={titleId}>
+      <h2 id={titleId} className="source-panel-title">
+        Tes fichiers
+      </h2>
+      {sorted.map((source, index) => (
+        <SourceCard
+          key={source.id}
+          source={source}
+          letter={sourceLetter(sources.indexOf(source))}
+          tint={TINTS[sources.indexOf(source) % TINTS.length] ?? 'yellow'}
+          first={index === 0}
+          last={index === sorted.length - 1}
+          canMove={sources.length > 1}
+          {...props}
+        />
+      ))}
+    </section>
+  );
+}
+
+function rank(order: readonly string[], id: string, fallback: number): number {
+  const position = order.indexOf(id);
+  return position === -1 ? fallback : position;
+}
+
+interface SourceCardProps extends Omit<SourcePanelProps, 'sources'> {
+  readonly source: SourceInfo;
+  readonly letter: string;
+  readonly tint: (typeof TINTS)[number];
+  readonly first: boolean;
+  readonly last: boolean;
+  readonly canMove: boolean;
+}
+
+function SourceCard({
+  source,
+  letter,
+  tint,
+  first,
+  last,
+  canMove,
+  sequence,
+  thumbnails,
+  drag,
+  busy,
+  onAddAll,
+  onAddPages,
+  onMove,
+  onRemove,
+}: SourceCardProps): React.JSX.Element {
+  const ids = { pages: useId(), field: useId(), error: useId() };
+  const [choosing, setChoosing] = useState(false);
+  const [input, setInput] = useState('');
+  const [error, setError] = useState('');
+  const used = sequence.usedPageIndexes(source.id);
+
+  function handleSubmit(event: SyntheticEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const problem = onAddPages(source.id, input);
+    setError(problem ?? '');
+    if (problem === undefined) {
+      setInput('');
+      setChoosing(false);
+    }
+  }
+
+  return (
+    <section className="source-card" aria-label={source.name}>
+      <div className="source-card-head">
+        <span className={`source-badge tint-${tint}`} aria-hidden="true">
+          {letter}
+        </span>
+        <span className="source-card-name">
+          <strong>{source.name}</strong>
+          <span>
+            {plural(source.pageCount, 'page', 'pages')}, {formatBytes(source.size)}
+          </span>
+        </span>
+        <span className="source-card-actions">
+          {canMove && (
+            <>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Monter ${source.name}`}
+                disabled={first || used.size === 0}
+                onClick={() => {
+                  onMove(source.id, -1);
+                }}
+              >
+                <Icon name="chevron-up" size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Descendre ${source.name}`}
+                disabled={last || used.size === 0}
+                onClick={() => {
+                  onMove(source.id, 1);
+                }}
+              >
+                <Icon name="chevron-down" size={16} />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`Retirer ${source.name}`}
+            onClick={() => {
+              onRemove(source.id);
+            }}
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </span>
+      </div>
+
+      <ol className="source-pages" id={ids.pages} aria-label={`Pages de ${source.name}`}>
+        {Array.from({ length: source.pageCount }, (_, pageIndex) => {
+          const unused = !used.has(pageIndex);
+          return (
+            // Dragging a page into the new PDF is a shortcut: "Choisir des pages" does the same.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+            <li
+              key={pageIndex}
+              className={unused ? 'source-page is-unused' : 'source-page'}
+              draggable
+              onDragStart={(event) => {
+                drag.start({ kind: 'source', sourceId: source.id, pageIndex });
+                event.dataTransfer.effectAllowed = 'copy';
+              }}
+              onDragEnd={drag.end}
+            >
+              <span className="source-page-sheet">
+                <PageThumbnail
+                  renderer={thumbnails}
+                  sourceId={source.id}
+                  file={source.file}
+                  pageIndex={pageIndex}
+                />
+              </span>
+              <span className="source-page-number">
+                {pageIndex + 1}
+                {unused && <span className="visually-hidden"> (pas dans le nouveau PDF)</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="source-card-buttons">
+        <button
+          type="button"
+          className="soft-button"
+          disabled={busy}
+          onClick={() => {
+            onAddAll(source.id);
+          }}
+        >
+          <Icon name="plus" size={15} strokeWidth={2} />
+          Tout ajouter
+        </button>
+        <button
+          type="button"
+          className="soft-button"
+          aria-expanded={choosing}
+          disabled={busy}
+          onClick={() => {
+            setChoosing(!choosing);
+            setError('');
+          }}
+        >
+          Choisir des pages
+        </button>
+      </div>
+
+      {choosing && (
+        <form className="source-choose" onSubmit={handleSubmit} noValidate>
+          <label htmlFor={ids.field}>Pages à ajouter</label>
+          <span className="source-choose-row">
+            <input
+              id={ids.field}
+              type="text"
+              inputMode="numeric"
+              placeholder="1-3, 7"
+              // The field only shows up when asked for: it can take the focus at once.
+              // eslint-disable-next-line jsx-a11y/no-autofocus
+              autoFocus
+              value={input}
+              aria-describedby={error === '' ? undefined : ids.error}
+              aria-invalid={error !== ''}
+              onChange={(event) => {
+                setInput(event.target.value);
+              }}
+            />
+            <button type="submit" className="soft-button">
+              Ajouter
+            </button>
+          </span>
+          {error !== '' && (
+            <p id={ids.error} className="field-error">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </section>
+  );
+}
