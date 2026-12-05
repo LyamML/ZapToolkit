@@ -12,8 +12,14 @@ export interface PageRefData {
  *
  * The same page can appear several times in a sequence (duplicated, or added again):
  * each appearance is a numbered copy, so that every page of a sequence has its own key.
+ *
+ * A blank page is a page of a reserved source that no file can use (files get UUIDs):
+ * it crosses the worker boundary as plain data like any other page.
  */
 export class PageRef {
+  /** The source of blank pages: not a file, so not a UUID. */
+  private static readonly BLANK_SOURCE = 'blank';
+
   private constructor(
     readonly sourceId: string,
     /** Zero-based index of the page in its source document. */
@@ -30,8 +36,17 @@ export class PageRef {
     return new PageRef(sourceId, pageIndex, rotation, 0);
   }
 
+  /** An empty page; the writer gives it the size of its neighbour. */
+  static blank(): PageRef {
+    return PageRef.of(PageRef.BLANK_SOURCE, 0);
+  }
+
   static fromData(data: PageRefData): PageRef {
     return PageRef.of(data.sourceId, data.pageIndex, Rotation.of(data.rotation));
+  }
+
+  get isBlank(): boolean {
+    return this.sourceId === PageRef.BLANK_SOURCE;
   }
 
   /** Which page of which source this is, the same for all its copies. */

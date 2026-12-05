@@ -39,4 +39,10 @@ describe('SplitPlanner', () => {
   it('returns no part for an empty sequence', () => {
     expect(planner.eachPage(PageSequence.empty())).toEqual([]);
   });
+
+  it('keeps the positions of each part, to show them on the pages', () => {
+    const parts = planner.everyNPages(sevenPages, 3);
+
+    expect(parts.map((part) => part.selection.positions)).toEqual([[0, 1, 2], [3, 4, 5], [6]]);
+  });
 });

@@ -81,6 +81,21 @@ describe('PdfLimits', () => {
     ).toBe('too-many-pages');
   });
 
+  it('caps the length of the new PDF, copies and blank pages included (D-029)', () => {
+    const limits = PdfLimits.standard();
+
+    expect(
+      codeOf(() => {
+        limits.assertSequenceLength(1000);
+      }),
+    ).toBeUndefined();
+    expect(
+      codeOf(() => {
+        limits.assertSequenceLength(1001);
+      }),
+    ).toBe('too-many-pages');
+  });
+
   it('can be built with custom limits', () => {
     const small = new PdfLimits({
       maxFileBytes: 10,

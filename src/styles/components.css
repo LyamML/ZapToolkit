@@ -149,3 +149,149 @@ input[type='file']:focus-visible + .button,
   padding: 2rem clamp(1rem, 4vw, 3rem);
   color: var(--zap-muted);
 }
+
+/* Tool page: the compact dark band on top of every tool (D-045, D-046), on one line:
+   icon, name, what the tool does, favourite. The breadcrumb is in the top bar. */
+.tool-band {
+  position: relative;
+  overflow: hidden;
+  background: var(--zap-header-bg);
+  color: var(--zap-header-ink);
+}
+
+.tool-band-bolt {
+  position: absolute;
+  top: -70px;
+  right: 120px;
+  width: 150px;
+  opacity: 0.07;
+}
+
+.tool-band-bolt path {
+  fill: var(--zap-header-accent);
+}
+
+.tool-band-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 32px;
+}
+
+.tool-band-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+/* The family of the tool, as in the catalogue: coral for PDF, yellow for the practical tools… */
+.tool-band-icon-coral {
+  background: var(--zap-band-coral);
+  color: var(--zap-band-coral-ink);
+}
+
+.tool-band-icon-blue {
+  background: var(--zap-band-blue);
+  color: var(--zap-band-blue-ink);
+}
+
+.tool-band-icon-green {
+  background: var(--zap-band-green);
+  color: var(--zap-band-green-ink);
+}
+
+.tool-band-icon-violet {
+  background: var(--zap-band-violet);
+  color: var(--zap-band-violet-ink);
+}
+
+.tool-band-icon-yellow {
+  background: var(--zap-header-tint);
+  color: var(--zap-header-accent);
+}
+
+.tool-band h1 {
+  color: var(--zap-header-strong);
+  font-size: clamp(22px, 1.6vw, 26px);
+  white-space: nowrap;
+}
+
+.tool-band p {
+  min-width: 0;
+  margin: 0;
+  color: var(--zap-header-soft);
+  font-size: 14px;
+}
+
+.favorite-toggle-band {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--zap-radius-sm);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--zap-header-line);
+  color: var(--zap-header-ink);
+  font: 600 15px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.favorite-toggle-band[aria-pressed='true'] {
+  background: var(--zap-header-tint);
+  box-shadow: none;
+  color: var(--zap-header-accent);
+}
+
+.favorite-toggle-band:hover {
+  box-shadow: inset 0 0 0 1px var(--zap-header-soft);
+}
+
+.favorite-toggle-band:focus-visible,
+.tool-band a:focus-visible {
+  outline: 2px solid var(--zap-header-ink);
+  outline-offset: 2px;
+}
+
+/* On a phone: no description, and the star alone (its label still names it). */
+@media (max-width: 899px) {
+  .tool-band-inner {
+    padding: 10px 16px;
+  }
+
+  .tool-band-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .tool-band h1 {
+    font-size: 22px;
+  }
+
+  .tool-band p {
+    display: none;
+  }
+
+  .favorite-toggle-band {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .favorite-toggle-band .favorite-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

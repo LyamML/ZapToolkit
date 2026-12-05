@@ -77,6 +77,17 @@ export class PdfLimits implements PdfLimitValues {
     }
   }
 
+  /** The new PDF itself: copies and blank pages count too, not only the pages of the files. */
+  assertSequenceLength(pages: number): void {
+    if (pages > this.maxTotalPages) {
+      throw this.error(
+        'too-many-pages',
+        `More than ${String(this.maxTotalPages)} pages`,
+        undefined,
+      );
+    }
+  }
+
   private error(
     code: 'file-too-large' | 'too-many-files' | 'total-too-large' | 'too-many-pages',
     message: string,
