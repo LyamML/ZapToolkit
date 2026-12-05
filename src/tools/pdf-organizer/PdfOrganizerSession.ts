@@ -3,10 +3,10 @@ import { PageRangeParser } from '../../engines/pdf/PageRangeParser';
 import { PageSelection } from '../../engines/pdf/PageSelection';
 import { PageSequence } from '../../engines/pdf/PageSequence';
 import { PdfError } from '../../engines/pdf/PdfError';
+import type { PdfGateway } from '../../engines/pdf/PdfGateway';
 import { PdfLimits, type PdfTotals } from '../../engines/pdf/PdfLimits';
 import { SplitPlanner, type SplitPart } from '../../engines/pdf/SplitPlanner';
 import { History } from '../../engines/shared/History';
-import type { PdfGateway } from '../../workers/pdfProtocol';
 
 /** A file accepted in the organiser. The bytes live in the worker; the page keeps the Blob. */
 export interface SourceInfo {

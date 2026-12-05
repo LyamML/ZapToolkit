@@ -37,6 +37,7 @@ export default tseslint.config(
   },
   {
     // The engines are pure domain code: no React, no DOM access from here.
+    // `**/` matches imports from any depth (`../app`, `../../app`…).
     files: ['src/engines/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -44,8 +45,17 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['react', 'react-dom', '../app/*', '../ui/*', '../tools/*'],
-              message: 'Engines must not depend on the UI layers.',
+              group: [
+                'react',
+                'react/**',
+                'react-dom',
+                'react-dom/**',
+                '**/app/**',
+                '**/ui/**',
+                '**/tools/**',
+                '**/workers/**',
+              ],
+              message: 'Engines must not depend on the UI, tool or worker layers.',
             },
           ],
         },
