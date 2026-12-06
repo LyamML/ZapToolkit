@@ -13,8 +13,9 @@ export type ReadResult = { readonly text: string } | { readonly failure: PageFai
 export async function readJsonFile(
   file: Blob,
   which: 'document' | 'schema' = 'document',
+  maxBytes: number = JSON_LIMITS.maxBytes,
 ): Promise<ReadResult> {
-  if (file.size > JSON_LIMITS.maxBytes) {
+  if (file.size > maxBytes) {
     return { failure: { code: 'too-large', bytes: file.size, which } };
   }
   let text: string;

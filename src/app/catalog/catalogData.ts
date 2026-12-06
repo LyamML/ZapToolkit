@@ -20,7 +20,7 @@ function tool(
 }
 
 /*
- * The 145 tools of phase 1 (backlog `phase-1-tools.md`), in 14 families. The first
+ * The 146 tools of phase 1 (backlog `phase-1-tools.md`, plus the type converter of D-054), in 14 families. The first
  * `shownOnHome` tools of each family are the tiles of the home page mock-up (D-031).
  * Names come in English and French (D-042). French names marked "provisional" translate a
  * Jellykit name still in English in the backlog; the English names are proposals too: both
@@ -557,6 +557,17 @@ export const catalog = new Catalog([
     tint: 'green',
     shownOnHome: 5,
     tools: [
+      tool(
+        'type-converter',
+        { en: 'Type converter', fr: 'Convertisseur de types' },
+        {
+          en: 'The Java, Kotlin, C#, Python, Go or Zod types of a JSON sample.',
+          fr: 'Les types Java, Kotlin, C#, Python, Go ou Zod d’un exemple JSON.',
+        }, // provisional
+        'convert',
+        'type-converter json-to-java json-to-pojo json-to-kotlin json-to-csharp json-to-python json-to-pydantic json-to-go json-to-zod json-to-typescript json-to-json-schema',
+        '/developer/convert',
+      ),
       tool(
         'encoder',
         { en: 'Encoder ⇄ decoder', fr: 'Encodeur ⇄ décodeur' },

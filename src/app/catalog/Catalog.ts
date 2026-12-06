@@ -43,7 +43,7 @@ export interface CatalogEntry {
   readonly category: CatalogCategory;
 }
 
-/** The 145 tools of phase 1 (D-025), by family (D-031). */
+/** The 146 tools of phase 1 (D-025, D-054), by family (D-031). */
 export class Catalog {
   private readonly byId = new Map<string, CatalogEntry>();
   private readonly categoriesById = new Map<string, CatalogCategory>();

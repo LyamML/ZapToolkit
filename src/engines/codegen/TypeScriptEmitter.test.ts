@@ -80,4 +80,33 @@ export interface RootItem {
   it('writes a primitive root', () => {
     expect(emit('null')).toBe('export type Root = null;\n');
   });
+
+  it('writes a dictionary as a Record', () => {
+    expect(emit('{"scores": {"1": 2, "2": 3}}')).toBe(`export interface Root {
+  scores: Record<string, number>;
+}
+`);
+  });
+
+  it('escapes invisible and bidi characters of a quoted key', () => {
+    const code = emit('{"a\u202eb\u200b": 1, "x\\"y": 2}');
+    expect(code).toContain('  "a\\u202eb\\u200b": number;');
+    expect(code).toContain('  "x\\"y": number;');
+    expect(code).toMatch(/^[\n\x20-\x7e]*$/);
+  });
+
+  it('gives one file named after the root', () => {
+    const model = new TypeInferrer().infer(sampleOf('{"a": 1}'), 'Tool');
+    const emitter = new TypeScriptEmitter();
+    expect(emitter.emitFiles(model, emitter.defaults)).toEqual([
+      { name: 'Tool.ts', content: 'export interface Tool {\n  a: number;\n}\n' },
+    ]);
+    expect(emitter.naming().reserved.has('Promise')).toBe(true);
+  });
+
+  it('keeps accented keys readable, and escapes hidden characters', () => {
+    const code = emit('{"donn\u00e9es": 1, "a\\u202eb": 2}');
+    expect(code).toContain('  "donn\u00e9es": number;');
+    expect(code).toContain('  "a\\u202eb": number;');
+  });
 });

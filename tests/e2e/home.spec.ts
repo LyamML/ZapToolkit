@@ -151,7 +151,7 @@ test('a family card opens the page of the family', async ({ page }) => {
   await page.goto('/');
 
   await page
-    .getByRole('region', { name: 'The 145 tools, by family' })
+    .getByRole('region', { name: 'The 146 tools, by family' })
     .getByRole('link', { name: /PDF/ })
     .click();
 
@@ -448,8 +448,8 @@ test('a family page filters its tools by alias and opens "Coming soon" for a mat
   await page.goto('/developer');
   const toggle = page.getByRole('button', { name: 'Coming soon' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  // Nothing built in this family yet: no featured section.
-  await expect(page.getByRole('heading', { name: 'Featured' })).toHaveCount(0);
+  // The type converter is the only tool built in this family: it is featured.
+  await expect(page.getByRole('heading', { name: 'Featured' })).toHaveCount(1);
 
   await page.getByRole('searchbox', { name: 'Filter tools' }).fill('base32');
 
@@ -459,7 +459,7 @@ test('a family page filters its tools by alias and opens "Coming soon" for a mat
   await expect(card).toContainText('Encoder ⇄ decoder');
   // Found by an alias, which is never shown.
   await expect(card).not.toContainText('Also');
-  await expect(page.getByRole('status')).toHaveText('1 of 31 tools');
+  await expect(page.getByRole('status')).toHaveText('1 of 32 tools');
 
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page.getByRole('status')).toHaveText('');
@@ -572,6 +572,43 @@ test('on a phone, the tool band keeps the star on screen, the name cut short', a
   }
   // The QR codes bottom bar: its last button, "More options", stays whole on screen.
   await expect(page.getByRole('button', { name: 'More options' })).toBeInViewport({ ratio: 1 });
+});
+
+test('on a computer, the tool band never cuts a name and keeps its line to two rows', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Phones hide the description.');
+  test.setTimeout(90_000);
+  const tools = [
+    '/pdf/organize',
+    '/everyday/qr-code',
+    '/images/optimize',
+    '/data/json',
+    '/developer/convert',
+  ];
+  for (const collapsed of [false, true]) {
+    for (const width of [1000, 1100, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of tools) {
+        await page.goto(path);
+        if (collapsed && path === tools[0] && width === 1000) {
+          await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+        }
+        const title = page.getByRole('heading', { level: 1 });
+        await expect(title).toBeVisible();
+        const where = `${path} at ${String(width)} px${collapsed ? ', rail' : ''}`;
+        const cut = await title.evaluate((element) => {
+          const box = element as unknown as { scrollWidth: number; clientWidth: number };
+          return box.scrollWidth > box.clientWidth;
+        });
+        expect(cut, where).toBe(false);
+        // Two rows of 14 px text at a line height of 1.4, and a pixel of rounding.
+        const height = (await page.locator('.tool-band p').boundingBox())?.height ?? 0;
+        expect(height, where).toBeLessThanOrEqual(2 * 14 * 1.4 + 1);
+      }
+    }
+  }
 });
 
 test('on a phone, the QR codes bottom bar fits the screen, targets kept at 44 px', async ({

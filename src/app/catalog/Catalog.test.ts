@@ -74,8 +74,8 @@ describe('the site catalogue', () => {
     catalog.categories.map((category) => [category.id, category.tools.length]),
   );
 
-  it('holds the 145 tools of phase 1 (D-025)', () => {
-    expect(catalog.toolCount).toBe(145);
+  it('holds the 146 tools of phase 1 (D-025, D-054)', () => {
+    expect(catalog.toolCount).toBe(146);
   });
 
   it('keeps the family totals of the backlog', () => {
@@ -84,7 +84,7 @@ describe('the site catalogue', () => {
       images: 22,
       data: 6,
       text: 8,
-      dev: 31,
+      dev: 32,
       design: 11,
       calc: 9,
       dates: 6,

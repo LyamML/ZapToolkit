@@ -41,7 +41,7 @@ describe('HomePage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'What shall we do with this file?' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See the 145 tools' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'See the 146 tools' })).toHaveAttribute(
       'href',
       '#families',
     );
@@ -251,7 +251,7 @@ describe('HomePage', () => {
 
     it('leads to the page of every family, with its number of tools', () => {
       renderHome();
-      const families = screen.getByRole('region', { name: 'The 145 tools, by family' });
+      const families = screen.getByRole('region', { name: 'The 146 tools, by family' });
 
       expect(within(families).getAllByRole('link')).toHaveLength(14);
       const pdf = within(families).getByRole('link', { name: /^13\s*PDF$/ });

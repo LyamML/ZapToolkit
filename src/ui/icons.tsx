@@ -193,6 +193,8 @@ const ICONS = {
     </>
   ),
   code: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
+  // Chevrons and a slash: the type converter (spec § 1, mockup).
+  convert: <path d="M8 6 4 12l4 6M16 6l4 6-4 6M13.5 5l-3 14" />,
   binary: <path d="M5 7v10M8 7h3v4H8zM8 13h3v4H8zM14 7v10M17 7h3v10h-3z" />,
   copy: (
     <>

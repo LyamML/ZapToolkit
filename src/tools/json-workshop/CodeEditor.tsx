@@ -69,6 +69,8 @@ interface CodeEditorProps {
   readonly lineCount?: number | undefined;
   /** Where "Go to the error" reaches this editor; only the document's editor has one. */
   readonly control?: EditorControl;
+  /** Colours of another language than JSON (generated code). */
+  readonly highlight?: (text: string) => HighlightToken[][];
 }
 
 /**
@@ -91,12 +93,13 @@ export function CodeEditor({
   onPasteText,
   lineCount,
   control,
+  highlight = highlightLines,
 }: CodeEditorProps): React.JSX.Element {
   const area = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const shown = useDeferredValue(value);
   const large = value.length > HIGHLIGHT_LIMIT;
-  const lines = useMemo(() => (large ? [] : highlightLines(shown)), [shown, large]);
+  const lines = useMemo(() => (large ? [] : highlight(shown)), [shown, large, highlight]);
   // The document's count comes from the worker: nothing is counted here while typing (U3).
   const ownCount = useMemo(
     () => (large && lineCount === undefined ? new LineIndex(value).lineCount : 0),

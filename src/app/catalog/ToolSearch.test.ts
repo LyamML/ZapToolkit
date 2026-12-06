@@ -116,6 +116,21 @@ describe('ToolSearch', () => {
       expect(names(site, 'organiseur')).toContain('Réorganiser PDF');
     });
 
+    it('shows the JSON workshop first for the pairs both tools make (D-055 § 3)', () => {
+      expect(names(site, 'json to typescript', 'en').slice(0, 2)).toEqual([
+        'JSON workshop',
+        'Type converter',
+      ]);
+      expect(names(site, 'json schema', 'en')[0]).toBe('JSON workshop');
+      expect(names(site, 'json to json schema', 'en')).toContain('Type converter');
+    });
+
+    it('reaches the type converter from a language pair', () => {
+      expect(names(site, 'json to java', 'en')).toEqual(['Type converter']);
+      expect(names(site, 'pojo', 'en')).toEqual(['Type converter']);
+      expect(names(site, 'pydantic')).toEqual(['Convertisseur de types']);
+    });
+
     it('finds the 22 image tools by their family name', () => {
       expect(site.find('images').filter(({ category }) => category.id === 'images')).toHaveLength(
         22,
