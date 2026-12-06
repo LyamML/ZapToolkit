@@ -7,10 +7,13 @@ const host = new CodegenWorkerHost();
 
 self.addEventListener('message', (event: MessageEvent<CodegenRequest>) => {
   const request = event.data;
-  // The time limit starts now; it includes loading a grammar the first time.
+  // The time limit starts once the grammar is loaded, the first time a language is read.
   const started: WorkerStarted = { id: request.id, kind: 'started' };
-  self.postMessage(started);
-  void host.handle(request).then((response) => {
-    self.postMessage(response);
-  });
+  void host
+    .handle(request, () => {
+      self.postMessage(started);
+    })
+    .then((response) => {
+      self.postMessage(response);
+    });
 });

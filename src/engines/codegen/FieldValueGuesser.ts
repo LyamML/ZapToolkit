@@ -48,7 +48,10 @@ const first = (...names: readonly string[]) => {
  * the field's type wins. Fixed values, the same in English and French, never real data.
  */
 const GUESSES: readonly Guess[] = [
-  { matches: last('id'), values: { integer: { number: '1' }, string: FIXED_UUID } },
+  {
+    matches: last('id'),
+    values: { integer: { number: '1' }, number: { number: '1.0' }, string: FIXED_UUID },
+  },
   { matches: last('email', 'mail'), values: { string: FIXED_EMAIL } },
   { matches: is('firstname'), values: { string: 'Jeanne' } },
   { matches: is('lastname'), values: { string: 'Martin' } },

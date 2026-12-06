@@ -98,6 +98,27 @@ describe('CodegenWorkerHost', () => {
     });
   });
 
+  it('says it started only once the grammar is loaded: the time limit is for the reading', async () => {
+    const events: string[] = [];
+    const loading = async () => {
+      events.push('loading');
+      await Promise.resolve();
+      events.push('loaded');
+      const { JavaDeclarationReader } =
+        await import('../engines/codegen/read/JavaDeclarationReader');
+      return new JavaDeclarationReader();
+    };
+    const host = new CodegenWorkerHost(
+      new TypeConverter(CODEGEN_LIMITS, { java: loading, typescript: loading }),
+    );
+    const response = await host.handle(
+      { ...body('class A { int a; }'), source: 'java', id: 2 },
+      () => events.push('started'),
+    );
+    expect(response.ok).toBe(true);
+    expect(events).toEqual(['loading', 'loaded', 'started']);
+  });
+
   it('says when a reader cannot load (E9)', async () => {
     const failing = () => Promise.reject(new Error('offline'));
     const host = new CodegenWorkerHost(

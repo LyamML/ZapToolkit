@@ -18,6 +18,7 @@ const BOOLEAN: TypeRef = { kind: 'boolean' };
 describe('guessValue (spec 2.8)', () => {
   it('guesses from the words of the name', () => {
     expect(guessValue('id', INTEGER)).toEqual({ number: '1' });
+    expect(guessValue('id', NUMBER)).toEqual({ number: '1.0' });
     expect(guessValue('userId', STRING)).toBe('3f1c2a9e-5b7d-4c8e-9a6f-1d2e3f4a5b6c');
     expect(guessValue('customer_email', STRING)).toBe('jeanne@example.com');
     expect(guessValue('firstName', STRING)).toBe('Jeanne');

@@ -9,10 +9,18 @@ import type { CodegenFailure, CodegenRequest, CodegenResponse } from './codegenP
 export class CodegenWorkerHost {
   constructor(private readonly converter = new TypeConverter()) {}
 
-  /** Loads the reader of the source first, if it is code: its grammar is a separate file. */
-  async handle(request: CodegenRequest): Promise<CodegenResponse> {
+  /**
+   * Loads the reader of the source first, if it is code: its grammar is a separate file.
+   * `started` is called once it is loaded: the time limit is for the conversion only, not
+   * for a slow network.
+   */
+  async handle(
+    request: CodegenRequest,
+    started: () => void = () => undefined,
+  ): Promise<CodegenResponse> {
     try {
       await this.converter.prepare(request);
+      started();
       const { files, types, losses, counts, typeNames } = this.converter.convert(request);
       const result =
         counts === undefined
