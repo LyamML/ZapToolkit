@@ -1,18 +1,12 @@
 import type { JpegCodec } from '../engines/pdf/edit/ImageAreaEraser';
-import type { ZapFontSource } from '../engines/pdf/edit/TextPainter';
+import { liberationName, type ZapFontSource } from '../engines/pdf/edit/TextPainter';
 
-const FILES: Readonly<Record<string, string>> = {
-  'false/false': 'LiberationSans-Regular.ttf',
-  'true/false': 'LiberationSans-Bold.ttf',
-  'false/true': 'LiberationSans-Italic.ttf',
-  'true/true': 'LiberationSans-BoldItalic.ttf',
-};
-
-/** Liberation Sans, served by the site itself (no CDN), fetched only when a text needs it. */
+/** Liberation Sans, Serif and Mono, served by the site itself (no CDN), fetched when needed. */
 export function liberationFromSite(origin: string): ZapFontSource {
   return {
-    async load(bold: boolean, italic: boolean): Promise<Uint8Array> {
-      const file = FILES[`${String(bold)}/${String(italic)}`] ?? 'LiberationSans-Regular.ttf';
+    async load(family, bold, italic): Promise<Uint8Array> {
+      const name = liberationName({ family, bold, italic });
+      const file = name.includes('-') ? `${name}.ttf` : `${name}-Regular.ttf`;
       const response = await fetch(new URL(`/fonts/liberation/${file}`, origin));
       if (!response.ok) {
         throw new Error(`Font not served: ${String(response.status)}`);

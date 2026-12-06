@@ -10,7 +10,7 @@ import {
 import { forgedJpeg } from '../../image/forgedFiles';
 import { scanPage } from '../content/PageContent';
 import { layoutText } from '../content/TextLayout';
-import { liberationSans } from '../fonts/testing';
+import { testFontSource } from '../fonts/testing';
 import { decodedBytes } from '../pdfObjects';
 import type { Edit, EditPlan, ReplaceEdit } from './EditPlan';
 import { formPdf, incrementalPdf, quotePdf, scannedPdf, winAnsi } from './fixtures';
@@ -18,7 +18,7 @@ import { PdfEditError } from './PdfEditError';
 import { PdfEditWriter } from './PdfEditWriter';
 import { RemovalVerifier } from './RemovalVerifier';
 
-const fonts = { load: (bold: boolean) => Promise.resolve(liberationSans(bold)) };
+const fonts = testFontSource();
 const writer = new PdfEditWriter(fonts, undefined, () => new Date('2026-12-06T10:00:00Z'));
 const encoder = new TextEncoder();
 

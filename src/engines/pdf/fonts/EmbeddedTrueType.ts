@@ -5,6 +5,8 @@ import { TrueTypeFont } from './TrueTypeFont';
 
 const FLAG_NONSYMBOLIC = 32;
 const FLAG_ITALIC = 64;
+const FLAG_FIXED_PITCH = 1;
+const FLAG_SERIF = 2;
 const TOUNICODE_CHUNK = 100;
 
 function hex4(value: number): string {
@@ -49,6 +51,8 @@ export class EmbeddedTrueType {
     /** PostScript name of the font, e.g. `LiberationSans-Bold`. */
     private readonly postScriptName: string,
     private readonly italic = false,
+    /** Descriptor flags: a reader without the font picks a look-alike from them. */
+    private readonly family: 'sans' | 'serif' | 'mono' = 'sans',
   ) {
     this.program = new TrueTypeFont(bytes);
   }
@@ -99,7 +103,11 @@ export class EmbeddedTrueType {
     const descriptor = context.obj({
       Type: 'FontDescriptor',
       FontName: name,
-      Flags: FLAG_NONSYMBOLIC | (this.italic ? FLAG_ITALIC : 0),
+      Flags:
+        FLAG_NONSYMBOLIC |
+        (this.italic ? FLAG_ITALIC : 0) |
+        (this.family === 'serif' ? FLAG_SERIF : 0) |
+        (this.family === 'mono' ? FLAG_FIXED_PITCH : 0),
       FontBBox: [-600, Math.round(descent), 2000, Math.round(ascent)],
       ItalicAngle: this.italic ? -12 : 0,
       Ascent: Math.round(ascent),

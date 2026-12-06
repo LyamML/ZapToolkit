@@ -1,54 +1,42 @@
-import { Encodings } from '@cantoo/pdf-lib/standard-fonts';
-import {
-  PDFDict,
-  PDFRef,
-  StandardFonts,
-  type PDFDocument,
-  type PDFFont,
-  type PDFPage,
-} from '@cantoo/pdf-lib';
+import { PDFDict, PDFRef, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 
 import { formatNumber as f } from '../content/ContentWriter';
 import type { Point } from '../content/Geometry';
 import { EmbeddedTrueType } from '../fonts/EmbeddedTrueType';
-import { zapStyleFor, refusalOf } from '../fonts/FontChooser';
-import { PdfFont, charactersOf } from '../fonts/PdfFont';
+import { refusalOf, zapStyleFor, type ZapFamily, type ZapFontStyle } from '../fonts/FontChooser';
+import { PdfFont } from '../fonts/PdfFont';
 import type { FontSelection, TextStyle } from './EditPlan';
 import { PdfEditError } from './PdfEditError';
 
 /** Where the free fonts of Zap come from: the site in the browser, the test files in tests. */
 export interface ZapFontSource {
-  /** Liberation Sans in one of its four styles. */
-  load(bold: boolean, italic: boolean): Promise<Uint8Array>;
+  /** Liberation Sans, Serif or Mono in one of its four styles. */
+  load(family: ZapFamily, bold: boolean, italic: boolean): Promise<Uint8Array>;
+}
+
+/** A text to draw, as the painter needs to know it before drawing. */
+export interface PaintedText {
+  readonly text: string;
+  readonly style: TextStyle;
 }
 
 /** Line height of a multi-line text, as a share of its size. */
 export const LINE_HEIGHT = 1.2;
 
-const STANDARD: Readonly<Record<string, StandardFonts>> = {
-  'serif/false/false': StandardFonts.TimesRoman,
-  'serif/true/false': StandardFonts.TimesRomanBold,
-  'serif/false/true': StandardFonts.TimesRomanItalic,
-  'serif/true/true': StandardFonts.TimesRomanBoldItalic,
-  'mono/false/false': StandardFonts.Courier,
-  'mono/true/false': StandardFonts.CourierBold,
-  'mono/false/true': StandardFonts.CourierOblique,
-  'mono/true/true': StandardFonts.CourierBoldOblique,
+const FAMILY_NAMES: Readonly<Record<ZapFamily, string>> = {
+  sans: 'LiberationSans',
+  serif: 'LiberationSerif',
+  mono: 'LiberationMono',
 };
 
-const SANS_NAMES: Readonly<Record<string, string>> = {
-  'false/false': 'LiberationSans',
-  'true/false': 'LiberationSans-Bold',
-  'false/true': 'LiberationSans-Italic',
-  'true/true': 'LiberationSans-BoldItalic',
-};
+/** PostScript name of a Liberation style, e.g. `LiberationSerif-BoldItalic`. */
+export function liberationName(style: ZapFontStyle): string {
+  const suffix = `${style.bold ? 'Bold' : ''}${style.italic ? 'Italic' : ''}`;
+  return suffix === '' ? FAMILY_NAMES[style.family] : `${FAMILY_NAMES[style.family]}-${suffix}`;
+}
 
-export function winAnsiCovers(text: string): boolean {
-  return charactersOf(text).every(
-    (character) =>
-      character === '\n' ||
-      Encodings.WinAnsi.canEncodeUnicodeCodePoint(character.codePointAt(0) ?? 0),
-  );
+function styleKey(style: ZapFontStyle): string {
+  return `${style.family}/${String(style.bold)}/${String(style.italic)}`;
 }
 
 function hex(bytes: Uint8Array): string {
@@ -62,14 +50,14 @@ interface Resolved {
 }
 
 /**
- * Writes new text into a page (spec § 3 and § 4.5): in the font of the document when it
- * still has every glyph, else in Liberation Sans (embedded, subset), Times or Courier (the
- * standard fonts, for texts WinAnsi can write). A character no font of Zap has stops the save.
+ * Writes new text into a page (spec § 3 and § 4.5): in the font of the document when it still
+ * has every glyph, else in the closest Liberation family (embedded, subset), or in Liberation
+ * Sans when that family lacks a character. A character no font of Zap has stops the save.
+ * Liberation is fetched only for the texts that end up in it.
  */
 export class TextPainter {
-  private readonly sans = new Map<string, { font: EmbeddedTrueType; ref: PDFRef }>();
-  private readonly standard = new Map<string, PDFFont>();
-  private readonly sansBytes = new Map<string, Uint8Array>();
+  private readonly embedded = new Map<string, { font: EmbeddedTrueType; ref: PDFRef }>();
+  private readonly loaded = new Map<string, Uint8Array>();
   private readonly resourceNames = new Map<string, string>();
 
   constructor(
@@ -78,32 +66,17 @@ export class TextPainter {
     private readonly source: ZapFontSource,
   ) {}
 
-  /** Loads the Zap fonts the texts may need; drawing itself is synchronous. */
-  async prepare(styles: readonly TextStyle[]): Promise<void> {
-    const wanted = new Set<string>();
-    for (const style of styles) {
-      const selection = style.font;
-      // Any text may end up in Liberation Sans: a document font may lack a glyph.
-      const bold =
-        selection.kind === 'zap'
-          ? selection.bold
-          : (this.documentFont(selection.fontKey)?.facts.bold ?? false);
-      const italic =
-        selection.kind === 'zap'
-          ? selection.italic
-          : (this.documentFont(selection.fontKey)?.facts.italic ?? false);
-      wanted.add(`${String(bold)}/${String(italic)}`);
-    }
-    for (const key of wanted) {
-      if (!this.sansBytes.has(key)) {
-        const [bold, italic] = key.split('/').map((part) => part === 'true') as [boolean, boolean];
-        try {
-          this.sansBytes.set(key, await this.source.load(bold, italic));
-        } catch (error) {
-          throw new PdfEditError('font-unavailable', 'A Zap font could not be loaded', {
-            cause: error,
-          });
-        }
+  /** Loads the Zap fonts the texts need, and only those; drawing itself is synchronous. */
+  async prepare(texts: readonly PaintedText[]): Promise<void> {
+    for (const { text, style } of texts) {
+      const content = text.replaceAll('\n', '');
+      const zap = this.zapStyleOf(style.font, content);
+      if (zap === undefined) {
+        continue;
+      }
+      const font = await this.load(zap);
+      if (font.missing(content).length > 0 && zap.family !== 'sans') {
+        await this.load({ ...zap, family: 'sans' });
       }
     }
   }
@@ -137,46 +110,9 @@ export class TextPainter {
 
   /** Writes the subsets of the Liberation fonts used, once every text is drawn. */
   finish(): void {
-    for (const { font, ref } of this.sans.values()) {
+    for (const { font, ref } of this.embedded.values()) {
       font.embed(this.document.context, ref);
     }
-  }
-
-  private resolve(selection: FontSelection, text: string): Resolved {
-    const content = text.replaceAll('\n', '');
-    if (selection.kind === 'document') {
-      const font = this.documentFont(selection.fontKey);
-      if (font?.ref !== undefined && refusalOf(font.facts) === undefined) {
-        const encoded = font.encode(content);
-        if (encoded.ok) {
-          const ref = font.ref;
-          return {
-            ref,
-            encode: (line) => {
-              const result = font.encode(line);
-              return result.ok ? hex(result.bytes) : '<>';
-            },
-          };
-        }
-      }
-      const style =
-        font === undefined
-          ? { family: 'sans' as const, bold: false, italic: false }
-          : zapStyleFor(font.facts);
-      return this.resolve({ kind: 'zap', ...style }, text);
-    }
-    if (selection.family !== 'sans' && winAnsiCovers(content)) {
-      const font = this.standardFont(selection.family, selection.bold, selection.italic);
-      return { ref: font.ref, encode: (line) => font.encodeText(line).toString() };
-    }
-    const sans = this.sansFont(selection.bold, selection.italic);
-    const missing = sans.font.missing(content);
-    if (missing.length > 0) {
-      throw new PdfEditError('unsupported-character', 'No Zap font has this character', {
-        character: missing[0] ?? '',
-      });
-    }
-    return { ref: sans.ref, encode: (line) => hex(sans.font.encode(line)) };
   }
 
   /** The font of the document with this key, read once. */
@@ -199,29 +135,80 @@ export class TextPainter {
     return font;
   }
 
-  private standardFont(family: 'serif' | 'mono', bold: boolean, italic: boolean): PDFFont {
-    const key = `${family}/${String(bold)}/${String(italic)}`;
-    let font = this.standard.get(key);
-    if (font === undefined) {
-      font = this.document.embedStandardFont(STANDARD[key] ?? StandardFonts.TimesRoman);
-      this.standard.set(key, font);
+  /** The Zap style a text falls to, or `undefined` when the document font writes it. */
+  private zapStyleOf(selection: FontSelection, content: string): ZapFontStyle | undefined {
+    if (selection.kind === 'zap') {
+      return { family: selection.family, bold: selection.bold, italic: selection.italic };
     }
-    return font;
+    const font = this.documentFont(selection.fontKey);
+    if (font === undefined) {
+      return { family: 'sans', bold: false, italic: false };
+    }
+    if (font.ref !== undefined && refusalOf(font.facts) === undefined && font.encode(content).ok) {
+      return undefined;
+    }
+    return zapStyleFor(font.facts);
   }
 
-  private sansFont(bold: boolean, italic: boolean): { font: EmbeddedTrueType; ref: PDFRef } {
-    const key = `${String(bold)}/${String(italic)}`;
-    let entry = this.sans.get(key);
+  private resolve(selection: FontSelection, text: string): Resolved {
+    const content = text.replaceAll('\n', '');
+    const zap = this.zapStyleOf(selection, content);
+    if (zap === undefined) {
+      const font = selection.kind === 'document' ? this.documentFont(selection.fontKey) : undefined;
+      if (font?.ref !== undefined) {
+        const ref = font.ref;
+        return {
+          ref,
+          encode: (line) => {
+            const result = font.encode(line);
+            return result.ok ? hex(result.bytes) : '<>';
+          },
+        };
+      }
+    }
+    const style = zap ?? { family: 'sans' as const, bold: false, italic: false };
+    const candidates: ZapFontStyle[] =
+      style.family === 'sans' ? [style] : [style, { ...style, family: 'sans' }];
+    let missing: readonly string[] = [];
+    for (const candidate of candidates) {
+      const entry = this.embeddedFont(candidate);
+      missing = entry.font.missing(content);
+      if (missing.length === 0) {
+        return { ref: entry.ref, encode: (line) => hex(entry.font.encode(line)) };
+      }
+    }
+    throw new PdfEditError('unsupported-character', 'No Zap font has this character', {
+      character: missing[0] ?? '',
+    });
+  }
+
+  private async load(style: ZapFontStyle): Promise<EmbeddedTrueType> {
+    const key = styleKey(style);
+    if (!this.loaded.has(key)) {
+      try {
+        this.loaded.set(key, await this.source.load(style.family, style.bold, style.italic));
+      } catch (error) {
+        throw new PdfEditError('font-unavailable', 'A Zap font could not be loaded', {
+          cause: error,
+        });
+      }
+    }
+    return this.embeddedFont(style).font;
+  }
+
+  private embeddedFont(style: ZapFontStyle): { font: EmbeddedTrueType; ref: PDFRef } {
+    const key = styleKey(style);
+    let entry = this.embedded.get(key);
     if (entry === undefined) {
-      const bytes = this.sansBytes.get(key);
+      const bytes = this.loaded.get(key);
       if (bytes === undefined) {
         throw new PdfEditError('font-unavailable', 'Zap font not loaded');
       }
       entry = {
-        font: new EmbeddedTrueType(bytes, SANS_NAMES[key] ?? 'LiberationSans', italic),
+        font: new EmbeddedTrueType(bytes, liberationName(style), style.italic, style.family),
         ref: this.document.context.nextRef(),
       };
-      this.sans.set(key, entry);
+      this.embedded.set(key, entry);
     }
     return entry;
   }
