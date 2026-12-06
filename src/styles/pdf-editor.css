@@ -1,0 +1,1276 @@
+/*
+ * Edit a PDF (D-059): document bar, named tools, thumbnails, the page and a settings panel.
+ * Sizes follow the mockup docs/mockups/pdf-editor.html at 1280 and 375 px. Everything is
+ * scoped under .ed so the shared names (.seg, .fld, .inp…) do not leak to other tools.
+ */
+
+@font-face {
+  font-family: 'Zap Liberation Sans';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationSans-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Sans';
+  font-style: normal;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationSans-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Sans';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationSans-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Sans';
+  font-style: italic;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationSans-BoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationSerif-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: normal;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationSerif-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationSerif-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: italic;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationSerif-BoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationMono-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: normal;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationMono-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationMono-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: italic;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationMono-BoldItalic.ttf') format('truetype');
+}
+
+/* Handwriting for a typed signature: downloaded only when "Type" draws with it. */
+@font-face {
+  font-family: 'Zap Caveat';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/handwriting/caveat-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Zap Caveat';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/handwriting/caveat-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+.ed {
+  --ed-canvas: light-dark(#ebe7da, #08090c);
+  --ed-mark: light-dark(rgb(255 213 0 / 35%), rgb(255 225 74 / 30%));
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The editor fills the window under the top bar (61 px), so the status line stays in view. */
+.ed-frame {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 61px);
+  min-height: 560px;
+}
+
+.ed-frame > * {
+  flex: none;
+}
+
+.ed-frame > .ed-work {
+  flex: 1 1 auto;
+}
+
+/* ---- Document bar ---- */
+.ed-docbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 58px;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.ed-docbar .icon-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--zap-ink);
+}
+
+.ed-docbar .icon-button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.ed-docbar .btn.is-disabled {
+  opacity: 0.5;
+}
+
+.ed-docbar .btn:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.ed-zoom {
+  min-width: 54px;
+  color: var(--zap-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.ed-docbar .org-name input {
+  width: 196px;
+}
+
+.ed-phone,
+.ed-phone-bar {
+  display: none;
+}
+
+/* ---- Search ---- */
+.ed-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+}
+
+.ed-search .inp {
+  max-width: 320px;
+}
+
+.ed-search-count {
+  min-width: 80px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ed-flip-up {
+  display: inline-flex;
+  transform: rotate(180deg);
+}
+
+/* ---- Tools row ---- */
+.ed-tools {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+}
+
+.ed-tool {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 74px;
+  min-height: 54px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--zap-ink);
+  font: 600 12.5px/1.15 var(--zap-font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.ed-tool:hover:not(:disabled) {
+  background: var(--zap-surface);
+}
+
+.ed-tool[aria-pressed='true'] {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.ed-tool.is-out {
+  color: var(--zap-muted);
+  cursor: default;
+}
+
+.ed-tools .org-sep {
+  align-self: center;
+  height: 34px;
+}
+
+.ed-hint {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  margin: 0;
+  padding: 0 6px 0 12px;
+  color: var(--zap-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.ed-errors {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 12px 16px 0;
+}
+
+/* ---- Work area: thumbnails, page, panel ---- */
+.ed-work {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) 312px;
+  min-height: 0;
+}
+
+.ed-work.is-dragging {
+  outline: 3px dashed var(--zap-ink);
+  outline-offset: -6px;
+}
+
+.ed-thumbs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border-right: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.ed-thumbs-head {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ed-thumb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ed-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--zap-ink);
+  font: 600 12px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.ed-thumb[aria-current='true'] {
+  background: var(--zap-tint);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.ed-thumb-canvas {
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: var(--zap-shadow-paper);
+}
+
+.ed-thumb-mark {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+  font-size: 8px;
+  line-height: 14px;
+}
+
+.ed-thumbs-link {
+  margin-top: auto;
+  color: var(--zap-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ed-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 26px 24px;
+  overflow: auto;
+  background: var(--ed-canvas);
+}
+
+.ed-page {
+  position: relative;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: var(--zap-shadow-paper);
+}
+
+.ed-page:focus-visible {
+  outline: 3px solid var(--zap-focus);
+  outline-offset: 4px;
+}
+
+/* ---- Objects on the page: one button each, for the keyboard (spec § 5) ---- */
+.ed-obj {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ed-obj-focus {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  opacity: 1;
+}
+
+.ed-obj-focus:focus {
+  outline: none;
+}
+
+.ed-obj-focus:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a14;
+}
+
+.ed-obj.is-selected .ed-obj-focus {
+  box-shadow: 0 0 0 1.5px #1c1a14;
+}
+
+.ed-obj.is-selected .ed-obj-focus:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a14;
+}
+
+/* The resize handle: a small square drawn, 44 px to touch (WCAG 2.5.8 and § 5). */
+.ed-handle {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ed-handle::after {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #1c1a14;
+  border-radius: 3px;
+  background: #fff;
+  content: '';
+}
+
+.ed-handle:focus {
+  outline: none;
+}
+
+.ed-handle:focus-visible::after {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a14;
+}
+
+/* An image dropped or pasted follows the pointer until it is placed. */
+.ed-ghost image {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.ed-ghost rect {
+  fill: none;
+  stroke: #1c1a14;
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.ed-page-canvas {
+  display: block;
+}
+
+.ed-page-layer {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  overflow: visible;
+}
+
+.ed-page-layer.is-click,
+.ed-page-layer.is-rect,
+.ed-page-layer.is-line,
+.ed-page-layer.is-ink {
+  cursor: crosshair;
+}
+
+.ed-word-frame {
+  fill: rgb(255 213 0 / 35%);
+  stroke: #1c1a14;
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.ed-select-box {
+  fill: none;
+  stroke: #1c1a14;
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.ed-drag-box {
+  fill: rgb(255 213 0 / 18%);
+  stroke: #1c1a14;
+  stroke-dasharray: 4 3;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.ed-preview {
+  vector-effect: non-scaling-stroke;
+}
+
+.ed-field-box {
+  fill: rgb(255 213 0 / 22%);
+  stroke: #7a5a00;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: text;
+}
+
+.ed-field-value {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  overflow: hidden;
+  background: #fff;
+  color: #1c1a14;
+  font-family: 'Zap Liberation Sans', Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The new text, typed on the word it replaces; a mirror under it dots the characters
+   that another font writes (mock-up screen 3 bis). */
+.ed-inline-wrap {
+  position: absolute;
+  z-index: 3;
+  display: block;
+}
+
+.ed-inline-wrap .ed-inline {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.ed-inline-mirror {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  overflow: hidden;
+  color: transparent;
+  line-height: 1.15;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.ed-fallback {
+  border-bottom: 1.5px dotted #a1261b;
+}
+
+.ed-inline {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px #1c1a14,
+    0 6px 16px rgb(28 26 20 / 20%);
+  color: #222;
+  line-height: 1.15;
+}
+
+.ed-inline:focus {
+  outline: none;
+}
+
+.ed-inline-text {
+  min-width: 160px;
+  min-height: 2.6em;
+  resize: both;
+}
+
+/* ---- Panel ---- */
+.ed-font {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ed-font-note {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+}
+
+.ed-image-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ed-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.ed-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 12px 0 18px;
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.ed-panel-head h2 {
+  margin: 0;
+  font: 700 14.5px/1.2 var(--zap-font-body);
+}
+
+.ed-panel-head .acts {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.ed-panel-head .icon-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  color: var(--zap-ink);
+}
+
+.ed-panel-close {
+  display: none;
+}
+
+.ed-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.ed-sec h3 {
+  margin: 0;
+  color: var(--zap-muted);
+  font: 700 13px/1.3 var(--zap-font-body);
+}
+
+.ed-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.ed-muted {
+  color: var(--zap-muted);
+}
+
+.ed-error {
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ed-warning {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ed .fld {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ed .fld > label,
+.ed .fld > .lbl {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ed .inp {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px var(--zap-font-body);
+}
+
+.ed .inp.ro {
+  display: flex;
+  align-items: center;
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+}
+
+.ed textarea.inp {
+  min-height: 64px;
+  padding: 9px 12px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.ed .inp:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.ed-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.ed-colour-chip {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border-radius: 3px;
+}
+
+.ed-colour-input {
+  width: 64px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 9px;
+  background: var(--zap-surface);
+}
+
+.ed .row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ed .seg {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 11px;
+  background: var(--zap-bg);
+}
+
+.ed .seg button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--zap-muted);
+  font: 600 13px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.ed .seg button[aria-pressed='true'] {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.ed .fmt {
+  display: flex;
+  gap: 4px;
+}
+
+.ed .fmt button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 9px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  cursor: pointer;
+}
+
+.ed .fmt button[aria-pressed='true'] {
+  border-color: var(--zap-ink);
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.ed-flip {
+  display: inline-flex;
+  transform: scaleX(-1);
+}
+
+.ed .swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A 44 px target around a 32 px disc; its outline shows on both themes. */
+.ed .sw {
+  width: 32px;
+  height: 32px;
+  margin: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px light-dark(rgb(28 26 20 / 35%), rgb(242 241 234 / 55%));
+  cursor: pointer;
+}
+
+.ed .swatches {
+  margin: -6px;
+}
+
+.ed .sw[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--zap-surface),
+    0 0 0 4px var(--zap-ink);
+}
+
+/* The inks of the signature (the panel gives its colours inline). */
+.ed .sw-black {
+  background: #1c1a14;
+}
+
+.ed .sw-blue {
+  background: #1f3a8a;
+}
+
+.ed .ok-line,
+.ed .info-line {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ed .ok-line svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--zap-ok);
+}
+
+.ed .info-line {
+  color: var(--zap-muted);
+}
+
+.ed .info-line svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ed .actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ed .actions .btn {
+  flex: 1;
+}
+
+.ed .chk {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.ed .chk input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: #1c1a14;
+}
+
+.ed-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.ed-range input {
+  flex: 1;
+  accent-color: #1c1a14;
+}
+
+.ed-range b {
+  min-width: 42px;
+  text-align: right;
+}
+
+.ed-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: 700 14px var(--zap-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ed .pbtn[aria-pressed='true'] {
+  background: var(--zap-ink);
+  box-shadow: none;
+  color: var(--zap-bg);
+}
+
+.ed-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+  list-style: none;
+}
+
+.ed-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 0 6px;
+  border-radius: 8px;
+}
+
+.ed-list li.is-selected {
+  background: var(--zap-tint);
+}
+
+.ed-list .icon-button {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+
+/* ---- Status line ---- */
+.ed-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 22px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-top: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ed-status .push {
+  margin-left: auto;
+}
+
+.ed-status .push.is-warning {
+  color: var(--zap-danger);
+}
+
+.ed-status .is-ink {
+  color: var(--zap-ink);
+}
+
+/* ---- Dialogs ---- */
+.ed-sign-dialog,
+.ed-modal {
+  width: min(520px, calc(100vw - 32px));
+  padding: 22px 24px 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-dialog);
+  color: var(--zap-ink);
+}
+
+.ed-sign-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ed-sign-dialog::backdrop,
+.ed-modal::backdrop {
+  background: var(--zap-backdrop);
+}
+
+.ed-modal h2 {
+  margin: 0 0 18px;
+  font: 700 17px/1.35 var(--zap-font-body);
+}
+
+.ed-modal-foot,
+.ed-sign-dialog .modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ed-sign-dialog .modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ed-sign-dialog .modal-head h2 {
+  margin: 0;
+  font: 800 22px/1.15 var(--zap-font-display);
+}
+
+.ed-sign-pad {
+  width: 100%;
+  aspect-ratio: 472 / 168;
+  border: 1.5px dashed var(--zap-line-strong);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ed-sign-pad.is-draw {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.ed-sign-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ed-sign-ink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ed-sign-note {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.ed-sign-saved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ed-sign-saved-use {
+  flex: 1;
+  height: 72px;
+  padding: 6px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ed-sign-saved-use img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.ed-sign-import {
+  align-self: flex-start;
+}
+
+/* Tools sheet on a phone. */
+.ed .m-toolgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ed .m-toolgrid .ed-tool {
+  min-height: 72px;
+  border: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+}
+
+.ed .m-toolgrid .ed-tool[aria-pressed='true'] {
+  background: var(--zap-ink);
+}
+
+@media (max-width: 1100px) {
+  .ed-work {
+    grid-template-columns: 116px minmax(0, 1fr) 288px;
+  }
+
+  .ed-docbar .org-name input {
+    width: 110px;
+  }
+
+  .ed-hint {
+    display: none;
+  }
+}
+
+/* ---- Phone (mock-up screen 11) ---- */
+@media (max-width: 899px) {
+  /* The name of the tool fits whole at 375 px. */
+  .ed .tool-band-inner {
+    gap: 10px;
+  }
+
+  .ed-desk,
+  .ed-tools,
+  .ed-hint {
+    display: none;
+  }
+
+  .ed-phone {
+    display: inline-flex;
+  }
+
+  .ed-docbar {
+    min-height: 0;
+    padding: 6px 10px;
+  }
+
+  .ed-docbar-page {
+    flex: 1;
+    justify-content: center;
+    color: var(--zap-muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .ed-docbar .org-spacer {
+    display: none;
+  }
+
+  .ed-work {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* While a word is replaced, the sheet keeps the new text and the actions only, so the
+     page stays in view above it (mock-up screen 11). */
+  .ed-panel.is-compact .ed-full-only,
+  .ed-panel.is-compact .ed-replace-style > :not(.ed-error) {
+    display: none;
+  }
+
+  .ed-panel.is-compact .ed-replace-style:not(:has(.ed-error)) {
+    display: none;
+  }
+
+  .ed-canvas {
+    padding: 14px 16px;
+  }
+
+  .ed-thumbs {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    display: none;
+    width: 136px;
+    box-shadow: var(--zap-shadow-lift);
+  }
+
+  .ed-thumbs.is-open {
+    display: flex;
+  }
+
+  .ed-panel {
+    position: fixed;
+    inset: auto 0 75px;
+    z-index: 5;
+    display: none;
+    max-height: 55vh;
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -10px 30px rgb(28 26 20 / 18%);
+  }
+
+  .ed-panel.is-open {
+    display: flex;
+  }
+
+  .ed-panel-close {
+    display: inline-flex;
+  }
+
+  .ed-status {
+    gap: 12px;
+    padding: 0 16px;
+    font-size: 12px;
+  }
+
+  .ed-phone-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    gap: 10px;
+    box-sizing: border-box;
+    height: 75px;
+    padding: 12px 16px 18px;
+    border-top: 1px solid var(--zap-line);
+    background: var(--zap-surface);
+  }
+
+  .ed-phone-bar .btn {
+    flex: 1;
+  }
+}
+
+.ed-ann-highlight {
+  mix-blend-mode: multiply;
+}
+
+/* At 320 px too, the name of the tool fits whole. */
+@media (max-width: 359px) {
+  .ed .tool-band-inner {
+    gap: 8px;
+  }
+
+  .ed .tool-band h1 {
+    font-size: 17px;
+  }
+}

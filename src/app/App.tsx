@@ -1,4 +1,12 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { toolRegistry } from '../tools';
 import type { Catalog } from './catalog/Catalog';
@@ -13,6 +21,7 @@ import { LocaleContext } from './i18n/LocaleContext';
 import { LocalePreference } from './i18n/LocalePreference';
 import { defineMessages } from './i18n/translations';
 import { LocalHistory } from './local/LocalHistory';
+import { clearToolData } from './local/toolData';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { RecentsPage } from './pages/RecentsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -25,6 +34,7 @@ import { FAVORITES_PATH, RECENTS_PATH, SETTINGS_PATH, SHORTCUTS_PATH } from './s
 import { Sidebar } from './shell/Sidebar';
 import { MobileNav } from './shell/MobileNav';
 import { sidebarFolding } from './shell/sidebarFolding';
+import { ToolShellContext, type ToolShell } from './shell/ToolShellContext';
 import { ToolsSheet } from './shell/ToolsSheet';
 import { TopBar, type Crumb } from './shell/TopBar';
 import { ThemePreference } from './theme/ThemePreference';
@@ -123,6 +133,11 @@ export function App({
     useCallback((listener: () => void) => folding.subscribe(listener), [folding]),
     () => folding.get(),
   );
+  // A tool with a document open asks for the rail (D-059): `true` folds the sidebar for that
+  // page without touching the stored choice; the "Unfold" button then gives it back.
+  const [rail, setRail] = useState<{ path: string; on: boolean } | null>(null);
+  const railForced = rail !== null && rail.path === pathname && rail.on;
+  const sidebarFolded = folded || railForced;
   // The sheet of families (phone) remembers the page it was opened on: it closes on
   // navigation.
   const [sheetPath, setSheetPath] = useState<string | null>(null);
@@ -234,6 +249,10 @@ export function App({
   }
 
   function toggleSidebar(): void {
+    if (railForced) {
+      setRail({ path: pathname, on: false });
+      return;
+    }
     folding.set(!folded);
   }
 
@@ -258,6 +277,7 @@ export function App({
 
   /** Settings, "Erase everything": everything Zap keeps in this browser. */
   function eraseLocalData(): void {
+    clearToolData(storage ?? window.localStorage);
     favorites.clear();
     history.clear();
     folding.clear();
@@ -269,6 +289,25 @@ export function App({
     setLocale(languages.current());
   }
 
+  const toolId = match?.tool.id;
+  const keepsRecentFiles = match?.tool.recentFiles !== false;
+  const toolShell = useMemo<ToolShell>(
+    () => ({
+      requestRail: (active) => {
+        setRail((current) =>
+          // Once the user unfolded the sidebar on this page, it stays unfolded.
+          active ? (current?.path === pathname ? current : { path: pathname, on: true }) : null,
+        );
+      },
+      fileOpened: (name) => {
+        if (toolId !== undefined && keepsRecentFiles) {
+          history.filesOpened([name], toolId, new Date());
+        }
+      },
+    }),
+    [pathname, toolId, keepsRecentFiles, history],
+  );
+
   const home: Crumb = { label: t.home, to: '/' };
 
   let content: React.JSX.Element;
@@ -277,9 +316,11 @@ export function App({
   if (match !== undefined) {
     const Page = match.tool.page;
     content = (
-      <Suspense fallback={<p className="loading">{t.loading}</p>}>
-        <Page alias={match.alias} />
-      </Suspense>
+      <ToolShellContext value={toolShell}>
+        <Suspense fallback={<p className="loading">{t.loading}</p>}>
+          <Page alias={match.alias} />
+        </Suspense>
+      </ToolShellContext>
     );
   } else if (isHome) {
     trail = [{ label: t.home }];
@@ -310,7 +351,7 @@ export function App({
 
   // Tool pages keep their own bottom bar on a phone (D-049).
   const isToolPage = match !== undefined;
-  const shellClass = ['shell', folded && 'is-folded', !isToolPage && 'has-mobile-nav']
+  const shellClass = ['shell', sidebarFolded && 'is-folded', !isToolPage && 'has-mobile-nav']
     .filter(Boolean)
     .join(' ');
   return (
@@ -325,7 +366,7 @@ export function App({
             pathname={pathname}
             currentFamily={currentFamily}
             onOpenSearch={openSearch}
-            folded={folded}
+            folded={sidebarFolded}
             onToggle={toggleSidebar}
           />
           <div className="shell-main">

@@ -6,6 +6,35 @@ import { useSyncExternalStore } from 'react';
  */
 const NAVIGATE_EVENT = 'zap:navigate';
 
+/** Asked before leaving the page in view; `false` keeps it (unsaved changes, A18). */
+type LeaveGuard = () => boolean;
+
+let leaveGuard: LeaveGuard | undefined;
+/** The path shown, to come back to when the guard refuses a Back or a Forward. */
+let shownPath = typeof window === 'undefined' ? '/' : window.location.pathname;
+
+/**
+ * Sets the question asked before the site leaves the page (one at a time: the page in view
+ * owns it). `undefined` removes it. The browser's own leaving (reload, closing the tab) is
+ * the page's `beforeunload`.
+ */
+export function setLeaveGuard(guard: LeaveGuard | undefined): void {
+  leaveGuard = guard;
+  shownPath = window.location.pathname;
+}
+
+if (typeof window !== 'undefined') {
+  // Added before any subscriber: a refused Back puts the path back before React reads it.
+  window.addEventListener('popstate', (event) => {
+    if (leaveGuard !== undefined && window.location.pathname !== shownPath && !leaveGuard()) {
+      event.stopImmediatePropagation();
+      window.history.pushState(null, '', shownPath);
+      return;
+    }
+    shownPath = window.location.pathname;
+  });
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('popstate', onChange);
   window.addEventListener(NAVIGATE_EVENT, onChange);
@@ -25,7 +54,11 @@ export function usePathname(): string {
 
 /** Goes to a page of the site; with a `#part`, scrolls to that part once it is shown. */
 export function navigate(path: string): void {
+  if (leaveGuard !== undefined && !leaveGuard()) {
+    return;
+  }
   window.history.pushState(null, '', path);
+  shownPath = window.location.pathname;
   window.scrollTo(0, 0);
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
   const hash = path.indexOf('#');

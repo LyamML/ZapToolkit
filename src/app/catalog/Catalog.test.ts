@@ -74,13 +74,13 @@ describe('the site catalogue', () => {
     catalog.categories.map((category) => [category.id, category.tools.length]),
   );
 
-  it('holds the 146 tools of phase 1 (D-025, D-054)', () => {
-    expect(catalog.toolCount).toBe(146);
+  it('holds the 145 tools of phase 1 (D-025, D-054, D-058)', () => {
+    expect(catalog.toolCount).toBe(145);
   });
 
   it('keeps the family totals of the backlog', () => {
     expect(totals).toEqual({
-      pdf: 13,
+      pdf: 12,
       images: 22,
       data: 6,
       text: 8,
@@ -105,12 +105,13 @@ describe('the site catalogue', () => {
       ]),
     );
 
+    // Edit a PDF, built, comes right after Organize PDF.
     expect(shown['pdf']).toEqual([
       'Organize PDF',
+      'Edit a PDF',
       'Stamp a PDF',
       'PDF to images',
       'Images to PDF',
-      'PDF inspector',
     ]);
     expect(shown['data']).toEqual([
       'JSON workshop',
