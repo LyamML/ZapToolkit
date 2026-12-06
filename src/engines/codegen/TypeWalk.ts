@@ -86,3 +86,85 @@ export function someType(type: TypeRef, test: (type: TypeRef) => boolean): boole
       return false;
   }
 }
+
+/**
+ * The shapes a field holds by value: the object itself, or the object of a nullable type;
+ * never through an array or a dictionary, which hold their items by reference anyway.
+ */
+export function heldShape(type: TypeRef): ObjectShape | undefined {
+  const plain = splitNull(type).type;
+  return plain.kind === 'object' ? plain.shape : undefined;
+}
+
+/**
+ * Groups the shapes that reach each other through `edges` (Tarjan's strongly connected
+ * components), each group numbered. A shape that reaches itself is in a group of its own
+ * with `selfLoop`; two shapes that reach each other share a number. Linear in the shapes
+ * and edges; iterative, so a long chain of shapes cannot overflow the stack.
+ */
+export function cycleGroups(
+  shapes: readonly ObjectShape[],
+  edges: (shape: ObjectShape) => readonly ObjectShape[],
+): {
+  readonly group: (shape: ObjectShape) => number;
+  readonly cyclic: (shape: ObjectShape) => boolean;
+} {
+  const index = new Map<ObjectShape, number>();
+  const low = new Map<ObjectShape, number>();
+  const group = new Map<ObjectShape, number>();
+  const sizes: number[] = [];
+  const selfLoops = new Set<ObjectShape>();
+  const stack: ObjectShape[] = [];
+  const onStack = new Set<ObjectShape>();
+  let counter = 0;
+  for (const start of shapes) {
+    if (index.has(start)) continue;
+    const work: { shape: ObjectShape; next: readonly ObjectShape[]; at: number }[] = [];
+    const open = (shape: ObjectShape): void => {
+      index.set(shape, counter);
+      low.set(shape, counter);
+      counter += 1;
+      stack.push(shape);
+      onStack.add(shape);
+      work.push({ shape, next: edges(shape), at: 0 });
+    };
+    open(start);
+    while (work.length > 0) {
+      const frame = work[work.length - 1];
+      if (frame === undefined) break;
+      const target = frame.next[frame.at];
+      if (target !== undefined) {
+        frame.at += 1;
+        if (target === frame.shape) selfLoops.add(target);
+        if (!index.has(target)) {
+          open(target);
+        } else if (onStack.has(target)) {
+          low.set(frame.shape, Math.min(low.get(frame.shape) ?? 0, index.get(target) ?? 0));
+        }
+        continue;
+      }
+      work.pop();
+      const parent = work[work.length - 1];
+      if (parent !== undefined) {
+        low.set(parent.shape, Math.min(low.get(parent.shape) ?? 0, low.get(frame.shape) ?? 0));
+      }
+      if (low.get(frame.shape) === index.get(frame.shape)) {
+        const number = sizes.length;
+        let size = 0;
+        let member: ObjectShape | undefined;
+        do {
+          member = stack.pop();
+          if (member === undefined) break;
+          onStack.delete(member);
+          group.set(member, number);
+          size += 1;
+        } while (member !== frame.shape);
+        sizes.push(size);
+      }
+    }
+  }
+  return {
+    group: (shape) => group.get(shape) ?? -1,
+    cyclic: (shape) => selfLoops.has(shape) || (sizes[group.get(shape) ?? -1] ?? 0) > 1,
+  };
+}

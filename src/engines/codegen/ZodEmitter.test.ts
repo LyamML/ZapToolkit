@@ -97,6 +97,7 @@ export const RootSchema = z.array(RootItemSchema);
     const model: TypeModel = {
       root: { kind: 'object', shape: node },
       shapes: [node],
+      enums: [],
       rootName: 'Node',
     };
     const [file] = new ZodEmitter().emitFiles(model, { ...ZOD_DEFAULTS, inferTypes: false });

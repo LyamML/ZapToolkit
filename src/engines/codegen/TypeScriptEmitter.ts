@@ -77,6 +77,8 @@ function typeText(type: TypeRef): string {
       return 'unknown';
     case 'object':
       return type.shape.name;
+    case 'enum':
+      return type.enumeration.name;
     case 'map':
       return `Record<string, ${typeText(type.value)}>`;
     case 'array': {
