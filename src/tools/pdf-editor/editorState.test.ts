@@ -6,6 +6,7 @@ import {
   clearFields,
   emptyHistory,
   isDirty,
+  markSaved,
   MAX_EDITS_PER_PAGE,
   planOf,
   redo,
@@ -88,10 +89,19 @@ describe('editor history', () => {
   });
 
   it('knows when there is something to lose (A18)', () => {
-    expect(isDirty(emptyHistory(), false)).toBe(false);
-    expect(isDirty(emptyHistory(true), true)).toBe(false);
-    expect(isDirty(setFlatten(emptyHistory(), true), false)).toBe(true);
-    expect(isDirty(addEdit(emptyHistory(), zone('a')), false)).toBe(true);
+    expect(isDirty(emptyHistory())).toBe(false);
+    expect(isDirty(emptyHistory(true))).toBe(false);
+    expect(isDirty(setFlatten(emptyHistory(), true))).toBe(true);
+    expect(isDirty(addEdit(emptyHistory(), zone('a')))).toBe(true);
+  });
+
+  it('remembers the plan saved: nothing to lose, until Ctrl Z goes past it', () => {
+    const changed = addEdit(emptyHistory(), zone('a'));
+    const saved = markSaved(changed, changed.present);
+    expect(isDirty(saved)).toBe(false);
+    expect(isDirty(undo(saved))).toBe(true);
+    expect(isDirty(redo(undo(saved)))).toBe(false);
+    expect(isDirty(addEdit(saved, zone('b')))).toBe(true);
   });
 });
 

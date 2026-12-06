@@ -12,6 +12,8 @@ export interface EditorHistory {
   readonly present: PlanState;
   readonly past: readonly PlanState[];
   readonly future: readonly PlanState[];
+  /** The plan last written to a file (or the plan at opening): nothing to lose while shown. */
+  readonly saved: PlanState;
 }
 
 /** Steps kept for Ctrl Z: enough for a session, bounded for memory (images are kept). */
@@ -21,7 +23,8 @@ const MAX_STEPS = 200;
 export const MAX_EDITS_PER_PAGE = 200;
 
 export function emptyHistory(flatten = false): EditorHistory {
-  return { present: { edits: [], fields: {}, flatten }, past: [], future: [] };
+  const present: PlanState = { edits: [], fields: {}, flatten };
+  return { present, past: [], future: [], saved: present };
 }
 
 function commit(history: EditorHistory, next: PlanState): EditorHistory {
@@ -29,7 +32,12 @@ function commit(history: EditorHistory, next: PlanState): EditorHistory {
     return history;
   }
   const past = [...history.past, history.present];
-  return { present: next, past: past.length > MAX_STEPS ? past.slice(1) : past, future: [] };
+  return {
+    ...history,
+    present: next,
+    past: past.length > MAX_STEPS ? past.slice(1) : past,
+    future: [],
+  };
 }
 
 export function addEdit(history: EditorHistory, edit: Edit): EditorHistory {
@@ -91,6 +99,7 @@ export function undo(history: EditorHistory): EditorHistory {
     return history;
   }
   return {
+    ...history,
     present: previous,
     past: history.past.slice(0, -1),
     future: [history.present, ...history.future],
@@ -102,7 +111,7 @@ export function redo(history: EditorHistory): EditorHistory {
   if (next === undefined) {
     return history;
   }
-  return { present: next, past: [...history.past, history.present], future: rest };
+  return { ...history, present: next, past: [...history.past, history.present], future: rest };
 }
 
 /** How many changes the status line counts: edits and fields set. */
@@ -110,9 +119,14 @@ export function changeCount(history: EditorHistory): number {
   return history.present.edits.length + Object.keys(history.present.fields).length;
 }
 
-/** Whether leaving the page would lose something (A18). */
-export function isDirty(history: EditorHistory, initialFlatten: boolean): boolean {
-  return changeCount(history) > 0 || history.present.flatten !== initialFlatten;
+/** Whether leaving the page would lose something (A18): the plan shown is not the one saved. */
+export function isDirty(history: EditorHistory): boolean {
+  return history.present !== history.saved;
+}
+
+/** Remembers the plan just written to a file; Ctrl Z past it makes the document changed again. */
+export function markSaved(history: EditorHistory, plan: PlanState): EditorHistory {
+  return { ...history, saved: plan };
 }
 
 export function planOf(history: EditorHistory): EditPlan {
