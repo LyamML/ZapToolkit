@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sampleOf } from './testSample';
+import { RESERVED_NAMES } from './NameResolver';
 import { TypeInferrer } from './TypeInferrer';
 import type { ObjectShape, TypeModel } from './TypeModel';
 
@@ -241,5 +242,116 @@ describe('TypeInferrer', () => {
       { key: 'a', type: { kind: 'integer' }, optional: true },
       { key: 'b', type: { kind: 'boolean' }, optional: true },
     ]);
+  });
+
+  it('keeps the size of integers: 32 bits, 64 bits or more', () => {
+    const model = infer(
+      '{"a": 2147483647, "b": 2147483648, "c": -2147483649, "d": 9223372036854775807, "e": 9223372036854775808}',
+    );
+    expect(shape(model, 'Root').fields.map((field) => field.type)).toEqual([
+      { kind: 'integer' },
+      { kind: 'integer', range: 'int64' },
+      { kind: 'integer', range: 'int64' },
+      { kind: 'integer', range: 'int64' },
+      { kind: 'integer', range: 'big' },
+    ]);
+  });
+
+  it('keeps the largest size when integers are merged', () => {
+    expect(infer('[1, 3000000000, 2]').root).toEqual({
+      kind: 'array',
+      item: { kind: 'integer', range: 'int64' },
+    });
+    expect(infer('[99999999999999999999, 1]').root).toEqual({
+      kind: 'array',
+      item: { kind: 'integer', range: 'big' },
+    });
+  });
+
+  it('turns an object whose keys are ids, uuids or dates into a dictionary', () => {
+    const model = infer(
+      '{"users": {"1": {"name": "a"}, "2": {"name": "b", "age": 3}}, "days": {"2026-12-05": 1, "2026-12-06": 2}, "byId": {"123e4567-e89b-12d3-a456-426614174000": true}}',
+    );
+    expect(model.shapes.map((s) => s.name)).toEqual(['Root', 'User']);
+    expect(shape(model, 'Root').fields.map((field) => field.type)).toEqual([
+      { kind: 'map', value: { kind: 'object', shape: shape(model, 'User') } },
+      { kind: 'map', value: { kind: 'integer' } },
+      { kind: 'map', value: { kind: 'boolean' } },
+    ]);
+    expect(shape(model, 'User').fields).toEqual([
+      { key: 'name', type: { kind: 'string' }, optional: false },
+      { key: 'age', type: { kind: 'integer' }, optional: true },
+    ]);
+  });
+
+  it('names the values of a dictionary that is not plural', () => {
+    const model = infer('{"data": {"7": {"x": 1}}}');
+    expect(model.shapes.map((s) => s.name)).toEqual(['Root', 'DataValue']);
+  });
+
+  it('keeps objects with ordinary keys, or no key, as shapes', () => {
+    const model = infer('{"a": {"en": 1, "fr": 2}, "b": {}, "c": {"1": 1, "x": 2}}');
+    expect(shape(model, 'Root').fields.map((field) => field.type.kind)).toEqual([
+      'object',
+      'object',
+      'object',
+    ]);
+  });
+
+  it('can leave dictionaries out', () => {
+    const model = new TypeInferrer(undefined, { dictionaries: false }).infer(
+      sampleOf('{"1": {"a": 1}}'),
+      'Root',
+    );
+    expect(model.root.kind).toBe('object');
+    expect(model.shapes.map((s) => s.name)).toEqual(['Root', '_1']);
+  });
+
+  it('can leave dates as plain strings', () => {
+    const model = new TypeInferrer(undefined, { dates: false }).infer(
+      sampleOf('{"a": "2026-12-05", "b": "2026-12-05T10:00:00Z", "c": "a@b.fr"}'),
+      'Root',
+    );
+    expect(shape(model, 'Root').fields.map((field) => field.type)).toEqual([
+      { kind: 'string' },
+      { kind: 'string' },
+      { kind: 'string', format: 'email' },
+    ]);
+  });
+
+  it('can keep shapes of the same structure apart', () => {
+    const model = new TypeInferrer(undefined, { mergeSameShapes: false }).infer(
+      sampleOf('{"from": {"x": 1}, "to": {"x": 2}, "list": [{"y": 1}, {"y": 2}]}'),
+      'Root',
+    );
+    expect(model.shapes.map((s) => s.name)).toEqual(['Root', 'From', 'To', 'ListItem']);
+  });
+
+  it('can give the items of a root array the root name', () => {
+    const model = new TypeInferrer(undefined, { rootItemTakesRootName: true }).infer(
+      sampleOf('[{"id": 1}]'),
+      'Tool',
+    );
+    expect(model.rootName).toBe('Tool');
+    expect(model.shapes.map((s) => s.name)).toEqual(['Tool']);
+    expect(model.root).toEqual({
+      kind: 'array',
+      item: { kind: 'object', shape: shape(model, 'Tool') },
+    });
+  });
+
+  it('can keep type names that Windows refuses as file names out', () => {
+    const model = new TypeInferrer(undefined, { fileSafeNames: true }).infer(
+      sampleOf('{"con": {"a": 1}, "aux": {"b": 1}}'),
+      'Root',
+    );
+    expect(model.shapes.map((s) => s.name)).toEqual(['Root', 'RootCon', 'RootAux']);
+  });
+
+  it('numbers a root name the language keeps', () => {
+    const inferrer = new TypeInferrer(RESERVED_NAMES.java, { fileSafeNames: true });
+    expect(inferrer.infer(sampleOf('{"a": 1}'), 'String').rootName).toBe('String2');
+    expect(inferrer.infer(sampleOf('{"a": 1}'), 'con').shapes[0]?.name).toBe('Con2');
+    expect(inferrer.infer(sampleOf('[1]'), 'List').rootName).toBe('List2');
   });
 });

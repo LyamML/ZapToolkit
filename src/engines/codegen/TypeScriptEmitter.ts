@@ -1,5 +1,6 @@
-import type { CodeEmitter } from './CodeEmitter';
-import { isIdentifier } from './NameResolver';
+import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
+import { quote } from './LiteralEscaper';
+import { isIdentifier, RESERVED_NAMES } from './NameResolver';
 import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
 
 export interface TypeScriptOptions {
@@ -15,10 +16,23 @@ export const TYPESCRIPT_DEFAULTS: TypeScriptOptions = {
   exported: true,
 };
 
-/** TypeScript declarations, one per shape, the root first (spec 2.4). */
+/**
+ * TypeScript declarations, one per shape, the root first (spec 2.4). Shared by the JSON
+ * workshop and the type converter: the same JSON gives the same code in both.
+ */
 export class TypeScriptEmitter implements CodeEmitter<TypeScriptOptions> {
   readonly language = 'typescript';
+  readonly defaults = TYPESCRIPT_DEFAULTS;
 
+  naming(): EmitterNaming {
+    return { reserved: RESERVED_NAMES.typescript, inference: {} };
+  }
+
+  emitFiles(model: TypeModel, options: TypeScriptOptions): readonly GeneratedFile[] {
+    return [{ name: `${model.rootName}.ts`, content: this.emit(model, options) }];
+  }
+
+  /** The code as one text, as the workshop shows it. */
   emit(model: TypeModel, options: TypeScriptOptions): string {
     const prefix = options.exported ? 'export ' : '';
     const blocks: string[] = [];
@@ -32,9 +46,14 @@ export class TypeScriptEmitter implements CodeEmitter<TypeScriptOptions> {
   }
 }
 
+/** A property name: as it is when it is an identifier, a quoted and escaped string if not. */
+export function propertyName(key: string): string {
+  return isIdentifier(key) ? key : quote(key, 'typescript');
+}
+
 function declaration(shape: ObjectShape, prefix: string, options: TypeScriptOptions): string {
   const lines = shape.fields.map((field) => {
-    const name = isIdentifier(field.key) ? field.key : JSON.stringify(field.key);
+    const name = propertyName(field.key);
     return `  ${options.readonly ? 'readonly ' : ''}${name}${field.optional ? '?' : ''}: ${typeText(field.type)};`;
   });
   const body = lines.length === 0 ? '{}' : `{\n${lines.join('\n')}\n}`;
@@ -58,6 +77,8 @@ function typeText(type: TypeRef): string {
       return 'unknown';
     case 'object':
       return type.shape.name;
+    case 'map':
+      return `Record<string, ${typeText(type.value)}>`;
     case 'array': {
       const item = typeText(type.item);
       return type.item.kind === 'union' ? `(${item})[]` : `${item}[]`;
