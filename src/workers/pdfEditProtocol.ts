@@ -1,5 +1,6 @@
 import type { EditPlan, FontSelection } from '../engines/pdf/edit/EditPlan';
 import type { PdfEditErrorCode } from '../engines/pdf/edit/PdfEditError';
+import type { RemnantPlace } from '../engines/pdf/edit/RemnantFinder';
 import type {
   DocumentSummary,
   FontCheck,
@@ -28,7 +29,8 @@ export interface PdfEditResults {
   readonly words: PageText;
   readonly check: FontCheck;
   readonly search: readonly SearchMatch[];
-  readonly save: { readonly bytes: ArrayBuffer };
+  /** The file, and where outside the pages a removed word is still found. */
+  readonly save: { readonly bytes: ArrayBuffer; readonly remnants: readonly RemnantPlace[] };
 }
 
 /** Why a request failed: a code and the file name, never content or a stack. */

@@ -1,7 +1,9 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
+import { zlibSync } from 'fflate';
 
 import { quotePdf } from '../engines/pdf/edit/fixtures';
-import { liberationSans } from '../engines/pdf/fonts/testing';
+import { liberation, testFontSource } from '../engines/pdf/fonts/testing';
+import type { ZapFamily } from '../engines/pdf/fonts/FontChooser';
 import type { PdfEditRequestBody, PdfEditResponse, PdfEditWorkerMessage } from './pdfEditProtocol';
 import {
   PdfEditWorkerClient,
@@ -10,7 +12,7 @@ import {
 } from './PdfEditWorkerClient';
 import { PdfEditWorkerHost } from './PdfEditWorkerHost';
 
-const fonts = { load: (bold: boolean) => Promise.resolve(liberationSans(bold)) };
+const fonts = testFontSource();
 
 function buffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.slice().buffer;
@@ -58,11 +60,11 @@ describe('PdfEditWorkerHost', () => {
   it('says when Liberation Sans cannot be loaded (E11), and tries again next time', async () => {
     let calls = 0;
     const flaky = {
-      load: (bold: boolean) => {
+      load: (family: ZapFamily, bold: boolean, italic: boolean) => {
         calls += 1;
         return calls === 1
           ? Promise.reject(new Error('offline'))
-          : Promise.resolve(liberationSans(bold));
+          : Promise.resolve(liberation(family, bold, italic));
       },
     };
     const host = new PdfEditWorkerHost(flaky);
@@ -95,8 +97,27 @@ describe('PdfEditWorkerHost', () => {
     expect(saved.ok).toBe(true);
     if (saved.ok && 'bytes' in saved.result) {
       expect((await PDFDocument.load(saved.result.bytes)).getPageCount()).toBe(2);
+      expect(saved.result.remnants).toEqual([]);
     }
   });
+
+  it('says a page is too complex when its content inflates past the limit', async () => {
+    const source = await PDFDocument.create();
+    const page = source.addPage([200, 200]);
+    const packed = Uint8Array.from(zlibSync(new Uint8Array(70 * 1024 * 1024).fill(0x20)));
+    page.node.set(
+      PDFName.of('Contents'),
+      source.context.register(
+        source.context.stream(packed, { Filter: 'FlateDecode', Length: packed.length }),
+      ),
+    );
+    const host = new PdfEditWorkerHost(fonts);
+    await ask(host, { type: 'open', name: 'bomb.pdf', bytes: buffer(await source.save()) });
+    expect(await ask(host, { type: 'words', page: 0 })).toMatchObject({
+      ok: false,
+      failure: { code: 'too-complex' },
+    });
+  }, 30_000);
 
   it('turns errors into codes', async () => {
     const host = new PdfEditWorkerHost(fonts);

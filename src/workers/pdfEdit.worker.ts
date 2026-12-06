@@ -1,12 +1,15 @@
 /// <reference lib="webworker" />
 import { BrowserJpegCodec, liberationFromSite } from './pdfEditBrowser';
 import type { PdfEditRequest } from './pdfEditProtocol';
+import { PdfJsTextReader } from './PdfJsTextReader';
 import { PdfEditWorkerHost } from './PdfEditWorkerHost';
 import type { WorkerStarted } from './RequestWorkerClient';
 
 const host = new PdfEditWorkerHost(
   liberationFromSite(self.location.origin),
   new BrowserJpegCodec(),
+  () => new Date(),
+  new PdfJsTextReader(),
 );
 
 // Requests run one after the other: a save never meets a document being reopened.

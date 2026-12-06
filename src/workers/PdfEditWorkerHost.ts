@@ -2,9 +2,12 @@ import type { JpegCodec } from '../engines/pdf/edit/ImageAreaEraser';
 import { PdfEditError } from '../engines/pdf/edit/PdfEditError';
 import { PdfEditorDocument } from '../engines/pdf/edit/PdfEditorDocument';
 import { PdfEditWriter } from '../engines/pdf/edit/PdfEditWriter';
+import type { PageTextReader } from '../engines/pdf/edit/TextCheck';
 import type { ZapFontSource } from '../engines/pdf/edit/TextPainter';
+import type { ZapFamily } from '../engines/pdf/fonts/FontChooser';
 import { TrueTypeFont } from '../engines/pdf/fonts/TrueTypeFont';
 import { PdfError } from '../engines/pdf/PdfError';
+import { PdfContentLimitError } from '../engines/pdf/pdfObjects';
 import type {
   PdfEditFailure,
   PdfEditRequest,
@@ -24,12 +27,13 @@ const WHITE = /^\s$/u;
  */
 export class PdfEditWorkerHost {
   private document: PdfEditorDocument | undefined;
-  private liberation: Promise<TrueTypeFont> | undefined;
+  private readonly liberation = new Map<ZapFamily, Promise<TrueTypeFont>>();
 
   constructor(
     private readonly fonts: ZapFontSource,
     private readonly jpeg?: JpegCodec,
     private readonly now: () => Date = () => new Date(),
+    private readonly reader?: PageTextReader,
   ) {}
 
   async handle(request: PdfEditRequest): Promise<PdfEditResponse> {
@@ -57,32 +61,41 @@ export class PdfEditWorkerHost {
         return document.search(request.query);
       case 'check': {
         const first = document.check(request.font, request.text, () => []);
-        if (first.kind !== 'zap' || first.family !== 'sans') {
+        if (first.kind !== 'zap') {
           return first;
         }
-        // Liberation Sans is loaded only when a text may need it.
-        const font = await this.liberationSans();
-        return document.check(request.font, request.text, (text) =>
-          [...new Set(Array.from(text))].filter(
-            (char) => !WHITE.test(char) && !font.unicodeCmap().has(char.codePointAt(0) ?? 0),
-          ),
-        );
+        // A Liberation family is loaded only when a text falls to it.
+        const families = new Map<ZapFamily, TrueTypeFont>();
+        for (const family of new Set<ZapFamily>([first.family, 'sans'])) {
+          families.set(family, await this.liberationFont(family));
+        }
+        return document.check(request.font, request.text, (family, text) => {
+          const font = families.get(family);
+          return [...new Set(Array.from(text))].filter(
+            (char) =>
+              !WHITE.test(char) && font?.unicodeCmap().has(char.codePointAt(0) ?? 0) !== true,
+          );
+        });
       }
       case 'save': {
-        const writer = new PdfEditWriter(this.fonts, this.jpeg, this.now);
-        const bytes = await writer.write(document.bytes, request.plan);
-        return { bytes: bytes.slice().buffer };
+        const writer = new PdfEditWriter(this.fonts, this.jpeg, this.now, this.reader);
+        const outcome = await writer.writeWithReport(document.bytes, request.plan);
+        return { bytes: outcome.bytes.slice().buffer, remnants: outcome.remnants };
       }
     }
   }
 
-  private async liberationSans(): Promise<TrueTypeFont> {
-    this.liberation ??= this.fonts.load(false, false).then((bytes) => new TrueTypeFont(bytes));
+  private async liberationFont(family: ZapFamily): Promise<TrueTypeFont> {
+    let font = this.liberation.get(family);
+    if (font === undefined) {
+      font = this.fonts.load(family, false, false).then((bytes) => new TrueTypeFont(bytes));
+      this.liberation.set(family, font);
+    }
     try {
-      return await this.liberation;
+      return await font;
     } catch (error) {
-      this.liberation = undefined;
-      throw new PdfEditError('font-unavailable', 'Liberation Sans could not be loaded', {
+      this.liberation.delete(family);
+      throw new PdfEditError('font-unavailable', 'A Liberation font could not be loaded', {
         cause: error,
       });
     }
@@ -95,6 +108,9 @@ function failureOf(error: unknown): PdfEditFailure {
   }
   if (error instanceof PdfEditError) {
     return { code: error.code, character: error.character };
+  }
+  if (error instanceof PdfContentLimitError) {
+    return { code: 'too-complex', character: undefined };
   }
   if (error instanceof NoDocument) {
     return { code: 'no-document' };
