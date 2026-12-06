@@ -52,6 +52,9 @@ const MARKS: readonly {
   },
   // TypeScript
   { language: 'typescript', test: /^export\s/, raw: true },
+  // An enum member given a string: `New = "new"`, alone or on the line of its enum.
+  { language: 'typescript', test: /^enum\s+[\w$]{1,100}\s*\{[^}]{0,200}=\s*["']/ },
+  { language: 'typescript', test: /^[A-Za-z_$][\w$]{0,100}\s*=\s*["'][^"';]{0,200}["'],?$/ },
   { language: 'typescript', test: /^import\s[^;]{0,250}\sfrom\s+["']/ },
   { language: 'typescript', test: /^type\s+[\w$]{1,100}(?:<[^=]{0,200}>)?\s*=/ },
   {

@@ -35,6 +35,12 @@ describe('detectSource (spec 2.5)', () => {
       source('typescript'),
     );
     expect(detectSource("import { z } from 'zod';\nconst a = 1;")).toEqual(source('typescript'));
+    // An enum whose members are given strings is TypeScript, on one line or several.
+    expect(detectSource('enum Status { New = "new" }')).toEqual(source('typescript'));
+    expect(detectSource('enum Status {\n  New = "new",\n  Done = "done",\n}')).toEqual(
+      source('typescript'),
+    );
+    expect(detectSource('enum Status { NEW, DONE }')).toEqual(source('java'));
   });
 
   it('names the languages Zap does not read yet', () => {

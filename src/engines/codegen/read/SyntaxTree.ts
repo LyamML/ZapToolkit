@@ -56,3 +56,11 @@ export function stringValue(literal: string): string {
     },
   );
 }
+
+/**
+ * The text without its line and block comments, to look for a keyword in the code only.
+ * Linear: each comment is matched once, without backtracking into it.
+ */
+export function withoutComments(text: string): string {
+  return text.replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, '');
+}

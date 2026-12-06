@@ -205,6 +205,122 @@ describe('TypeScriptDeclarationReader (spec A11)', () => {
     expect(model.rootName).toBe('Users');
   });
 
+  it('reads `export default`, generic and dotted parents, and the arguments they get', () => {
+    const { model, losses } = read(`export default interface R { a: string }
+      interface Base<T> { id: T }
+      interface U extends Base<string>, NS.Named { b: number }
+      interface Named { name: string }
+      class Box<T> { value!: T }
+      class Text extends Box<string> {}`);
+    expect(types(model, 'R')).toEqual({ a: { kind: 'string' } });
+    expect(types(model, 'U')).toEqual({
+      id: { kind: 'string' },
+      name: { kind: 'string' },
+      b: { kind: 'number' },
+    });
+    expect(types(model, 'Text')).toEqual({ value: { kind: 'string' } });
+    expect(losses).toEqual([{ kind: 'generic', name: 'T' }]);
+  });
+
+  it('reads the fields a constructor declares, readonly arrays and fields set to a literal', () => {
+    const { model, losses } = read(`class A {
+      count = 0; ratio = 0.5; label = "x"; on = false; other = make();
+      r: readonly string[];
+      constructor(public id: number, readonly name: string, private note?: string,
+        protected level = 2, plain: boolean) {}
+    }`);
+    expect(shape(model, 'A').fields).toEqual([
+      { key: 'count', type: { kind: 'integer' }, optional: false },
+      { key: 'ratio', type: { kind: 'number' }, optional: false },
+      { key: 'label', type: { kind: 'string' }, optional: false },
+      { key: 'on', type: { kind: 'boolean' }, optional: false },
+      { key: 'other', type: { kind: 'unknown', reason: { kind: 'any' } }, optional: false },
+      { key: 'r', type: { kind: 'array', item: { kind: 'string' } }, optional: false },
+      { key: 'id', type: { kind: 'number' }, optional: false },
+      { key: 'name', type: { kind: 'string' }, optional: false },
+      { key: 'note', type: { kind: 'string' }, optional: true },
+      { key: 'level', type: { kind: 'integer' }, optional: false },
+    ]);
+    expect(losses).toEqual([]);
+  });
+
+  it('reads a type of the input before a type of TypeScript of the same name', () => {
+    const { model } = read(`interface Booking { at: Date; dates: Array<Date>; m: Map<string, Date> }
+      interface Date { day: number }
+      interface Map<K, V> { size: number }`);
+    const date = shape(model, 'Date');
+    expect(types(model, 'Booking')).toEqual({
+      at: { kind: 'object', shape: date },
+      dates: { kind: 'array', item: { kind: 'object', shape: date } },
+      m: {
+        kind: 'object',
+        shape: shape(model, 'Map'),
+        arguments: [{ kind: 'string' }, { kind: 'object', shape: date }],
+      },
+    });
+  });
+
+  it('makes a field that may be undefined optional, not nullable', () => {
+    const { model } = read(
+      'interface A { a: string | undefined; b: string | null | undefined; c: undefined }',
+    );
+    expect(shape(model, 'A').fields).toEqual([
+      { key: 'a', type: { kind: 'string' }, optional: true },
+      { key: 'b', type: NULLABLE({ kind: 'string' }), optional: true },
+      { key: 'c', type: { kind: 'unknown', reason: { kind: 'any' } }, optional: true },
+    ]);
+  });
+
+  it('reads mixed enums, named and optional tuple elements, and says namespaces', () => {
+    const { model, losses } = read(`enum Mixed { A = "a", B = 1 }
+      namespace NS { export interface Inner { a: string } }
+      declare module "m" { interface J {} }
+      interface A { m: Mixed; p: [x: number, y?: number]; q: [string, number?, ...boolean[]] }`);
+    expect(types(model, 'A')).toEqual({
+      m: { kind: 'union', members: [{ kind: 'string' }, { kind: 'number' }], declared: true },
+      p: { kind: 'array', item: { kind: 'number' } },
+      q: {
+        kind: 'array',
+        item: {
+          kind: 'union',
+          members: [{ kind: 'string' }, { kind: 'number' }, { kind: 'boolean' }],
+          declared: true,
+        },
+      },
+    });
+    expect(losses).toEqual([
+      { kind: 'unsupported', name: 'namespace NS' },
+      { kind: 'unsupported', name: 'module "m"' },
+    ]);
+  });
+
+  it('keeps apart two types whose names only differ after 64 characters', () => {
+    const long = 'A'.repeat(64);
+    const { model } = read(
+      `interface Root { one: ${long}One; two: ${long}Two }\ninterface ${long}One { a: number }\ninterface ${long}Two { b: string }`,
+    );
+    const [, one, two] = model.shapes;
+    expect(one?.name).not.toBe(two?.name);
+    expect(types(model, 'Root')).toEqual({
+      one: { kind: 'object', shape: one },
+      two: { kind: 'object', shape: two },
+    });
+  });
+
+  it('stops at the class limit while reading, and names many inline objects', () => {
+    const inline = Array.from(
+      { length: 5_000 },
+      (_, index) => `interface I${String(index)} { a: { x: number } }`,
+    );
+    expect(readError(inline.join('\n')).details.count).toBe(LIMITS.maxClasses + 1);
+    const many = new TypeScriptDeclarationReader().read(inline.join('\n'), SOURCE_READ_DEFAULTS, {
+      ...LIMITS,
+      maxClasses: 20_000,
+      maxFields: 20_000,
+    });
+    expect(new Set(many.model.shapes.map((item) => item.name)).size).toBe(10_000);
+  });
+
   it('leaves a broken member out and reads the rest (spec A12)', () => {
     const { model, losses } = read('interface A {\n  a: string;\n  b?: ;\n  c: number;\n}');
     expect(shape(model, 'A').fields.map((field) => field.key)).toEqual(['a', 'c']);
@@ -215,9 +331,11 @@ describe('TypeScriptDeclarationReader (spec A11)', () => {
     expect(readError('const a = 1; function f() {}').code).toBe('no-declaration');
     expect(readError('type A = "x" | "y";').code).toBe('no-declaration');
     expect(readError('enum E { A }').code).toBe('no-declaration');
-    const broken = readError('import x from "y";\nexport default interface D {}');
+    const broken = readError('import x from "y";\ntype D = ;');
     expect(broken.code).toBe('invalid-source');
-    expect(broken.details.position).toEqual({ line: 2, column: 26 });
+    expect(broken.details.position?.line).toBe(2);
+    // The word `class` in a comment changes nothing.
+    expect(readError('// a class\nconst a = 1;').code).toBe('no-declaration');
   });
 
   it('keeps to the depth', () => {

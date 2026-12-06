@@ -468,6 +468,8 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
 
   it('finds no declaration in methods alone, or in enums alone (E8)', () => {
     expect(readError('public void run() { }').code).toBe('no-declaration');
+    // The word `class` in a comment changes nothing.
+    expect(readError('// one class\nint a = ;').code).toBe('no-declaration');
     expect(readError('enum A { X }').code).toBe('no-declaration');
     expect(readError('').code).toBe('no-declaration');
   });

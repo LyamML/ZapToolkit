@@ -2,7 +2,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { parser } from '@lezer/java';
 
 import { LineIndex, type LineColumn } from '../../json/LineIndex';
-import { clipped, MAX_IDENTIFIER, words } from '../NameResolver';
+import { clipped, words } from '../NameResolver';
 import type { TypeRef } from '../TypeModel';
 import { DeclarationModelBuilder } from './DeclarationModelBuilder';
 import {
@@ -17,7 +17,8 @@ import {
   type SourceReadOptions,
   type TypeExpr,
 } from './Declarations';
-import { children, firstError, stringValue } from './SyntaxTree';
+import { children, firstError, stringValue, withoutComments } from './SyntaxTree';
+import { UniqueNames } from './UniqueNames';
 
 const type = (ref: TypeRef): TypeExpr => ({ kind: 'type', type: ref });
 const NULL = type({ kind: 'null' });
@@ -263,7 +264,8 @@ class JavaReading {
     }
     if (this.counts.class + this.counts.record === 0) {
       // Something that looks like a declaration but could not be read: say where.
-      if (this.firstError !== undefined && /\b(?:class|record|enum)\b/.test(this.text)) {
+      const code = withoutComments(this.text);
+      if (this.firstError !== undefined && /\b(?:class|record|enum)\b/.test(code)) {
         throw new SourceReadError('invalid-source', {
           position: this.written(this.firstError),
         });
@@ -790,32 +792,4 @@ function quotedEnd(text: string, start: number): number {
     else index += 1;
   }
   return index;
-}
-
-/**
- * Type names given once each, cut at 64 characters: two names that only differ after
- * the cut are kept apart by a number.
- */
-export class UniqueNames {
-  private readonly taken = new Set<string>();
-  /** The next number to try for each name: a name asked for again does not count up anew. */
-  private readonly next = new Map<string, number>();
-
-  give(wanted: string): string {
-    const base = clipped(wanted);
-    let name = base;
-    let suffix = this.next.get(base) ?? 2;
-    while (this.taken.has(name)) {
-      const end = String(suffix);
-      name = `${base.slice(0, MAX_IDENTIFIER - end.length)}${end}`;
-      suffix += 1;
-    }
-    this.next.set(base, suffix);
-    this.taken.add(name);
-    return name;
-  }
-
-  has(name: string): boolean {
-    return this.taken.has(name);
-  }
 }
