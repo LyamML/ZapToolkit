@@ -11,7 +11,7 @@ describe('SignatureStore', () => {
   it('keeps a signature only when asked, and forgets it (A8)', () => {
     const store = new SignatureStore(window.localStorage);
     expect(store.get()).toBeUndefined();
-    store.keep(PNG);
+    expect(store.keep(PNG)).toBe(true);
     expect(store.get()).toBe(PNG);
     store.forget();
     expect(store.get()).toBeUndefined();
@@ -19,7 +19,7 @@ describe('SignatureStore', () => {
 
   it('refuses anything that is not a PNG data URL', () => {
     const store = new SignatureStore(window.localStorage);
-    store.keep('javascript:alert(1)');
+    expect(store.keep('javascript:alert(1)')).toBe(false);
     expect(store.get()).toBeUndefined();
     window.localStorage.setItem('zap.tool.pdf-editor.signature', '<svg onload=x>');
     expect(store.get()).toBeUndefined();
@@ -33,9 +33,22 @@ describe('SignatureStore', () => {
     expect(window.localStorage.getItem('zap.theme')).toBe('dark');
   });
 
+  it('says when a signature is too big or the storage refuses it', () => {
+    const store = new SignatureStore(window.localStorage);
+    expect(store.keep(`data:image/png;base64,${'A'.repeat(2_000_001)}`)).toBe(false);
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    } as unknown as Storage;
+    expect(new SignatureStore(full).keep(PNG)).toBe(false);
+  });
+
   it('works without a storage', () => {
     const store = new SignatureStore(undefined);
-    store.keep(PNG);
+    expect(store.keep(PNG)).toBe(false);
     store.forget();
     expect(store.get()).toBeUndefined();
   });

@@ -32,13 +32,21 @@ export class SignatureStore {
     }
   }
 
-  keep(pngDataUrl: string): void {
-    if (pngDataUrl.length <= MAX_LENGTH && PNG_DATA.test(pngDataUrl)) {
-      try {
-        this.storage?.setItem(KEY, pngDataUrl);
-      } catch {
-        // A full or blocked storage only means the signature is not kept.
-      }
+  /** Stores the signature; `false` when it is too big, not a PNG or the storage refuses. */
+  keep(pngDataUrl: string): boolean {
+    if (
+      this.storage === undefined ||
+      pngDataUrl.length > MAX_LENGTH ||
+      !PNG_DATA.test(pngDataUrl)
+    ) {
+      return false;
+    }
+    try {
+      this.storage.setItem(KEY, pngDataUrl);
+      return true;
+    } catch {
+      // A full or blocked storage: the editor says the signature was not kept.
+      return false;
     }
   }
 

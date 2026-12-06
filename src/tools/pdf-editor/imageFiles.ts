@@ -41,22 +41,35 @@ export async function readImageFile(
     throw new ImageFileError('too-large');
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const { format, size } = checkImageBytes(bytes);
+  if (format === 'webp') {
+    const png = await toPng(file);
+    return { name: file.name, format: 'png', bytes: png.bytes, ...png.size };
+  }
+  return { name: file.name, format, bytes, ...size };
+}
+
+/**
+ * The type and size of an image from its first bytes (E10), before anything decodes it: a
+ * file that is not PNG, JPEG or WebP, or whose size cannot be read, is refused, and so is
+ * one over the pixel limit, which would fill the memory when decoded.
+ */
+export function checkImageBytes(bytes: Uint8Array): {
+  format: 'png' | 'jpeg' | 'webp';
+  size: ImageSize;
+} {
   const format = ImageSignature.detect(bytes);
   if (format !== 'png' && format !== 'jpeg' && format !== 'webp') {
     throw new ImageFileError('not-an-image');
   }
   const size = ImageSignature.dimensions(bytes);
-  if (size !== undefined && size.width * size.height > IMAGE_LIMITS.pixels) {
+  if (size === undefined || size.width <= 0 || size.height <= 0) {
+    throw new ImageFileError('not-an-image');
+  }
+  if (size.width * size.height > IMAGE_LIMITS.pixels) {
     throw new ImageFileError('too-many-pixels');
   }
-  if (format === 'webp' || size === undefined) {
-    const png = await toPng(file);
-    if (png.size.width * png.size.height > IMAGE_LIMITS.pixels) {
-      throw new ImageFileError('too-many-pixels');
-    }
-    return { name: file.name, format: 'png', bytes: png.bytes, ...png.size };
-  }
-  return { name: file.name, format, bytes, ...size };
+  return { format, size };
 }
 
 /** The browser's PNG encoder: decodes the file and draws it on a canvas. */

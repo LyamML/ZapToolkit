@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMessages } from '../../app/i18n/translations';
 import { Icon } from '../../ui/icons';
 import { useModalDialog } from '../../ui/useModalDialog';
-import { IMAGE_LIMITS } from './imageFiles';
+import { checkImageBytes, IMAGE_LIMITS, ImageFileError } from './imageFiles';
 import { messages } from './messages';
 
 type Mode = 'draw' | 'type' | 'import';
@@ -12,6 +12,8 @@ type Ink = 'black' | 'blue';
 const INKS: Readonly<Record<Ink, string>> = { black: '#1c1a14', blue: '#1d3f8f' };
 const PAD_WIDTH = 472;
 const PAD_HEIGHT = 168;
+/** The handwriting font Zap serves (Caveat, OFL), loaded only when a name is typed (D-059). */
+const TYPED_FONT = '56px "Zap Caveat"';
 
 interface SignatureDialogProps {
   readonly open: boolean;
@@ -20,6 +22,8 @@ interface SignatureDialogProps {
   /** A PNG data URL, transparent around the ink; `keep` asks to store it in this browser. */
   readonly onPlace: (png: string, keep: boolean) => void;
   readonly onForget: () => void;
+  /** Where the focus goes back when the window closes. */
+  readonly returnFocusTo?: HTMLElement | null | undefined;
 }
 
 /** The pixels of the pad as a PNG cut to the ink, or `undefined` when nothing is drawn. */
@@ -109,9 +113,10 @@ export function SignatureDialog({
   onClose,
   onPlace,
   onForget,
+  returnFocusTo,
 }: SignatureDialogProps): React.JSX.Element | null {
   const t = useMessages(messages);
-  const dialog = useModalDialog({ open, onClose });
+  const dialog = useModalDialog({ open, onClose, returnFocusTo });
   const pad = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<{ x: number; y: number } | null>(null);
   const [mode, setMode] = useState<Mode>('draw');
@@ -120,8 +125,37 @@ export function SignatureDialog({
   const [keep, setKeep] = useState(false);
   const [hasInk, setHasInk] = useState(false);
   const [error, setError] = useState('');
+  const [fontReady, setFontReady] = useState(false);
 
-  // Typed: the name is drawn in a handwriting style; the pad is the single source of the PNG.
+  // The handwriting font is fetched the first time the Type mode is used, not before.
+  useEffect(() => {
+    if (mode !== 'type' || fontReady) {
+      return undefined;
+    }
+    let current = true;
+    // Without the Font Loading API (old browsers, tests), the font comes with its first use.
+    const load =
+      typeof document.fonts === 'undefined'
+        ? Promise.resolve()
+        : document.fonts.load(TYPED_FONT).then(() => undefined);
+    load.then(
+      () => {
+        if (current) {
+          setFontReady(true);
+        }
+      },
+      () => {
+        if (current) {
+          setFontReady(true);
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [mode, fontReady]);
+
+  // Typed: the name is drawn in the handwriting font; the pad is the single source of the PNG.
   useEffect(() => {
     const canvas = pad.current;
     const context = canvas?.getContext('2d');
@@ -130,12 +164,12 @@ export function SignatureDialog({
     }
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = INKS[ink];
-    context.font = 'italic 56px "Segoe Script", "Brush Script MT", cursive';
+    context.font = `${TYPED_FONT}, cursive`;
     context.textBaseline = 'middle';
     context.textAlign = 'center';
     context.fillText(name, canvas.width / 2, canvas.height / 2, canvas.width - 24);
     setHasInk(name.trim() !== '');
-  }, [mode, name, ink]);
+  }, [mode, name, ink, fontReady]);
 
   if (!open) {
     return null;
@@ -263,9 +297,21 @@ export function SignatureDialog({
                 return;
               }
               setError('');
-              importedPng(file, pad.current).then(setHasInk, () => {
-                setError(t.notAnImage);
-              });
+              const canvas = pad.current;
+              // The type and the size come from the bytes before anything decodes them (E10).
+              file
+                .arrayBuffer()
+                .then((buffer) => {
+                  checkImageBytes(new Uint8Array(buffer));
+                  return importedPng(file, canvas);
+                })
+                .then(setHasInk, (caught: unknown) => {
+                  setError(
+                    caught instanceof ImageFileError && caught.reason === 'too-many-pixels'
+                      ? t.imageTooManyPixels
+                      : t.notAnImage,
+                  );
+                });
             }}
           />
         </label>
@@ -275,6 +321,9 @@ export function SignatureDialog({
         className={`ed-sign-pad${mode === 'draw' ? ' is-draw' : ''}`}
         width={PAD_WIDTH}
         height={PAD_HEIGHT}
+        // A picture for screen readers: typing or importing the signature needs no pointer.
+        // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role
+        role="img"
         aria-label={t.drawHere}
         onPointerDown={(event) => {
           if (mode === 'draw') {
