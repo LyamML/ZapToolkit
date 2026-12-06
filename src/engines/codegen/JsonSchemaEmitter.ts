@@ -84,6 +84,10 @@ class SchemaWriter {
         schema['type'] = 'object';
         schema['additionalProperties'] = this.schemaOf(type.value);
         return schema;
+      case 'enum':
+        schema['type'] = 'string';
+        schema['enum'] = [...type.enumeration.values];
+        return schema;
       case 'object':
         if (this.byReference) {
           schema['$ref'] = `#/$defs/${type.shape.name}`;

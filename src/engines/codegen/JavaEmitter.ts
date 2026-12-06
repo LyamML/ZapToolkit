@@ -1,7 +1,8 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
+import { enumMembers } from './EnumNaming';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
 import { typeNote } from './TypeNotes';
 import { splitNull } from './TypeWalk';
 
@@ -82,14 +83,20 @@ const JACKSON_FIELDS =
   'setterVisibility = JsonAutoDetect.Visibility.NONE)';
 
 /** Arrays `Arrays.toString` prints; arrays of objects or of arrays need `deepToString`. */
-const PRIMITIVE_ARRAY = /^(?:int|long|double|boolean)\[\]$/;
+const PRIMITIVE_ARRAY = /^(?:byte|short|int|long|float|double|boolean)\[\]$/;
 
 const BOXED: Readonly<Record<string, string>> = {
+  byte: 'Byte',
+  short: 'Short',
   int: 'Integer',
   long: 'Long',
+  float: 'Float',
   double: 'Double',
   boolean: 'Boolean',
 };
+
+/** The primitive of each integer size; 32 bits when the size is not given. */
+const INTEGERS = { int8: 'byte', int16: 'short', int64: 'long' } as const;
 
 /** A field as Java writes it. */
 interface JavaField {
@@ -129,14 +136,20 @@ export class JavaEmitter implements CodeEmitter<JavaOptions> {
       return [{ name: `${folder}${model.rootName}.java`, content: noClassFile(segments) }];
     }
     if (options.files === 'separate') {
-      return model.shapes.map((shape) => {
+      const classes = model.shapes.map((shape) => {
         const file = new JavaFile(options, segments);
-        file.addClass(shape, 0, []);
+        file.addClass(shape, 0, [], []);
         return { name: `${folder}${shape.name}.java`, content: file.text() };
       });
+      const enums = model.enums.map((enumeration) => {
+        const file = new JavaFile(options, segments);
+        file.addEnum(enumeration, 0);
+        return { name: `${folder}${enumeration.name}.java`, content: file.text() };
+      });
+      return [...classes, ...enums];
     }
     const file = new JavaFile(options, segments);
-    file.addClass(main, 0, others);
+    file.addClass(main, 0, others, model.enums);
     return [{ name: `${folder}${main.name}.java`, content: file.text() }];
   }
 }
@@ -165,8 +178,13 @@ class JavaFile {
     return `${[...head, ...this.body].join('\n')}\n`;
   }
 
-  /** A class (or record), with `nested` written inside it as static classes. */
-  addClass(shape: ObjectShape, depth: number, nested: readonly ObjectShape[]): void {
+  /** A class (or record), with `nested` and `enums` written inside it (static members). */
+  addClass(
+    shape: ObjectShape,
+    depth: number,
+    nested: readonly ObjectShape[],
+    enums: readonly EnumType[],
+  ): void {
     const pad = INDENT.repeat(depth);
     const fields = this.fieldsOf(shape);
     const lines: string[] = [];
@@ -179,9 +197,29 @@ class JavaFile {
     if (lines.length > 0) this.body.push(...lines);
     nested.forEach((inner) => {
       this.body.push('');
-      this.addClass(inner, depth + 1, []);
+      this.addClass(inner, depth + 1, [], []);
+    });
+    enums.forEach((enumeration) => {
+      this.body.push('');
+      this.addEnum(enumeration, depth + 1);
     });
     this.body.push(`${pad}}`);
+  }
+
+  /**
+   * An enum: one constant per value, upper case, with the JSON value kept by an annotation
+   * when the constant is spelt otherwise (`@JsonProperty("in progress") IN_PROGRESS`).
+   */
+  addEnum(enumeration: EnumType, depth: number): void {
+    const pad = INDENT.repeat(depth);
+    const names = enumMembers(enumeration.values, 'constant', RESERVED_MEMBERS.java);
+    const constants = enumeration.values.map((value, index) => {
+      const name = names[index] ?? value;
+      const annotation = this.nameAnnotation({ key: value, name });
+      const comma = index < enumeration.values.length - 1 ? ',' : '';
+      return `${pad}${INDENT}${annotation === undefined ? '' : `${annotation} `}${name}${comma}`;
+    });
+    this.body.push(`${pad}public enum ${enumeration.name} {`, ...constants, `${pad}}`);
   }
 
   private fieldsOf(shape: ObjectShape): JavaField[] {
@@ -202,8 +240,8 @@ class JavaFile {
     });
   }
 
-  /** The annotation that keeps the JSON name of a renamed field, if any. */
-  private nameAnnotation(field: JavaField): string | undefined {
+  /** The annotation that keeps the JSON name of a renamed field or constant, if any. */
+  private nameAnnotation(field: Pick<JavaField, 'key' | 'name'>): string | undefined {
     if (field.name === field.key) return undefined;
     switch (this.options.annotations) {
       case 'jackson':
@@ -293,6 +331,7 @@ class JavaFile {
       const mine = `this.${field.name}`;
       const theirs = `other.${field.name}`;
       if (field.type === 'double') return `Double.compare(${mine}, ${theirs}) == 0`;
+      if (field.type === 'float') return `Float.compare(${mine}, ${theirs}) == 0`;
       if (field.primitive) return `${mine} == ${theirs}`;
       return `Objects.deepEquals(${mine}, ${theirs})`;
     });
@@ -368,17 +407,19 @@ class JavaFile {
           this.imports.add(IMPORTS.bigInteger);
           return 'BigInteger';
         }
-        return box(type.range === 'int64' ? 'long' : 'int');
+        return box(type.range === undefined ? 'int' : INTEGERS[type.range]);
       case 'number':
-        if (options.bigDecimal) {
+        if (options.bigDecimal || type.precision === 'decimal') {
           this.imports.add(IMPORTS.bigDecimal);
           return 'BigDecimal';
         }
-        return box('double');
+        return box(type.precision === 'single' ? 'float' : 'double');
       case 'boolean':
         return box('boolean');
       case 'object':
         return type.shape.name;
+      case 'enum':
+        return type.enumeration.name;
       case 'array': {
         if (options.lists === 'array') {
           // `[1, null]` needs `Integer[]`: an `int[]` cannot hold the null.

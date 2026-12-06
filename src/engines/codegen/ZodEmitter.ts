@@ -30,8 +30,9 @@ const STRING_CHECKS = {
 } as const;
 
 /**
- * Zod schemas from a type model, each schema declared before the schemas that use it. A
- * shape that refers back to itself is reached through `z.lazy`.
+ * Zod 4 schemas from a type model, each schema declared before the schemas that use it.
+ * A shape that refers back to itself, or to a shape that refers to it, is reached through
+ * a getter, which TypeScript types in strict mode where `z.lazy` would need an annotation.
  */
 export class ZodEmitter implements CodeEmitter<ZodOptions> {
   readonly language = 'zod';
@@ -45,11 +46,22 @@ export class ZodEmitter implements CodeEmitter<ZodOptions> {
     const declared = new Set<ObjectShape>();
     const writer = new ZodWriter(options, declared);
     const blocks = ["import { z } from 'zod';\n"];
+    for (const enumeration of model.enums) {
+      const values = enumeration.values.map((value) => quote(value, 'typescript')).join(', ');
+      blocks.push(writer.declaration(enumeration.name, `z.enum([${values}])`));
+    }
     for (const shape of dependencyOrder(model.shapes).order) {
       const fields = shape.fields.map((field) => {
         const note = typeNote(field.type);
-        const schema = `${writer.schema(field.type)}${field.optional ? '.optional()' : ''}`;
-        return `  ${objectKey(field.key)}: ${schema},${note === undefined ? '' : ` // ${note}`}`;
+        const comment = note === undefined ? '' : ` // ${note}`;
+        const { text, ahead } = writer.field(field.type);
+        const schema = `${text}${field.optional ? '.optional()' : ''}`;
+        const key = objectKey(field.key);
+        // A schema declared further down is read when the field is, not before (Zod 4
+        // getters): the types stay inferred, with no `any` (TS7022) in strict mode.
+        return ahead
+          ? `  get ${key}() {\n    return ${schema};\n  },${comment}`
+          : `  ${key}: ${schema},${comment}`;
       });
       const body = fields.length > 0 ? `{\n${fields.join('\n')}\n}` : '{}';
       blocks.push(writer.declaration(shape.name, `z.object(${body})`));
@@ -71,10 +83,20 @@ function objectKey(key: string): string {
 }
 
 class ZodWriter {
+  /** The schema being written names a shape not declared yet. */
+  private ahead = false;
+
   constructor(
     private readonly options: ZodOptions,
     private readonly declared: ReadonlySet<ObjectShape>,
   ) {}
+
+  /** The schema of a field, and whether it names a schema declared further down. */
+  field(type: TypeRef): { readonly text: string; readonly ahead: boolean } {
+    this.ahead = false;
+    const text = this.schema(type);
+    return { text, ahead: this.ahead };
+  }
 
   declaration(name: string, schema: string): string {
     const lines = [`export const ${name}Schema = ${schema};`];
@@ -99,17 +121,18 @@ class ZodWriter {
         return STRING_CHECKS[type.format];
       case 'integer':
         // `.int()` stops at 2^53: past 32 bits the sample may hold larger integers.
-        return type.range === undefined ? 'z.number().int()' : 'z.number()';
+        return type.range === 'int64' || type.range === 'big' ? 'z.number()' : 'z.number().int()';
       case 'number':
         return 'z.number()';
       case 'boolean':
         return 'z.boolean()';
       case 'null':
         return 'z.null()';
-      case 'object': {
-        const name = `${type.shape.name}Schema`;
-        return this.declared.has(type.shape) ? name : `z.lazy(() => ${name})`;
-      }
+      case 'object':
+        if (!this.declared.has(type.shape)) this.ahead = true;
+        return `${type.shape.name}Schema`;
+      case 'enum':
+        return `${type.enumeration.name}Schema`;
       case 'array':
         return `z.array(${this.schema(type.item)})`;
       case 'map':

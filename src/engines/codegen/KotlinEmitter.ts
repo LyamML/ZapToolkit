@@ -1,9 +1,10 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
+import { enumMembers } from './EnumNaming';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
 import { hasBigInteger, joinNotes, typeNote } from './TypeNotes';
-import { splitNull } from './TypeWalk';
+import { someType, splitNull } from './TypeWalk';
 
 /** Kotlin options (spec 2.7). */
 export interface KotlinOptions {
@@ -46,6 +47,17 @@ const BIG_NOTES = {
   moshi: 'BigInteger needs a JsonAdapter with Moshi.',
 } as const;
 
+/** Fixed note: kotlinx.serialization has no serializer for BigDecimal (in English). */
+const DECIMAL_NOTE = 'An exact decimal: kept as its JSON value.';
+
+/** The Kotlin type of each integer size; `Int` when the size is not given. */
+const INTEGERS = { int8: 'Byte', int16: 'Short', int64: 'Long' } as const;
+
+/** An exact decimal (`BigDecimal`) somewhere in the type. */
+function hasDecimal(type: TypeRef): boolean {
+  return someType(type, (inner) => inner.kind === 'number' && inner.precision === 'decimal');
+}
+
 /** The annotation that keeps a JSON name, and its import, per library. */
 const NAME_ANNOTATIONS = {
   kotlinx: { name: 'SerialName', from: 'kotlinx.serialization.SerialName' },
@@ -77,6 +89,7 @@ export class KotlinEmitter implements CodeEmitter<KotlinOptions> {
       blocks.push(`typealias ${model.rootName} = ${writer.typeText(model.root)}\n`);
     }
     model.shapes.forEach((shape) => blocks.push(writer.dataClass(shape)));
+    model.enums.forEach((enumeration) => blocks.push(writer.enumClass(enumeration)));
     return [{ name: `${model.rootName}.kt`, content: writer.file(blocks) }];
   }
 }
@@ -119,10 +132,28 @@ class KotlinWriter {
         (library === 'kotlinx' || library === 'moshi') && hasBigInteger(field.type)
           ? BIG_NOTES[library]
           : undefined;
-      const note = joinNotes(typeNote(field.type), bigNote);
+      const decimalNote =
+        library === 'kotlinx' && hasDecimal(field.type) ? DECIMAL_NOTE : undefined;
+      const note = joinNotes(typeNote(field.type), bigNote, decimalNote);
       return `${INDENT}${this.nameAnnotation(field.key, name)}${keyword} ${name}: ${text}${fallback},${note === undefined ? '' : ` // ${note}`}`;
     });
     return `${annotations}data class ${shape.name}(\n${properties.join('\n')}\n)\n`;
+  }
+
+  /** An enum class: upper-case constants, each JSON value kept by the library's annotation. */
+  enumClass(enumeration: EnumType): string {
+    const names = enumMembers(enumeration.values, 'constant', RESERVED_MEMBERS.kotlin);
+    const constants = enumeration.values.map((value, index) => {
+      const name = names[index] ?? value;
+      const comma = index < enumeration.values.length - 1 ? ',' : '';
+      return `${INDENT}${this.nameAnnotation(value, name)}${name}${comma}`;
+    });
+    let head = '';
+    if (this.options.library === 'kotlinx') {
+      this.imports.add('kotlinx.serialization.Serializable');
+      head = '@Serializable\n';
+    }
+    return `${head}enum class ${enumeration.name} {\n${constants.join('\n')}\n}\n`;
   }
 
   private classAnnotations(): string {
@@ -168,13 +199,24 @@ class KotlinWriter {
           this.imports.add('java.math.BigInteger');
           return 'BigInteger';
         }
-        return type.range === 'int64' ? 'Long' : 'Int';
+        return type.range === undefined ? 'Int' : INTEGERS[type.range];
       case 'number':
-        return 'Double';
+        if (type.precision === 'decimal' && this.options.library === 'kotlinx') {
+          // kotlinx.serialization has no serializer for BigDecimal either.
+          this.imports.add('kotlinx.serialization.json.JsonPrimitive');
+          return 'JsonPrimitive';
+        }
+        if (type.precision === 'decimal') {
+          this.imports.add('java.math.BigDecimal');
+          return 'BigDecimal';
+        }
+        return type.precision === 'single' ? 'Float' : 'Double';
       case 'boolean':
         return 'Boolean';
       case 'object':
         return type.shape.name;
+      case 'enum':
+        return type.enumeration.name;
       case 'array':
         return `List<${this.itemText(type.item)}>`;
       case 'map':

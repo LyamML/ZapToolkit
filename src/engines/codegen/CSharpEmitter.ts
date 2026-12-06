@@ -1,7 +1,8 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
+import { enumMembers } from './EnumNaming';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
 import { hasBigInteger, joinNotes, typeNote } from './TypeNotes';
 import { splitNull } from './TypeWalk';
 
@@ -33,14 +34,21 @@ const INDENT = '    ';
 const BIG_NOTE = 'BigInteger needs a JsonConverter with System.Text.Json.';
 
 const VALUE_TYPES: ReadonlySet<string> = new Set([
+  'sbyte',
+  'short',
   'int',
   'long',
+  'float',
   'double',
+  'decimal',
   'bool',
   'BigInteger',
   'DateOnly',
   'DateTimeOffset',
 ]);
+
+/** The C# type of each integer size; `int` when the size is not given. Java's byte is signed. */
+const INTEGERS = { int8: 'sbyte', int16: 'short', int64: 'long' } as const;
 
 /**
  * C# classes or records from a type model, with System.Text.Json or Newtonsoft names when
@@ -63,17 +71,40 @@ export class CSharpEmitter implements CodeEmitter<CSharpOptions> {
       const file = new CSharpFile(options, namespace);
       return [{ name: `${model.rootName}.cs`, content: file.text([NO_CLASS]) }];
     }
+    const enums = new Set(model.enums.map((enumeration) => enumeration.name));
     if (options.files === 'separate') {
-      return model.shapes.map((shape) => {
-        const file = new CSharpFile(options, namespace);
+      const classes = model.shapes.map((shape) => {
+        const file = new CSharpFile(options, namespace, enums);
         return { name: `${shape.name}.cs`, content: file.text([file.type(shape)]) };
       });
+      const enumFiles = model.enums.map((enumeration) => {
+        const file = new CSharpFile(options, namespace, enums);
+        return { name: `${enumeration.name}.cs`, content: file.text([file.enumType(enumeration)]) };
+      });
+      return [...classes, ...enumFiles];
     }
-    const file = new CSharpFile(options, namespace);
-    const blocks = model.shapes.map((shape) => file.type(shape));
+    const file = new CSharpFile(options, namespace, enums);
+    const blocks = [
+      ...model.shapes.map((shape) => file.type(shape)),
+      ...model.enums.map((enumeration) => file.enumType(enumeration)),
+    ];
     return [{ name: `${model.rootName}.cs`, content: file.text(blocks) }];
   }
 }
+
+/** The attributes that write an enum as text, and that keep a member's JSON value. */
+const ENUM_ATTRIBUTES = {
+  'system-text-json': {
+    converter: '[JsonConverter(typeof(JsonStringEnumConverter))]',
+    usings: ['System.Text.Json.Serialization'],
+    member: (value: string) => `[JsonStringEnumMemberName(${quote(value, 'csharp')})]`,
+  },
+  newtonsoft: {
+    converter: '[JsonConverter(typeof(StringEnumConverter))]',
+    usings: ['Newtonsoft.Json', 'Newtonsoft.Json.Converters', 'System.Runtime.Serialization'],
+    member: (value: string) => `[EnumMember(Value = ${quote(value, 'csharp')})]`,
+  },
+} as const;
 
 const NO_CLASS = '// The JSON holds no object: there is no class to write.\n';
 
@@ -83,7 +114,36 @@ class CSharpFile {
   constructor(
     private readonly options: CSharpOptions,
     private readonly namespace: string,
+    /** The enums of the model: value types, like `int`. */
+    private readonly enums: ReadonlySet<string> = new Set(),
   ) {}
+
+  /** A C# value type: `?` makes it nullable, and it is never `required`. */
+  private isValueType(text: string): boolean {
+    return VALUE_TYPES.has(text) || this.enums.has(text);
+  }
+
+  /**
+   * An enum written as text by the serializer, its members in PascalCase, each JSON value
+   * kept by an attribute when the member is spelt otherwise (.NET 9 for System.Text.Json).
+   */
+  enumType(enumeration: EnumType): string {
+    const names = enumMembers(enumeration.values, 'pascal', RESERVED_MEMBERS.csharp);
+    const serializer = this.options.serializer;
+    const attributes = serializer === 'none' ? undefined : ENUM_ATTRIBUTES[serializer];
+    attributes?.usings.forEach((name) => this.usings.add(name));
+    const members = enumeration.values.map((value, index) => {
+      const name = names[index] ?? value;
+      const lines: string[] = [];
+      if (attributes !== undefined && name !== value) {
+        lines.push(`${INDENT}${attributes.member(value)}`);
+      }
+      lines.push(`${INDENT}${name},`);
+      return lines.join('\n');
+    });
+    const head = attributes === undefined ? '' : `${attributes.converter}\n`;
+    return `${head}public enum ${enumeration.name}\n{\n${members.join('\n')}\n}\n`;
+  }
 
   text(blocks: readonly string[]): string {
     const head: string[] = [];
@@ -106,7 +166,7 @@ class CSharpFile {
       const { type, nullable } = splitNull(field.type);
       const text = this.typeText(type);
       const maybeMissing = nullable || field.optional;
-      const valueType = VALUE_TYPES.has(text);
+      const valueType = this.isValueType(text);
       const mark = maybeMissing && (valueType || this.options.nullable) ? '?' : '';
       const required = !maybeMissing && !valueType && this.options.nullable ? 'required ' : '';
       const bigNote =
@@ -157,13 +217,16 @@ class CSharpFile {
           this.usings.add('System.Numerics');
           return 'BigInteger';
         }
-        return type.range === 'int64' ? 'long' : 'int';
+        return type.range === undefined ? 'int' : INTEGERS[type.range];
       case 'number':
-        return 'double';
+        if (type.precision === 'decimal') return 'decimal';
+        return type.precision === 'single' ? 'float' : 'double';
       case 'boolean':
         return 'bool';
       case 'object':
         return type.shape.name;
+      case 'enum':
+        return type.enumeration.name;
       case 'array':
         this.usings.add('System.Collections.Generic');
         return `List<${this.itemText(type.item)}>`;
@@ -178,6 +241,6 @@ class CSharpFile {
   private itemText(type: TypeRef): string {
     const { type: plain, nullable } = splitNull(type);
     const text = this.typeText(plain);
-    return nullable && (VALUE_TYPES.has(text) || this.options.nullable) ? `${text}?` : text;
+    return nullable && (this.isValueType(text) || this.options.nullable) ? `${text}?` : text;
   }
 }

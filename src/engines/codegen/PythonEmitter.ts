@@ -1,7 +1,8 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { Field, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import type { EnumType, Field, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import { enumMembers } from './EnumNaming';
 import { typeNote } from './TypeNotes';
 import { dependencyOrder, splitNull } from './TypeWalk';
 
@@ -17,7 +18,7 @@ export const PYTHON_DEFAULTS: PythonOptions = { style: 'pydantic', version: '3.1
 const INDENT = '    ';
 
 /** Import groups in the order PEP 8 gives them. */
-const STANDARD_MODULES = ['__future__', 'dataclasses', 'datetime', 'typing'];
+const STANDARD_MODULES = ['__future__', 'dataclasses', 'datetime', 'decimal', 'enum', 'typing'];
 const THIRD_PARTY_MODULES = ['pydantic', 'typing_extensions'];
 
 const KEYWORDS = RESERVED_MEMBERS.python;
@@ -55,7 +56,10 @@ export class PythonEmitter implements CodeEmitter<PythonOptions> {
     const writer = new PythonWriter(options);
     const { order, cyclic } = dependencyOrder(model.shapes);
     if (cyclic) writer.use('__future__', 'annotations');
-    const blocks = order.map((shape) => writer.shape(shape));
+    const blocks = [
+      ...model.enums.map((enumeration) => writer.enumClass(enumeration)),
+      ...order.map((shape) => writer.shape(shape)),
+    ];
     if (model.root.kind !== 'object') {
       blocks.push(`${model.rootName} = ${writer.typeText(model.root)}\n`);
     }
@@ -92,6 +96,16 @@ class PythonWriter {
     );
     const head = groups.length > 0 ? [`${groups.join('\n\n')}\n`] : [];
     return [...head, ...blocks].join('\n\n');
+  }
+
+  /** A text enum (`str, Enum`): its members compare and serialise as their JSON values. */
+  enumClass(enumeration: EnumType): string {
+    this.use('enum', 'Enum');
+    const names = enumMembers(enumeration.values, 'constant', KEYWORDS);
+    const lines = enumeration.values.map(
+      (value, index) => `${INDENT}${names[index] ?? value} = ${quote(value, 'python')}`,
+    );
+    return classBlock(`class ${enumeration.name}(str, Enum):`, lines);
   }
 
   shape(shape: ObjectShape): string {
@@ -206,11 +220,18 @@ class PythonWriter {
       case 'integer':
         return 'int';
       case 'number':
+        // Pydantic reads an exact decimal from a JSON number; the others keep the float.
+        if (type.precision === 'decimal' && this.options.style === 'pydantic') {
+          this.use('decimal', 'Decimal');
+          return 'Decimal';
+        }
         return 'float';
       case 'boolean':
         return 'bool';
       case 'object':
         return type.shape.name;
+      case 'enum':
+        return type.enumeration.name;
       case 'array': {
         const item = this.itemText(type.item);
         if (modern) return `list[${item}]`;

@@ -1,7 +1,8 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { quote } from './LiteralEscaper';
 import { isIdentifier, RESERVED_NAMES } from './NameResolver';
-import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import { readerNote } from './TypeNotes';
 
 export interface TypeScriptOptions {
   /** `export interface Root { … }` or `export type Root = { … };`. */
@@ -42,6 +43,9 @@ export class TypeScriptEmitter implements CodeEmitter<TypeScriptOptions> {
     for (const shape of model.shapes) {
       blocks.push(declaration(shape, prefix, options));
     }
+    for (const enumeration of model.enums) {
+      blocks.push(`${prefix}type ${enumeration.name} = ${enumText(enumeration)};`);
+    }
     return `${blocks.join('\n\n')}\n`;
   }
 }
@@ -54,7 +58,10 @@ export function propertyName(key: string): string {
 function declaration(shape: ObjectShape, prefix: string, options: TypeScriptOptions): string {
   const lines = shape.fields.map((field) => {
     const name = propertyName(field.key);
-    return `  ${options.readonly ? 'readonly ' : ''}${name}${field.optional ? '?' : ''}: ${typeText(field.type)};`;
+    // Only a type the code read could not tell gets a note: a sample gives none (workshop).
+    const note = readerNote(field.type);
+    const line = `  ${options.readonly ? 'readonly ' : ''}${name}${field.optional ? '?' : ''}: ${typeText(field.type)};`;
+    return note === undefined ? line : `  /** ${note} */\n${line}`;
   });
   const body = lines.length === 0 ? '{}' : `{\n${lines.join('\n')}\n}`;
   return options.declaration === 'interface'
@@ -88,4 +95,9 @@ function typeText(type: TypeRef): string {
     case 'union':
       return type.members.map(typeText).join(' | ');
   }
+}
+
+/** An enumeration as a union of string literals: `"PENDING" | "PAID"` (spec 2.2). */
+function enumText(enumeration: EnumType): string {
+  return enumeration.values.map((value) => quote(value, 'typescript')).join(' | ');
 }
