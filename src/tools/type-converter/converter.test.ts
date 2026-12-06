@@ -33,6 +33,9 @@ describe('failureText', () => {
     expect(failureText({ code: 'too-many-fields', count: 3000 }, en, 'en')).toBe(
       en.failures.tooManyFields,
     );
+    expect(failureText({ code: 'output-too-large', bytes: 6e6 }, en, 'en')).toBe(
+      en.failures.outputTooLarge,
+    );
     expect(failureText({ code: 'timeout', kind: 'convert' }, en, 'en')).toBe(en.failures.timeout);
     expect(failureText({ code: 'not-text' }, en, 'en')).toBe(en.failures.notText);
     expect(failureText({ code: 'first-only' }, en, 'en')).toBe(en.failures.firstOnly);

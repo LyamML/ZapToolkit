@@ -26,6 +26,7 @@ export type CodegenFailure =
   | { readonly code: 'too-deep' }
   | { readonly code: 'too-many-classes'; readonly count: number }
   | { readonly code: 'too-many-fields'; readonly count: number }
+  | { readonly code: 'output-too-large'; readonly bytes: number }
   /** The browser cannot start a Web Worker. */
   | { readonly code: 'no-worker' }
   | CommonFailure<CodegenRequestType>;

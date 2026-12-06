@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { defaultOptions, READ_DEFAULTS, TypeConverter } from '../engines/codegen/TypeConverter';
+import {
+  CODEGEN_LIMITS,
+  defaultOptions,
+  READ_DEFAULTS,
+  TypeConverter,
+} from '../engines/codegen/TypeConverter';
 import type {
   CodegenFailure,
   CodegenRequest,
@@ -25,8 +30,12 @@ function body(text: string): CodegenRequestBody {
   };
 }
 
-function failureOfHost(text: string): CodegenFailure {
-  const response = new CodegenWorkerHost().handle({ ...body(text), id: 1 });
+function failureOfHost(text: string, maxOutputBytes?: number): CodegenFailure {
+  const host =
+    maxOutputBytes === undefined
+      ? new CodegenWorkerHost()
+      : new CodegenWorkerHost(new TypeConverter({ ...CODEGEN_LIMITS, maxOutputBytes }));
+  const response = host.handle({ ...body(text), id: 1 });
   if (response.ok) throw new Error('Expected a failure');
   return response.failure;
 }
@@ -58,6 +67,10 @@ describe('CodegenWorkerHost', () => {
       Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`f${String(i)}`, i])),
     );
     expect(failureOfHost(fields)).toEqual({ code: 'too-many-fields', count: 2001 });
+    expect(failureOfHost(JSON.stringify({ a: 'x'.repeat(1000) }), 10)).toEqual({
+      code: 'output-too-large',
+      bytes: expect.any(Number) as number,
+    });
     const classes = JSON.stringify(
       Array.from({ length: 501 }, (_, i) => ({ [`k${String(i)}`]: { a: i } })),
     );

@@ -30,6 +30,8 @@ export function failureText(failure: ConverterFailure, t: ConverterTexts, locale
       return t.failures.tooManyClasses;
     case 'too-many-fields':
       return t.failures.tooManyFields;
+    case 'output-too-large':
+      return t.failures.outputTooLarge;
     case 'timeout':
       return t.failures.timeout;
     case 'not-text':

@@ -130,10 +130,39 @@ describe('TypeConverter', () => {
       }),
     );
     expect(many.code).toBe('too-many-classes');
-    expect(many.details.count).toBe(502);
+    expect(many.details.count).toBe(501);
     const fields = JSON.stringify(
       Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`f${String(i)}`, i])),
     );
     expect(failure(() => converter.convert(request(choice, fields))).code).toBe('too-many-fields');
+  });
+
+  it('refuses code over its output limit', () => {
+    const choice: TargetChoice = { target: 'java', options: defaultOptions('java') };
+    const small = new TypeConverter({ ...CODEGEN_LIMITS, maxOutputBytes: 200 });
+    const error = failure(() => small.convert(request(choice)));
+    expect(error.code).toBe('output-too-large');
+    expect(error.details.bytes).toBeGreaterThan(200);
+    expect(CODEGEN_LIMITS.maxOutputBytes).toBe(5 * 1024 * 1024);
+  });
+
+  it('keeps 1 999 long keys within the limits (review of lot 1)', () => {
+    const json = JSON.stringify(
+      Object.fromEntries(
+        Array.from({ length: 1999 }, (_, i) => [`${'k'.repeat(900)}${String(i)}`, i]),
+      ),
+    );
+    const choice: TargetChoice = {
+      target: 'java',
+      options: {
+        ...defaultOptions('java'),
+        builder: true,
+        objectMethods: true,
+        allArgsConstructor: true,
+      },
+    };
+    const files = new TypeConverter().convert(request(choice, json)).files;
+    const size = files.reduce((total, file) => total + file.content.length, 0);
+    expect(size).toBeLessThan(CODEGEN_LIMITS.maxOutputBytes);
   });
 });

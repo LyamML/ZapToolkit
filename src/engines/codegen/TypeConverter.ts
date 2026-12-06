@@ -7,7 +7,7 @@ import { JavaEmitter, type JavaOptions } from './JavaEmitter';
 import { JsonSchemaEmitter, type JsonSchemaOptions } from './JsonSchemaEmitter';
 import { KotlinEmitter, type KotlinOptions } from './KotlinEmitter';
 import { PythonEmitter, type PythonOptions } from './PythonEmitter';
-import { TypeInferrer, type InferenceOptions } from './TypeInferrer';
+import { TypeInferrer, TypeLimitError, type InferenceOptions } from './TypeInferrer';
 import type { TypeModel } from './TypeModel';
 import { TypeScriptEmitter, type TypeScriptOptions } from './TypeScriptEmitter';
 import { ZodEmitter, type ZodOptions } from './ZodEmitter';
@@ -24,9 +24,13 @@ export const CODEGEN_LIMITS = {
   maxClasses: 500,
   /** Fields of all the types together. */
   maxFields: 2_000,
+  /** The code written, all files together, in UTF-8 bytes. */
+  maxOutputBytes: 5 * MB,
   /** One conversion, in the worker. */
   timeoutMs: 5_000,
 } as const;
+
+export type CodegenLimits = { readonly [K in keyof typeof CODEGEN_LIMITS]: number };
 
 /** The options of each target language. */
 export interface TargetOptions {
@@ -100,7 +104,13 @@ export interface Conversion {
 }
 
 export type CodegenErrorCode =
-  'empty' | 'invalid-json' | 'too-large' | 'too-deep' | 'too-many-classes' | 'too-many-fields';
+  | 'empty'
+  | 'invalid-json'
+  | 'too-large'
+  | 'too-deep'
+  | 'too-many-classes'
+  | 'too-many-fields'
+  | 'output-too-large';
 
 export interface CodegenErrorDetails {
   readonly bytes?: number;
@@ -134,9 +144,13 @@ interface CachedModel {
 export class TypeConverter {
   private cached: CachedModel | undefined;
 
+  constructor(private readonly limits: CodegenLimits = CODEGEN_LIMITS) {}
+
   convert(request: ConvertRequest): Conversion {
     const model = this.modelFor(request);
     const files = emitWith(request, model);
+    const bytes = files.reduce((total, file) => total + utf8Length(file.content), 0);
+    if (bytes > this.limits.maxOutputBytes) throw new CodegenError('output-too-large', { bytes });
     return { files, types: model.shapes.length + (model.root.kind === 'object' ? 0 : 1) };
   }
 
@@ -150,12 +164,22 @@ export class TypeConverter {
       naming.inference,
     ]);
     if (this.cached?.key === key) return this.cached.model;
-    const sample = readSample(request.text);
-    const model = new TypeInferrer(naming.reserved, { ...request.read, ...naming.inference }).infer(
-      sample,
-      request.rootName,
-    );
-    checkSize(model);
+    const sample = readSample(request.text, this.limits);
+    const inferrer = new TypeInferrer(naming.reserved, {
+      ...request.read,
+      ...naming.inference,
+      maxShapes: this.limits.maxClasses,
+      maxFields: this.limits.maxFields,
+    });
+    let model: TypeModel;
+    try {
+      model = inferrer.infer(sample, request.rootName);
+    } catch (error) {
+      if (error instanceof TypeLimitError) {
+        throw new CodegenError(error.code, { count: error.count });
+      }
+      throw error;
+    }
     this.cached = { key, model };
     return model;
   }
@@ -204,13 +228,13 @@ function emitWith(request: ConvertRequest, model: TypeModel): readonly Generated
 }
 
 /** Size and depth are checked before the parser builds anything (spec E3, E4). */
-function readSample(text: string) {
-  if (text.length > CODEGEN_LIMITS.maxBytes) {
+function readSample(text: string, limits: CodegenLimits) {
+  if (text.length > limits.maxBytes) {
     throw new CodegenError('too-large', { bytes: utf8Length(text) });
   }
   const bytes = utf8Length(text);
-  if (bytes > CODEGEN_LIMITS.maxBytes) throw new CodegenError('too-large', { bytes });
-  if (nestingDepth(text) > CODEGEN_LIMITS.maxDepth) throw new CodegenError('too-deep');
+  if (bytes > limits.maxBytes) throw new CodegenError('too-large', { bytes });
+  if (nestingDepth(text) > limits.maxDepth) throw new CodegenError('too-deep');
   const analysis = analyzeJson(text);
   switch (analysis.status) {
     case 'empty':
@@ -219,15 +243,5 @@ function readSample(text: string) {
       throw new CodegenError('invalid-json', { issue: analysis.issue });
     case 'valid':
       return analysis.root;
-  }
-}
-
-function checkSize(model: TypeModel): void {
-  if (model.shapes.length > CODEGEN_LIMITS.maxClasses) {
-    throw new CodegenError('too-many-classes', { count: model.shapes.length });
-  }
-  const fields = model.shapes.reduce((total, shape) => total + shape.fields.length, 0);
-  if (fields > CODEGEN_LIMITS.maxFields) {
-    throw new CodegenError('too-many-fields', { count: fields });
   }
 }

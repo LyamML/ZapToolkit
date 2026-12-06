@@ -13,6 +13,7 @@ import {
   singular,
   WINDOWS_DEVICE_NAMES,
   words,
+  MAX_IDENTIFIER,
 } from './NameResolver';
 
 describe('isIdentifier', () => {
@@ -181,5 +182,18 @@ describe('NameRegistry with file names', () => {
     expect(RESERVED_NAMES.csharp.has('Guid')).toBe(true);
     expect(RESERVED_NAMES.python.has('None')).toBe(true);
     expect(RESERVED_NAMES.go.has('struct')).toBe(true);
+  });
+});
+
+describe('identifier length', () => {
+  it('cuts type and field names at 64 characters, a number keeping them apart', () => {
+    const long = 'word'.repeat(50);
+    expect(pascalCase(long)).toHaveLength(MAX_IDENTIFIER);
+    expect(memberName(long, 'camel')).toHaveLength(MAX_IDENTIFIER);
+    const namer = new MemberNamer('camel', new Set());
+    const first = namer.name(`${long}a`);
+    const second = namer.name(`${long}b`);
+    expect(first).toHaveLength(MAX_IDENTIFIER);
+    expect(second).toBe(`${first}2`);
   });
 });

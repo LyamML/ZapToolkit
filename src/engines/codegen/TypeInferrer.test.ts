@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sampleOf } from './testSample';
 import { RESERVED_NAMES } from './NameResolver';
-import { TypeInferrer } from './TypeInferrer';
+import { TypeInferrer, TypeLimitError } from './TypeInferrer';
 import type { ObjectShape, TypeModel } from './TypeModel';
 
 function infer(json: string, rootName = 'Root'): TypeModel {
@@ -353,5 +353,42 @@ describe('TypeInferrer', () => {
     expect(inferrer.infer(sampleOf('{"a": 1}'), 'String').rootName).toBe('String2');
     expect(inferrer.infer(sampleOf('{"a": 1}'), 'con').shapes[0]?.name).toBe('Con2');
     expect(inferrer.infer(sampleOf('[1]'), 'List').rootName).toBe('List2');
+  });
+});
+
+describe('TypeInferrer limits', () => {
+  it('stops at the class limit while it names the types, before building them', () => {
+    const json = JSON.stringify({ a: { x: 1 }, b: { y: 1 }, c: { z: 1 } });
+    const inferrer = new TypeInferrer(undefined, { maxShapes: 3 });
+    expect(() => inferrer.infer(sampleOf(json), 'Root')).toThrow(TypeLimitError);
+    try {
+      inferrer.infer(sampleOf(json), 'Root');
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'too-many-classes', count: 4 });
+    }
+    expect(
+      new TypeInferrer(undefined, { maxShapes: 4 }).infer(sampleOf(json), 'Root').shapes,
+    ).toHaveLength(4);
+  });
+
+  it('stops at the field limit', () => {
+    const json = JSON.stringify({ a: 1, b: 2, c: { d: 3 } });
+    const inferrer = new TypeInferrer(undefined, { maxFields: 3 });
+    expect(() => inferrer.infer(sampleOf(json), 'Root')).toThrow(
+      expect.objectContaining({ code: 'too-many-fields' }) as Error,
+    );
+    expect(
+      new TypeInferrer(undefined, { maxFields: 4 }).infer(sampleOf(json), 'Root').shapes,
+    ).toHaveLength(2);
+  });
+
+  it('keeps type names within 64 characters, even prefixed by their parent', () => {
+    const long = 'part'.repeat(30);
+    const json = JSON.stringify({ [long]: { [long]: { [long]: { a: 1 } } } });
+    const names = new TypeInferrer()
+      .infer(sampleOf(json), 'Root')
+      .shapes.map((shape) => shape.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name.length).toBeLessThanOrEqual(66);
   });
 });

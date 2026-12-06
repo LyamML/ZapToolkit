@@ -7,7 +7,7 @@ import type { CodegenFailure, CodegenRequest, CodegenResponse } from './codegenP
  * back, never a stack trace.
  */
 export class CodegenWorkerHost {
-  private readonly converter = new TypeConverter();
+  constructor(private readonly converter = new TypeConverter()) {}
 
   handle(request: CodegenRequest): CodegenResponse {
     try {
@@ -39,5 +39,7 @@ function failureOf(error: unknown): CodegenFailure {
       return { code: 'too-many-classes', count: details.count ?? 0 };
     case 'too-many-fields':
       return { code: 'too-many-fields', count: details.count ?? 0 };
+    case 'output-too-large':
+      return { code: 'output-too-large', bytes: details.bytes ?? 0 };
   }
 }

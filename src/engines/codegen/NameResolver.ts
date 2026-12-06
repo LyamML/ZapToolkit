@@ -4,6 +4,17 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 /** Combining accents left apart by `normalize('NFD')`: `é` becomes `e` once they are gone. */
 const ACCENTS = /[\u0300-\u036f]/g;
 
+/**
+ * The longest name written for a key: a key of 10,000 characters must not become a field
+ * of 10,000 characters (spec § 4). A suffix that keeps two names apart may come after it.
+ */
+export const MAX_IDENTIFIER = 64;
+
+/** A name cut at {@link MAX_IDENTIFIER} characters. */
+export function clipped(name: string): string {
+  return name.slice(0, MAX_IDENTIFIER);
+}
+
 export function isIdentifier(name: string): boolean {
   return IDENTIFIER.test(name);
 }
@@ -22,7 +33,7 @@ export function pascalCase(key: string, fallback = 'Item'): string {
   if (name === '') {
     return fallback;
   }
-  return /^\d/.test(name) ? `_${name}` : name;
+  return clipped(/^\d/.test(name) ? `_${name}` : name);
 }
 
 /**
@@ -45,7 +56,7 @@ export function singular(name: string): string | undefined {
 /** The name of the items of an array found under `key`: singular, or `…Item`. */
 export function itemName(key: string): string {
   const base = pascalCase(key);
-  return singular(base) ?? `${base}Item`;
+  return clipped(singular(base) ?? `${base}Item`);
 }
 
 /** The languages whose reserved names are known. */
@@ -201,7 +212,7 @@ export function memberName(key: string, style: CaseStyle): string {
   if (name === '') {
     return PREFIX[style].replace(/_$/, '');
   }
-  return /^\d/.test(name) ? `${PREFIX[style]}${name}` : name;
+  return clipped(/^\d/.test(name) ? `${PREFIX[style]}${name}` : name);
 }
 
 /**

@@ -1,4 +1,6 @@
+import { ZapError } from '../shared/ZapError';
 import {
+  clipped,
   itemName,
   NameRegistry,
   pascalCase,
@@ -31,6 +33,10 @@ export interface InferenceOptions {
   readonly rootItemTakesRootName: boolean;
   /** Type names are file names too (one file per class): no Windows device name. */
   readonly fileSafeNames: boolean;
+  /** Most types a model may hold; past it, the inference stops (TypeLimitError). */
+  readonly maxShapes: number;
+  /** Most fields of all the types together. */
+  readonly maxFields: number;
 }
 
 export const INFERENCE_DEFAULTS: InferenceOptions = {
@@ -39,7 +45,27 @@ export const INFERENCE_DEFAULTS: InferenceOptions = {
   mergeSameShapes: true,
   rootItemTakesRootName: false,
   fileSafeNames: false,
+  maxShapes: Number.POSITIVE_INFINITY,
+  maxFields: Number.POSITIVE_INFINITY,
 };
+
+export type TypeLimitCode = 'too-many-classes' | 'too-many-fields';
+
+/**
+ * A model past its limits, raised while the types are named, before any of them is built:
+ * a crafted JSON cannot make the page build 100,000 classes first.
+ */
+export class TypeLimitError extends ZapError {
+  declare readonly code: TypeLimitCode;
+
+  constructor(
+    code: TypeLimitCode,
+    /** Types or fields counted when the limit was passed. */
+    readonly count: number,
+  ) {
+    super(`Type inference: ${code}`, code);
+  }
+}
 
 /** Types while they are being learnt: objects are still open to merging. */
 type Draft =
@@ -215,12 +241,12 @@ export class TypeInferrer {
       this.options.fileSafeNames ? WINDOWS_DEVICE_NAMES : undefined,
     );
     const name = freeRootName(pascalCase(rootName, 'Root'), registry);
-    const itemHint = this.options.rootItemTakesRootName ? name : `${name}Item`;
+    const itemHint = this.options.rootItemTakesRootName ? name : clipped(`${name}Item`);
     let draft = this.read(sample, name, itemHint);
     if (this.options.dictionaries) {
       draft = toDictionaries(draft, new Map());
     }
-    const namer = new ShapeNamer(registry, this.options.mergeSameShapes);
+    const namer = new ShapeNamer(registry, this.options);
     return namer.finish(draft, name);
   }
 
@@ -241,7 +267,7 @@ export class TypeInferrer {
         return {
           kind: 'array',
           item: sample.items.reduce<Draft>(
-            (merged, item) => merge(merged, this.read(item, itemHint, `${itemHint}Item`)),
+            (merged, item) => merge(merged, this.read(item, itemHint, clipped(`${itemHint}Item`))),
             {
               kind: 'unknown',
             },
@@ -312,7 +338,7 @@ function dictionaryOrShape(draft: Draft & { kind: 'object' }, done: Map<ShapeDra
       { kind: 'unknown' },
     );
     if (value.kind === 'object') {
-      value.shape.hint = singular(shape.hint) ?? `${shape.hint}Value`;
+      value.shape.hint = singular(shape.hint) ?? clipped(`${shape.hint}Value`);
     }
     const map: Draft = { kind: 'map', value: toDictionaries(value, done) };
     done.set(shape, map);
@@ -373,10 +399,14 @@ class ShapeNamer {
   /** Shapes kept apart: each gets a key of its own instead of its structure. */
   private readonly own = new Map<ShapeDraft, string>();
 
+  private readonly mergeSameShapes: boolean;
+
   constructor(
     private readonly taken: NameRegistry,
-    private readonly mergeSameShapes: boolean,
-  ) {}
+    private readonly limits: Pick<InferenceOptions, 'mergeSameShapes' | 'maxShapes' | 'maxFields'>,
+  ) {
+    this.mergeSameShapes = limits.mergeSameShapes;
+  }
 
   finish(root: Draft, rootName: string): TypeModel {
     this.visit(root, undefined);
@@ -385,6 +415,7 @@ class ShapeNamer {
       // The root is an alias (`type Root = RootItem[]`): no shape may take its name.
       this.taken.take(rootName);
     }
+    let fields = 0;
     for (const { shape, parent } of this.order) {
       const print = this.keyOf(shape);
       const same = byPrint.get(print);
@@ -393,6 +424,11 @@ class ShapeNamer {
         continue;
       }
       byPrint.set(print, shape);
+      fields += shape.fields.size;
+      if (byPrint.size > this.limits.maxShapes) {
+        throw new TypeLimitError('too-many-classes', byPrint.size);
+      }
+      if (fields > this.limits.maxFields) throw new TypeLimitError('too-many-fields', fields);
       const name =
         parent === undefined && shape.hint === rootName
           ? rootName
@@ -436,7 +472,7 @@ class ShapeNamer {
 
   private freeName(hint: string, parentName: string): string {
     if (this.taken.isFree(hint)) return hint;
-    const prefixed = `${parentName}${hint}`;
+    const prefixed = clipped(`${parentName}${hint}`);
     if (this.taken.isFree(prefixed)) return prefixed;
     let suffix = 2;
     while (!this.taken.isFree(`${prefixed}${String(suffix)}`)) suffix += 1;
