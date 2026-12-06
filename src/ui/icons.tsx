@@ -362,6 +362,87 @@ const ICONS = {
       <path d="M13.5 7.5l3 3" />
     </>
   ),
+  // PDF editor
+  cursor: (
+    <>
+      <path d="M6 3.5l12 7-5.2 1.3L10 17z" />
+      <path d="M12.8 11.8 17 18" />
+    </>
+  ),
+  replaceText: (
+    <>
+      <path d="M4 6h9M8.5 6v11M6.5 17h4" />
+      <path d="M15 13.5h5M17.5 11v8" />
+    </>
+  ),
+  addText: (
+    <>
+      <path d="M4 6h10M9 6v12M7 18h4" />
+      <path d="M17 9v8M13 13h8" />
+    </>
+  ),
+  sign: (
+    <>
+      <path d="M3.5 16c3-6 5-9 6.5-8s-2 7 0 7 3-5 4.5-4-1 4 1 4 2-2 5-2" />
+      <path d="M3.5 20h17" />
+    </>
+  ),
+  whiteout: (
+    <>
+      <rect x="3.5" y="7" width="17" height="10" rx="2" />
+      <path d="M7 12h3M13 12h4" strokeDasharray="1 2" />
+    </>
+  ),
+  form: (
+    <>
+      <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
+      <path d="M7.5 8h5M7.5 12.5h9M7.5 17h3" />
+      <rect x="13.5" y="15.5" width="3" height="3" rx=".6" />
+    </>
+  ),
+  marker: (
+    <>
+      <path d="M14.5 4.5l5 5-8 8H6.5v-5z" />
+      <path d="M4 20.5h9" />
+    </>
+  ),
+  redact: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M7 10h10M7 14h6" strokeWidth="3" />
+    </>
+  ),
+  fit: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  zoomIn: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5M8.5 11h5M11 8.5v5" />
+    </>
+  ),
+  zoomOut: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5M8.5 11h5" />
+    </>
+  ),
+  bold: <path d="M7 4.5h6a3.5 3.5 0 0 1 0 7H7zM7 11.5h7a4 4 0 0 1 0 8H7z" />,
+  italic: <path d="M10 4.5h8M6 19.5h8M14.5 4.5l-5 15" />,
+  pen: <path d="M15 4.5l4.5 4.5L9 19.5H4.5V15z" />,
+  underline: <path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />,
+  strike: (
+    <path d="M4 12h16M16.5 7.5C16 5.5 14 4.5 12 4.5c-2.5 0-4.5 1.3-4.5 3.4M8 16.5c.6 2 2.3 3 4.3 3 2.7 0 4.5-1.4 4.5-3.5" />
+  ),
+  square: <rect x="4.5" y="4.5" width="15" height="15" rx="2" />,
+  ellipse: <ellipse cx="12" cy="12" rx="8.5" ry="6.5" />,
+  line: <path d="M5 19 19 5" />,
+  arrow: <path d="M5 19 19 5M10 5h9v9" />,
+  comment: <path d="M4.5 5h15v10.5H10l-4.5 4v-4h-1z" />,
+  alert: (
+    <>
+      <path d="M12 4 21 19.5H3z" />
+      <path d="M12 10v4.5M12 17h.01" />
+    </>
+  ),
   // Image optimizer
   arrows: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
   chain: <path d="M9 7H7.5a4.5 4.5 0 0 0 0 9H9M15 7h1.5a4.5 4.5 0 0 1 0 9H15M8.5 11.5h7" />,
