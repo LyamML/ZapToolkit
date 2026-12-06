@@ -37,7 +37,7 @@ const WIDE_SCREEN = '(min-width: 900px)';
 const messages = defineMessages({
   en: {
     home: 'Home',
-    noToolYet: 'For now, only PDF files and images open from here.',
+    noToolYet: 'For now, only PDF files, images and JSON files open from here.',
     notFound: 'Page not found',
     notFoundText: 'This address leads to no tool.',
     backHome: 'Back to the home page',
@@ -46,7 +46,7 @@ const messages = defineMessages({
   },
   fr: {
     home: 'Accueil',
-    noToolYet: 'Pour l’instant, seuls les PDF et les images s’ouvrent depuis ici.',
+    noToolYet: 'Pour l’instant, seuls les PDF, les images et les JSON s’ouvrent depuis ici.',
     notFound: 'Page introuvable',
     notFoundText: 'Cette adresse ne mène à aucun outil.',
     backHome: 'Retour à l’accueil',
@@ -242,11 +242,12 @@ export function App({
     if (path === undefined) {
       return t.noToolYet;
     }
-    const tool = registry.resolve(path)?.tool.id;
-    if (tool !== undefined) {
+    const tool = registry.resolve(path)?.tool;
+    // A tool may keep its files out of the recent files (a JSON may hold secrets, D-053 § 5).
+    if (tool !== undefined && tool.recentFiles !== false) {
       history.filesOpened(
         files.map((file) => file.name),
-        tool,
+        tool.id,
         new Date(),
       );
     }

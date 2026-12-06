@@ -1,0 +1,1218 @@
+/*
+ * The JSON workshop (mock-up docs/mockups/json-workshop.html, D-053). The band (ToolBand),
+ * the buttons and the icon buttons come from components.css and shell.css; everything here
+ * starts with `json-`. Same frame as the other tools: band, tool bar, then a work area whose
+ * right panel scrolls alone.
+ */
+.json-tool {
+  /* Colours of the code, light then dark (mock-up). */
+  --json-key: light-dark(#1d4f91, #a9cdff);
+  --json-string: light-dark(#1f6b3a, #8fe0b0);
+  --json-number: light-dark(#8a4b00, #ffd27a);
+  --json-literal: light-dark(#6b3fa0, #c9b8ff);
+  --json-punct: light-dark(#5e5a4e, #a0a3ad);
+  --json-error-bg: light-dark(#fbe9e6, #3a1f1c);
+  /* Dark: punctuation #a0a3ad keeps 4.8:1 on it. */
+  --json-match-bg: light-dark(#fff1a8, #3d360d);
+  --json-on-danger: light-dark(#ffffff, #16140f);
+  --json-line: 18px;
+
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 61px);
+  min-height: 560px;
+  container: json-tool / inline-size;
+}
+
+.json-tool > .tool-band {
+  flex: none;
+}
+
+/* ---- Tool bar: the views on the left, Open / Copy / Save on the right ---- */
+.json-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 9px 20px 9px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+/* The views scroll rather than push the buttons out of a narrow tool. */
+.json-tabs {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  background: var(--zap-bg);
+  scrollbar-width: none;
+}
+
+.json-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--zap-muted);
+  font: 600 14px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.json-tab:hover {
+  color: var(--zap-ink);
+}
+
+.json-tab[aria-selected='true'] {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.json-spacer {
+  flex: 1;
+}
+
+/*
+ * Not enough room for the views and three labelled buttons (a laptop with the sidebar
+ * open): Open, Copy and Save keep their icon, and their name for screen readers.
+ */
+@container json-tool (max-width: 900px) {
+  .json-bar .json-bar-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .json-bar .btn-small {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+}
+
+.json-open {
+  cursor: pointer;
+}
+
+.json-open:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.json-bar .btn:disabled,
+.json-bar .icon-button:disabled,
+.json-bottom .btn:disabled,
+.json-side .btn:disabled {
+  cursor: not-allowed;
+  filter: none;
+  opacity: 0.45;
+}
+
+/* ---- Work area ---- */
+.json-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.json-panel.is-dragging,
+.json-pane.is-dragging {
+  outline: 3px dashed var(--zap-ink);
+  outline-offset: -6px;
+}
+
+.json-work {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  min-height: 0;
+}
+
+.json-work.is-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.json-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--zap-bg);
+}
+
+.json-split {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.json-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.json-pane + .json-pane {
+  border-right: 0;
+}
+
+.json-pane-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--zap-line);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.json-pane-head > span {
+  flex: 1;
+  color: var(--zap-muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.json-pane-head small {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.json-pane-head .icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+.json-pane-head label.icon-button {
+  cursor: pointer;
+}
+
+.json-pane-head label.icon-button:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.json-pane-note {
+  margin: 0;
+  padding: 16px;
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+/* ---- Editor: a textarea over its coloured copy ---- */
+.json-code {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--zap-surface);
+  font: 400 13.5px / var(--json-line) var(--zap-font-mono);
+  scrollbar-width: thin;
+}
+
+.json-pane .json-code {
+  font-size: 12.5px;
+}
+
+.json-code-inner {
+  position: relative;
+  min-height: 100%;
+  padding: 10px 0;
+}
+
+.json-code.is-nowrap .json-code-inner {
+  width: max-content;
+  min-width: 100%;
+}
+
+.json-line {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+
+.json-line > i {
+  padding-right: 12px;
+  color: var(--zap-muted);
+  font-style: normal;
+  text-align: right;
+  opacity: 0.8;
+  user-select: none;
+}
+
+.json-line > span {
+  min-height: var(--json-line);
+  padding: 0 14px 0 10px;
+  border-left: 1px solid var(--zap-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.json-code.is-nowrap .json-line > span {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.json-line.is-error > i {
+  background: var(--zap-danger);
+  color: var(--json-on-danger);
+  opacity: 1;
+}
+
+.json-line.is-error > span {
+  background: var(--json-error-bg);
+}
+
+.json-line.is-match > span {
+  background: var(--json-match-bg);
+}
+
+/* The real text field: same font and place as the copy, its letters see-through. */
+.json-code-input {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 14px 10px 59px;
+  overflow: hidden;
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--zap-ink);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-text-fill-color: transparent;
+}
+
+.json-code.is-nowrap .json-code-input {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.json-code-input::selection {
+  background: rgb(29 79 145 / 28%);
+}
+
+.json-code-input:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+/* Over 200 KB: no colours, the text field shows its own letters next to the numbers. */
+.json-code.is-plain .json-code-inner {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  width: max-content;
+  min-width: 100%;
+}
+
+.json-code-gutter {
+  margin: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--zap-line);
+  color: var(--zap-muted);
+  font: inherit;
+  text-align: right;
+  user-select: none;
+}
+
+.json-code.is-plain .json-code-input {
+  position: static;
+  height: auto;
+  padding: 0 14px 0 10px;
+  color: var(--zap-ink);
+  white-space: pre;
+  -webkit-text-fill-color: currentcolor;
+}
+
+.json-k {
+  color: var(--json-key);
+  font-weight: 600;
+}
+
+.json-s {
+  color: var(--json-string);
+}
+
+.json-n {
+  color: var(--json-number);
+}
+
+.json-l {
+  color: var(--json-literal);
+  font-weight: 600;
+}
+
+.json-p {
+  color: var(--json-punct);
+}
+
+.json-err {
+  text-decoration: underline wavy var(--zap-danger);
+  text-underline-offset: 3px;
+}
+
+/* ---- State line ---- */
+.json-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 16px;
+  border-top: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.json-status b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--zap-ink);
+}
+
+.json-status b::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--zap-ok);
+  content: '';
+}
+
+.json-status b.is-bad::before {
+  background: var(--zap-danger);
+}
+
+.json-status-right {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+/* ---- Banners over the editor ---- */
+.json-banner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px 10px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  border-left: 4px solid var(--zap-danger);
+  background: var(--json-error-bg);
+  font-size: 14px;
+}
+
+.json-banner-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-width: 16ch;
+}
+
+.json-banner p {
+  margin: 0;
+}
+
+.json-banner .btn-ghost {
+  background: var(--zap-surface);
+}
+
+.json-repaired {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 12px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--zap-tint-green);
+  font-size: 14px;
+}
+
+.json-repaired > div {
+  flex: 1;
+}
+
+.json-repaired ul {
+  margin: 2px 0 0;
+  padding-left: 1.1rem;
+}
+
+.json-repaired + .json-code {
+  margin-top: 10px;
+}
+
+/* ---- Right panel ---- */
+.json-side {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  scrollbar-width: thin;
+}
+
+.json-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 20px;
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.json-side-label {
+  margin: 0;
+  color: var(--zap-muted);
+  font: 700 12px/1.3 var(--zap-font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.json-result-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 15px/1.3 var(--zap-font-body);
+}
+
+.json-result-head::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--zap-danger);
+  content: '';
+}
+
+.json-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.json-field > label,
+.json-field > legend,
+.json-field-head {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.json-field > legend {
+  margin-bottom: 6px;
+}
+
+.json-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.json-hint code {
+  font: 600 12px var(--zap-font-mono);
+}
+
+.json-mono {
+  font-family: var(--zap-font-mono);
+  font-size: 13px;
+}
+
+.json-hint.json-mono {
+  font-size: 12.5px;
+}
+
+.json-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px var(--zap-font-body);
+}
+
+.json-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.json-select select {
+  width: 100%;
+  height: 42px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  appearance: none;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.json-select select:hover {
+  border-color: var(--zap-ink);
+}
+
+.json-select select:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.json-select svg {
+  position: absolute;
+  right: 12px;
+  color: var(--zap-muted);
+  pointer-events: none;
+}
+
+/* A choice among a few: the checked one framed in ink (mock-up, `.seg`). */
+.json-seg {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line);
+}
+
+.json-seg label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  color: var(--zap-ink);
+  font: 600 13px/1.15 var(--zap-font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.json-seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.json-seg label:has(input:checked) {
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.json-seg label:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.json-seg label:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.json-seg.is-stack {
+  grid-auto-flow: row;
+}
+
+.json-seg.is-stack label {
+  justify-content: flex-start;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.json-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.json-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--zap-ink);
+}
+
+.json-button-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.json-button-row .btn {
+  padding: 0 10px;
+}
+
+/* Actions of the chosen item or table, one per line (A12, A13). */
+.json-button-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.json-button-stack .btn {
+  justify-content: flex-start;
+  padding: 0 12px;
+}
+
+.json-pair {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.json-pair .btn {
+  padding: 0 8px;
+  font-size: 13.5px;
+}
+
+.json-pair-arrow {
+  color: var(--zap-muted);
+}
+
+.json-side-section > .btn {
+  align-self: flex-start;
+}
+
+/* ---- Query ---- */
+.json-query {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.json-query label {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.json-query-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--zap-ink);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-mono);
+}
+
+.json-cheat {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.json-cheat td {
+  padding: 6px 0;
+  border-top: 1px solid var(--zap-line);
+  vertical-align: top;
+}
+
+.json-cheat td:first-child {
+  width: 46%;
+  padding-right: 10px;
+  font: 600 12.5px var(--zap-font-mono);
+}
+
+.json-cheat tr:first-child td {
+  border-top: 0;
+}
+
+.json-hint button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zap-ink);
+  font: 600 12.5px var(--zap-font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---- Table ---- */
+.json-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--zap-surface);
+  scrollbar-width: thin;
+}
+
+.json-table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.json-table th,
+.json-table td {
+  max-width: 360px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--zap-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.json-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--zap-surface);
+  box-shadow: inset 0 -1px 0 var(--zap-line-strong);
+  font: 600 12.5px var(--zap-font-mono);
+  white-space: nowrap;
+}
+
+.json-table td {
+  font-family: var(--zap-font-mono);
+  font-size: 13px;
+}
+
+.json-table tbody tr:hover {
+  background: var(--zap-bg);
+}
+
+.json-table-index {
+  width: 1%;
+  color: var(--zap-muted);
+  text-align: right;
+}
+
+.json-table-empty,
+.json-tree-empty {
+  flex: 1;
+  margin: 0;
+  padding: 24px;
+  background: var(--zap-surface);
+  color: var(--zap-muted);
+  font-size: 15px;
+}
+
+/* ---- Tree ---- */
+.json-tree-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+  font-size: 13px;
+}
+
+.json-tree-head > span {
+  flex: 1;
+  color: var(--zap-muted);
+  font-weight: 600;
+}
+
+/* The path of the table shown, where the tree has its buttons (A12). */
+.json-tree-head > .json-table-label {
+  flex: none;
+}
+
+.json-table-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--zap-ink);
+  font: 600 13px var(--zap-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.json-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 600 13px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.json-text-button:hover {
+  background: var(--zap-tint);
+}
+
+.json-tree {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 8px;
+  overflow-y: auto;
+  background: var(--zap-surface);
+  font: 400 13.5px/1 var(--zap-font-mono);
+  scrollbar-width: thin;
+}
+
+.json-tree:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.json-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding-right: 10px;
+  overflow: hidden;
+  border-radius: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.json-node:hover {
+  background: var(--zap-bg);
+}
+
+.json-node.is-selected {
+  background: var(--zap-tint);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.json-node-more {
+  cursor: default;
+}
+
+.json-node-more .json-text-button {
+  min-height: 24px;
+}
+
+.json-twisty {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--zap-muted);
+}
+
+.json-twisty.is-leaf {
+  visibility: hidden;
+}
+
+.json-idx {
+  color: var(--zap-muted);
+}
+
+.json-node-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.json-node-meta {
+  color: var(--zap-muted);
+  font: 500 12px var(--zap-font-body);
+}
+
+.json-path-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-bg);
+  font: 600 13.5px var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.json-path-box code {
+  flex: 1;
+  min-width: 0;
+}
+
+.json-path-box .icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+.json-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.json-kv dt {
+  color: var(--zap-muted);
+}
+
+.json-kv dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Schema ---- */
+.json-schema-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.json-schema-error {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line);
+  border-left: 4px solid var(--zap-danger);
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.json-schema-error code {
+  font: 600 12.5px var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.json-schema-error button {
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 600 12.5px var(--zap-font-body);
+  cursor: pointer;
+}
+
+/* ---- Help under the tool ---- */
+.json-help {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 32px;
+}
+
+.json-help .tool-help > .btn {
+  margin-bottom: 0.5rem;
+}
+
+.json-drawer[hidden] {
+  display: none;
+}
+
+/* A phone (the same width as useNarrow): the view in a list, settings in a drawer. */
+@media (max-width: 719px) {
+  .json-tool.has-bottom,
+  .json-tool:has(.json-bottom) {
+    padding-bottom: 68px;
+  }
+
+  .json-bar {
+    gap: 6px;
+    min-height: 56px;
+    padding: 8px 12px;
+  }
+
+  .json-view-select + .json-spacer {
+    display: none;
+  }
+
+  .json-view-select {
+    flex: 1;
+  }
+
+  .json-view-select select {
+    height: 44px;
+    font-size: 14.5px;
+  }
+
+  .json-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .json-pane {
+    border-right: 0;
+  }
+
+  .json-pane + .json-pane {
+    border-top: 1px solid var(--zap-line);
+  }
+
+  .json-line {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .json-line > i {
+    padding-right: 8px;
+  }
+
+  .json-line > span {
+    padding: 0 12px 0 8px;
+  }
+
+  .json-code {
+    font-size: 13px;
+  }
+
+  .json-code-input {
+    padding: 10px 12px 10px 43px;
+  }
+
+  .json-status {
+    padding: 0 12px;
+  }
+
+  .json-query {
+    padding: 10px 12px;
+  }
+
+  .json-drawer {
+    position: fixed;
+    right: 0;
+    bottom: 68px;
+    left: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    height: min(420px, 60dvh);
+    overflow: hidden;
+    border-radius: 22px 22px 0 0;
+    background: var(--zap-surface);
+    box-shadow: 0 -10px 30px rgb(28 26 20 / 16%);
+  }
+
+  .json-drawer-handle {
+    flex: none;
+    align-self: center;
+    width: 44px;
+    height: 5px;
+    margin: 8px 0 2px;
+    border-radius: 999px;
+    background: var(--zap-line-strong);
+  }
+
+  .json-drawer-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 0 18px;
+    border-bottom: 1px solid var(--zap-line);
+  }
+
+  .json-drawer-head h2 {
+    margin: 0;
+    font: 700 16px/1.2 var(--zap-font-body);
+  }
+
+  .json-drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .json-drawer .json-side-section {
+    padding: 14px 18px 18px;
+  }
+
+  .json-bottom {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 13;
+    display: flex;
+    gap: 8px;
+    height: 68px;
+    padding: 10px 12px 14px;
+    border-top: 1px solid var(--zap-line);
+    background: var(--zap-surface);
+  }
+
+  .json-bottom > .btn {
+    flex: 1;
+    padding: 0 12px;
+  }
+
+  /* The fixed bar must not hide the end of the page. */
+  .json-tool:has(.json-bottom) + .json-help {
+    padding-bottom: 92px;
+  }
+
+  .json-help {
+    padding: 16px 16px 24px;
+  }
+
+  /* 44 px to touch (WCAG 2.5.8, mock-up's mobile screen). */
+  .json-seg label,
+  .json-tool .btn-small,
+  .json-check,
+  .json-hint button,
+  .json-text-button,
+  .json-node-more .json-text-button {
+    min-height: 44px;
+  }
+
+  .json-node,
+  .json-select select {
+    height: 44px;
+  }
+}

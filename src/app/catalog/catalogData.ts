@@ -397,7 +397,8 @@ export const catalog = new Catalog([
           fr: 'Formater, valider, trier et parcourir un JSON.',
         }, // provisional
         'braces',
-        'json-studio json-formatter json-minifier json-validator json-viewer json-sort-keys json-flatten json-unflatten json-escape json-unescape json-path json-schema json-to-typescript',
+        'json-studio json-formatter json-minifier json-validator json-viewer json-sort-keys json-flatten json-unflatten json-escape json-unescape json-path json-schema json-to-typescript json-schema-to-example json-schema-validate jsonpath interface',
+        '/data/json',
       ),
       tool(
         'csv-workshop',

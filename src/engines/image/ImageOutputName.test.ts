@@ -33,7 +33,7 @@ describe('ImageOutputName.for', () => {
   });
 
   it('removes the characters that reverse the reading direction', () => {
-    expect(ImageOutputName.for('photo‮gnp.exe.jpg', 'png', '')).toBe('photognp.exe.png');
-    expect(ImageOutputName.for('a‏b⁦c⁩.png', 'png', '')).toBe('abc.png');
+    expect(ImageOutputName.for('photo\u202egnp.exe.jpg', 'png', '')).toBe('photognp.exe.png');
+    expect(ImageOutputName.for('a\u200fb\u2066c\u2069.png', 'png', '')).toBe('abc.png');
   });
 });

@@ -8,7 +8,7 @@ export interface SvgHeader {
   readonly size: ImageSize;
 }
 
-const BOM = '﻿';
+const BOM = '\ufeff';
 /** Prolog an SVG may start with: spaces, an XML declaration, comments, a DOCTYPE. */
 const PROLOG = /^(?:\s+|<\?xml[^>]*\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)*/i;
 const ROOT = /^<svg(?=[\s/>])/;

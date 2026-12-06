@@ -6,7 +6,7 @@ describe('SvgSignature.looksLikeSvg', () => {
   it.each([
     ['a bare root', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
     ['an XML prolog', '<?xml version="1.0"?>\n<svg></svg>'],
-    ['a byte order mark and spaces', '﻿  \n<svg/>'],
+    ['a byte order mark and spaces', '\ufeff  \n<svg/>'],
     ['a comment first', '<!-- drawn by hand --><svg></svg>'],
     ['a DOCTYPE, refused later but still an SVG', '<!DOCTYPE svg><svg></svg>'],
   ])('recognises an SVG with %s', (_, text) => {

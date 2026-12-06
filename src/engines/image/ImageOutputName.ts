@@ -6,8 +6,8 @@ const FALLBACK = 'image';
 // Characters Windows refuses in file names, plus control characters.
 // eslint-disable-next-line no-control-regex -- control characters are exactly what we replace
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
-// Direction marks and overrides: "photo‮gnp.exe" would read "photoexe.png" on screen.
-const BIDI = /[؜‎‏‪-‮⁦-⁩]/g;
+// Direction marks and overrides: "photo\u202egnp.exe" would read "photoexe.png" on screen.
+const BIDI = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 // Names Windows keeps for devices, before the first dot: "CON.png" cannot be created there.
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 

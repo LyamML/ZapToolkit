@@ -213,10 +213,20 @@ describe('HomePage', () => {
       renderHome();
       const quick = screen.getByRole('region', { name: 'Quick access' });
 
-      expect(within(quick).getByText('JSON workshop').parentElement).toHaveTextContent(
-        'JSON workshopcoming soon',
+      expect(within(quick).getByText('CSV workshop').parentElement).toHaveTextContent(
+        'CSV workshopcoming soon',
       );
-      expect(within(quick).queryByRole('link', { name: /JSON workshop/ })).not.toBeInTheDocument();
+      expect(within(quick).queryByRole('link', { name: /CSV workshop/ })).not.toBeInTheDocument();
+    });
+
+    it('leads to the JSON workshop, now built', () => {
+      renderHome();
+      const quick = screen.getByRole('region', { name: 'Quick access' });
+
+      expect(within(quick).getByRole('link', { name: /JSON workshop/ })).toHaveAttribute(
+        'href',
+        '/data/json',
+      );
     });
 
     it('leads to the QR codes tool, now built', () => {

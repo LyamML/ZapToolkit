@@ -31,6 +31,10 @@ function looksLikeImage(file: File): boolean {
   return file.type.startsWith('image/') || IMAGE_EXTENSION.test(file.name);
 }
 
+function looksLikeJson(file: File): boolean {
+  return file.type === 'application/json' || file.name.toLowerCase().endsWith('.json');
+}
+
 /** The tool that opens these files, when there is one yet. */
 export function toolPathFor(files: readonly File[]): string | undefined {
   if (files.length === 0) {
@@ -41,6 +45,9 @@ export function toolPathFor(files: readonly File[]): string | undefined {
   }
   if (files.every(looksLikeImage)) {
     return '/images/optimize';
+  }
+  if (files.every(looksLikeJson)) {
+    return '/data/json';
   }
   return undefined;
 }
