@@ -3,6 +3,13 @@ import type { Point, Rect } from '../../engines/pdf/content/Geometry';
 /** A pdf.js viewport transform: PDF user space to CSS pixels of the drawn page. */
 export type ViewTransform = readonly [number, number, number, number, number, number];
 
+/** The matrix of a pdf.js viewport as a transform; a malformed one is the identity. */
+export function viewTransformOf(values: readonly number[]): ViewTransform {
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] =
+    values.length === 6 && values.every(Number.isFinite) ? values : [];
+  return [a, b, c, d, e, f];
+}
+
 export function toScreen(transform: ViewTransform, point: Point): Point {
   const [a, b, c, d, e, f] = transform;
   return { x: a * point.x + c * point.y + e, y: b * point.x + d * point.y + f };

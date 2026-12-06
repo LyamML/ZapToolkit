@@ -7,7 +7,7 @@ import {
 } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-import type { ViewTransform } from './geometry';
+import { viewTransformOf, type ViewTransform } from './geometry';
 
 /** Size of a page at 100 %, in CSS pixels, as pdf.js shows it (crop box and rotation). */
 export interface PageFrame {
@@ -76,12 +76,12 @@ export class PdfJsView implements PdfView {
     const task = proxy.render({ canvas, viewport: drawn });
     this.drawing.set(canvas, task);
     await task.promise;
-    return viewport.transform as unknown as ViewTransform;
+    return viewTransformOf(viewport.transform);
   }
 
   async transform(page: number, scale: number): Promise<ViewTransform> {
     const proxy = await this.page(page);
-    return proxy.getViewport({ scale }).transform as unknown as ViewTransform;
+    return viewTransformOf(proxy.getViewport({ scale }).transform);
   }
 
   close(): void {

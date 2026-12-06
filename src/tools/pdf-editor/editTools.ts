@@ -7,8 +7,8 @@ import { moveRect, rectBetween } from './geometry';
 /** The CSS fonts that stand for a PDF font on screen; the saved file has the real one. */
 export const SCREEN_FAMILIES = {
   sans: '"Zap Liberation Sans", Arial, Helvetica, sans-serif',
-  serif: '"Times New Roman", Times, serif',
-  mono: '"Courier New", Courier, monospace',
+  serif: '"Zap Liberation Serif", "Times New Roman", Times, serif',
+  mono: '"Zap Liberation Mono", "Courier New", Courier, monospace',
 } as const;
 
 /** Average width of a character, as a share of the size: enough to box a text on screen. */
@@ -188,4 +188,101 @@ export function isFilled(value: FieldValue): boolean {
     : typeof value === 'string'
       ? value !== ''
       : value.length > 0;
+}
+
+/**
+ * Whether a replacing text, `width` points wide, runs over the next word of its line (A4).
+ * The text is not cut: the panel only says so.
+ */
+export function overflowsNext(
+  words: readonly EditorWord[],
+  chosen: readonly EditorWord[],
+  width: number,
+): boolean {
+  const first = chosen[0];
+  if (first === undefined) {
+    return false;
+  }
+  const ids = new Set(chosen.map((word) => word.id));
+  const end = Math.max(...chosen.map((word) => word.box.x1));
+  const next = lineOf(words, first)
+    .filter((word) => !ids.has(word.id) && word.box.x0 >= end - 0.5)
+    .reduce<EditorWord | undefined>(
+      (best, word) => (best === undefined || word.box.x0 < best.box.x0 ? word : best),
+      undefined,
+    );
+  return next !== undefined && first.origin.x + width > next.box.x0 + 0.5;
+}
+
+/** Width of a text on screen in points, from the canvas when it can measure, else a guess. */
+export function textWidth(text: string, size: number, cssFamily: string, bold: boolean): number {
+  const context =
+    typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (context === null) {
+    return text.length * size * CHAR_WIDTH;
+  }
+  context.font = `${bold ? '700 ' : ''}${String(size)}px ${cssFamily}`;
+  return context.measureText(text).width;
+}
+
+/** The word before or after another in reading order (keyboard walk of "Replace text"). */
+export function wordStep(
+  words: readonly EditorWord[],
+  current: EditorWord | undefined,
+  by: 1 | -1,
+): EditorWord | undefined {
+  if (words.length === 0) {
+    return undefined;
+  }
+  const index = current === undefined ? -1 : words.findIndex((word) => word.id === current.id);
+  if (index < 0) {
+    return by === 1 ? words[0] : words[words.length - 1];
+  }
+  return words[(index + by + words.length) % words.length];
+}
+
+/** A rectangle of a given size in the middle of a page (an object placed with Enter). */
+export function centredRect(
+  pageWidth: number,
+  pageHeight: number,
+  width: number,
+  height: number,
+): Rect {
+  const x0 = (pageWidth - width) / 2;
+  const y0 = (pageHeight - height) / 2;
+  return { x0, y0, x1: x0 + width, y1: y0 + height };
+}
+
+/** Objects can be resized from their bottom-right corner: text, image, signature. */
+export function isResizable(edit: Edit): boolean {
+  return edit.kind === 'text' || edit.kind === 'image';
+}
+
+/**
+ * Moves the bottom-right corner of an object by (dx, dy) points (y up, as in the PDF). An
+ * image keeps its proportions when asked; a text changes its size in proportion of the width.
+ */
+export function resizeEdit(edit: Edit, dx: number, dy: number, keepRatio = true): Edit {
+  if (edit.kind === 'image') {
+    const width = edit.rect.x1 - edit.rect.x0;
+    const height = edit.rect.y1 - edit.rect.y0;
+    const nextWidth = Math.max(4, width + dx);
+    const nextHeight = keepRatio ? (nextWidth * height) / width : Math.max(4, height - dy);
+    return {
+      ...edit,
+      rect: {
+        x0: edit.rect.x0,
+        y0: edit.rect.y1 - nextHeight,
+        x1: edit.rect.x0 + nextWidth,
+        y1: edit.rect.y1,
+      },
+    };
+  }
+  if (edit.kind === 'text') {
+    const box = textBox(edit.text, edit.origin, edit.style.size);
+    const width = Math.max(1, box.x1 - box.x0);
+    const size = Math.min(144, Math.max(4, (edit.style.size * (width + dx)) / width));
+    return { ...edit, style: { ...edit.style, size: Math.round(size * 2) / 2 } };
+  }
+  return edit;
 }

@@ -8,6 +8,7 @@ import {
   svgMatrix,
   toPdf,
   toScreen,
+  viewTransformOf,
   type ViewTransform,
 } from './geometry';
 
@@ -55,5 +56,11 @@ describe('page geometry', () => {
     expect(colourOfHex('#1C1A14')).toEqual([28 / 255, 26 / 255, 20 / 255]);
     expect(colourOfHex('nope')).toEqual([0, 0, 0]);
     expect(millimetres(595)).toBe(210);
+  });
+
+  it('reads the matrix of a viewport, the identity when malformed', () => {
+    expect(viewTransformOf([2, 0, 0, -2, 0, 800])).toEqual([2, 0, 0, -2, 0, 800]);
+    expect(viewTransformOf([1, 2])).toEqual([1, 0, 0, 1, 0, 0]);
+    expect(viewTransformOf([1, 0, 0, 1, Number.NaN, 0])).toEqual([1, 0, 0, 1, 0, 0]);
   });
 });

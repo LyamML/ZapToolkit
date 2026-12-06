@@ -2,17 +2,23 @@ import type { AnnotationEdit, TextEdit } from '../../engines/pdf/edit/EditPlan';
 import type { EditorWord } from '../../engines/pdf/edit/PdfEditorDocument';
 import {
   boundsOf,
+  centredRect,
   defaultFont,
   dragRect,
   editAt,
   fontOfValue,
   fontValue,
   isFilled,
+  isResizable,
   lineOf,
   moveEdit,
+  overflowsNext,
   quadsUnder,
+  resizeEdit,
   screenFont,
+  textWidth,
   wordAt,
+  wordStep,
 } from './editTools';
 
 function word(id: string, x0: number, lineId: string, y0 = 100): EditorWord {
@@ -175,5 +181,56 @@ describe('edit tools', () => {
       isFilled([]),
       isFilled(['x']),
     ]).toEqual([false, true, true, false, false, true]);
+  });
+});
+
+describe('keyboard and sizes', () => {
+  it('says when a new text runs over the next word of its line (A4)', () => {
+    const [a, b] = WORDS;
+    if (a === undefined || b === undefined) {
+      throw new Error('words');
+    }
+    expect(overflowsNext(WORDS, [a], 25)).toBe(false);
+    expect(overflowsNext(WORDS, [a], 40)).toBe(true);
+    // The last word of its line has nothing to run over.
+    expect(overflowsNext(WORDS, [b], 400)).toBe(false);
+    expect(overflowsNext(WORDS, [], 400)).toBe(false);
+  });
+
+  it('measures a text, with a guess where the canvas cannot', () => {
+    expect(textWidth('abcd', 10, 'Arial', false)).toBeGreaterThan(0);
+  });
+
+  it('walks the words in reading order, both ways, round the page', () => {
+    expect(wordStep(WORDS, undefined, 1)?.id).toBe('a');
+    expect(wordStep(WORDS, undefined, -1)?.id).toBe('c');
+    expect(wordStep(WORDS, WORDS[2], 1)?.id).toBe('a');
+    expect(wordStep(WORDS, WORDS[0], -1)?.id).toBe('c');
+    expect(wordStep([], undefined, 1)).toBeUndefined();
+  });
+
+  it('centres a box on the page', () => {
+    expect(centredRect(200, 100, 50, 20)).toEqual({ x0: 75, y0: 40, x1: 125, y1: 60 });
+  });
+
+  it('resizes an image from its corner, in proportion or not, and a text by its size', () => {
+    const image = {
+      kind: 'image',
+      id: 'im',
+      page: 0,
+      rect: { x0: 0, y0: 0, x1: 100, y1: 50 },
+      format: 'png',
+      bytes: new Uint8Array(),
+      rotation: 0,
+      opacity: 1,
+      signature: false,
+    } as const;
+    expect(isResizable(image)).toBe(true);
+    expect(resizeEdit(image, 100, 0)).toMatchObject({ rect: { x0: 0, x1: 200, y0: -50, y1: 50 } });
+    expect(resizeEdit(image, 0, -30, false)).toMatchObject({ rect: { y0: -30, y1: 50 } });
+    const bigger = resizeEdit(TEXT, 11, 0);
+    expect(bigger.kind === 'text' && bigger.style.size).toBe(20);
+    expect(isResizable(INK)).toBe(false);
+    expect(resizeEdit(INK, 10, 10)).toBe(INK);
   });
 });
