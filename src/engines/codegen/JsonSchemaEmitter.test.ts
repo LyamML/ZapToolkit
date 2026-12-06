@@ -143,11 +143,11 @@ describe('JsonSchemaEmitter', () => {
     });
   });
 
-  it('escapes every character outside printable ASCII', () => {
+  it('escapes hidden characters and keeps accents readable, as before lot 1', () => {
     const model = new TypeInferrer().infer(sampleOf('{"caf\u00e9\u202e": 1}'), 'Root');
     const text = new JsonSchemaEmitter().emit(model);
-    expect(text).toContain('"caf\\u00e9\\u202e": {');
-    expect(text).toMatch(/^[\n\x20-\x7e]*$/);
+    expect(text).toContain('"caf\u00e9\\u202e": {');
+    expect(text).not.toMatch(/[\u202e]/);
   });
 
   it('gives one file named after the root', () => {

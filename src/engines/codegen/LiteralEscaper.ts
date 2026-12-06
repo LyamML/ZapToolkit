@@ -18,24 +18,55 @@ const WIDE_ESCAPES: ReadonlySet<LiteralLanguage> = new Set(['python', 'go']);
 
 const REPLACEMENT = 0xfffd;
 
-function hex(code: number, digits: number): string {
-  return code.toString(16).padStart(digits, '0');
+/**
+ * Characters that never reach generated code as they are: controls, format characters
+ * (bidi marks, zero-width ones), line and paragraph separators, spaces other than the
+ * plain one, half surrogates, private or unassigned code points, and the letters and
+ * selectors that draw nothing (Hangul fillers, variation selectors). Seen or not, they
+ * could hide code ("Trojan Source"); accents and other visible letters stay readable.
+ */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
+
+/** Letters and marks that draw nothing, as code point ranges (combining ones among them). */
+const BLANK_RANGES: readonly (readonly [number, number])[] = [
+  [0x034f, 0x034f],
+  [0x115f, 0x1160],
+  [0x17b4, 0x17b5],
+  [0x180b, 0x180f],
+  [0x3164, 0x3164],
+  [0xfe00, 0xfe0f],
+  [0xffa0, 0xffa0],
+  [0xe0100, 0xe01ef],
+];
+
+/** Everything but the hidden characters stays as it is, the plain space included. */
+function isHidden(char: string): boolean {
+  if (char === ' ') return false;
+  const code = char.codePointAt(0) ?? 0;
+  return HIDDEN.test(char) || BLANK_RANGES.some(([start, end]) => code >= start && code <= end);
 }
 
-function isPrintableAscii(code: number): boolean {
-  return code >= 0x20 && code <= 0x7e;
+function hex(code: number, digits: number): string {
+  return code.toString(16).padStart(digits, '0');
 }
 
 function isLoneSurrogate(code: number): boolean {
   return code >= 0xd800 && code <= 0xdfff;
 }
 
+/** `\uXXXX` for each UTF-16 half of a character. */
+function utf16Escape(char: string): string {
+  return char
+    .split('')
+    .map((half) => `\\u${hex(half.charCodeAt(0), 4)}`)
+    .join('');
+}
+
 /**
- * The inside of a string literal, without its quotes: printable ASCII stays, `"` and `\`
- * (and `$` in Kotlin) get a backslash, line breaks and tabs their usual escape, and every
- * other character, controls, bidi marks, invisible ones and all non-ASCII letters, is
- * written as a `\u` escape. A key of the data can never close the literal, start a new
- * line or hide code (spec § 5, "Trojan Source").
+ * The inside of a string literal, without its quotes: `"` and `\` (and `$` in Kotlin) get
+ * a backslash, line breaks and tabs their usual escape, hidden characters a `\u` escape;
+ * the rest, accents included, stays as it is. A key of the data can never close the
+ * literal, start a new line or hide code (spec § 5, "Trojan Source").
  */
 export function escapeLiteral(text: string, language: LiteralLanguage): string {
   const backslashed = BACKSLASHED[language];
@@ -48,15 +79,10 @@ export function escapeLiteral(text: string, language: LiteralLanguage): string {
       out += named;
     } else if (backslashed.has(char)) {
       out += `\\${char}`;
-    } else if (isPrintableAscii(code)) {
+    } else if (!isHidden(char)) {
       out += char;
     } else if (code > 0xffff) {
-      out += wide
-        ? `\\U${hex(code, 8)}`
-        : char
-            .split('')
-            .map((half) => `\\u${hex(half.charCodeAt(0), 4)}`)
-            .join('');
+      out += wide ? `\\U${hex(code, 8)}` : utf16Escape(char);
     } else {
       // Go has no escape for half a surrogate pair: it becomes the replacement character.
       const safe = language === 'go' && isLoneSurrogate(code) ? REPLACEMENT : code;
@@ -71,19 +97,40 @@ export function quote(text: string, language: LiteralLanguage): string {
   return `"${escapeLiteral(text, language)}"`;
 }
 
-/**
- * A Go struct tag for a JSON name: `` `json:"name,omitempty"` ``. The tag is a raw string,
- * so a backquote of the name is written as the escape \u0060, which the tag's own unquoting reads back.
- */
-export function goJsonTag(name: string, omitEmpty: boolean): string {
-  const inner = escapeLiteral(name, 'go').replaceAll('`', '\\u0060');
-  return `\`json:"${inner}${omitEmpty ? ',omitempty' : ''}"\``;
+/** The marks `encoding/json` accepts in a tag name besides letters and digits (`isValidTag`). */
+const GO_TAG_MARKS = '!#$%&()*+-./:;<=>?@[]^_{|}~ ';
+
+/** `isValidTag` of Go's encoding/json, minus the letters that draw nothing. */
+function isGoTagName(name: string): boolean {
+  if (name === '') return false;
+  for (const char of name) {
+    if (GO_TAG_MARKS.includes(char)) continue;
+    if (!/^[\p{L}\p{Nd}]$/u.test(char) || isHidden(char)) return false;
+  }
+  return true;
 }
 
 /**
- * JSON text with every character outside printable ASCII escaped. In JSON such characters
- * only ever appear inside strings, where `\uXXXX` means the same thing.
+ * A Go struct tag for a JSON name: `` `json:"name,omitempty"` ``. The name `-` is written
+ * `-,`, since `json:"-"` would leave the field out. A name `encoding/json` cannot read from
+ * a tag (empty, or with a comma, a quote, a backslash, a control or hidden character) gets
+ * no tag: `undefined`, and the emitter says so in a comment.
  */
-export function asciiJson(json: string): string {
-  return json.replace(/[^\n\x20-\x7e]/g, (char) => `\\u${hex(char.charCodeAt(0), 4)}`);
+export function goJsonTag(name: string, omitEmpty: boolean): string | undefined {
+  const flags = omitEmpty ? ',omitempty' : '';
+  if (name === '-') return `\`json:"-,${flags.slice(1)}"\``;
+  if (!isGoTagName(name)) return undefined;
+  return `\`json:"${name}${flags}"\``;
+}
+
+/**
+ * JSON text with its hidden characters escaped (`\uXXXX`); accents stay readable. In JSON
+ * such characters only ever appear inside strings, where the escape means the same thing.
+ */
+export function safeJson(json: string): string {
+  let out = '';
+  for (const char of json) {
+    out += char !== '\n' && isHidden(char) ? utf16Escape(char) : char;
+  }
+  return out;
 }

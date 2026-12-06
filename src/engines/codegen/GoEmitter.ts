@@ -20,9 +20,13 @@ export const GO_DEFAULTS: GoOptions = { packageName: 'main', omitEmpty: true, po
 interface GoField {
   readonly name: string;
   readonly type: string;
+  /** Empty for a key no json tag can hold. */
   readonly tag: string;
   readonly note: string | undefined;
 }
+
+/** The fixed comment of a field whose key cannot be a json tag (always in English). */
+export const NO_GO_TAG = 'This key cannot be written as a Go json tag.';
 
 /**
  * Go structs from a type model, with a `json` tag on every field and the columns lined up
@@ -68,11 +72,14 @@ class GoWriter {
     const namer = new MemberNamer('pascal', RESERVED_MEMBERS.go);
     const fields: GoField[] = shape.fields.map((field) => {
       const { type, nullable } = splitNull(field.type);
+      const tag = goJsonTag(field.key, field.optional && this.options.omitEmpty);
+      const notes = [tag === undefined ? NO_GO_TAG : undefined, typeNote(field.type)];
+      const note = notes.filter((text) => text !== undefined).join(' ');
       return {
         name: namer.name(field.key),
         type: this.typeText(type, nullable),
-        tag: goJsonTag(field.key, field.optional && this.options.omitEmpty),
-        note: typeNote(field.type),
+        tag: tag ?? '',
+        note: note === '' ? undefined : note,
       };
     });
     if (fields.length === 0) return `type ${shape.name} struct{}\n`;
@@ -135,8 +142,9 @@ function aligned(fields: readonly GoField[]): string[] {
     start = end;
   }
   return fields.map((field, index) => {
-    const head = `\t${field.name.padEnd(nameWidth)} ${field.type.padEnd(typeWidth)} `;
-    if (field.note === undefined) return `${head}${field.tag}`;
-    return `${head}${field.tag.padEnd(tagWidths[index] ?? 0)} // ${field.note}`;
+    const head = `\t${field.name.padEnd(nameWidth)} ${field.type.padEnd(typeWidth)}`;
+    if (field.note === undefined) return `${head} ${field.tag}`;
+    const tag = field.tag.padEnd(tagWidths[index] ?? 0);
+    return `${head}${tag === '' ? '' : ` ${tag}`} // ${field.note}`;
   });
 }

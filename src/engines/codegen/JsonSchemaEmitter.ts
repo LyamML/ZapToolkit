@@ -1,5 +1,5 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
-import { asciiJson } from './LiteralEscaper';
+import { safeJson } from './LiteralEscaper';
 import { RESERVED_NAMES } from './NameResolver';
 import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
 import { dependencyOrder } from './TypeWalk';
@@ -27,7 +27,7 @@ function object(): SchemaObject {
  * `additionalProperties` for dictionaries, and `format` when every value has it (spec 2.5).
  * Objects are written in place, so the schema reads from top to bottom; a model whose
  * shapes refer to themselves (read from code, lot 2) puts every shape in `$defs` instead.
- * Characters outside printable ASCII are escaped: no invisible or bidi character in the text.
+ * Hidden characters are escaped (no invisible or bidi character in the text); accents stay.
  */
 export class JsonSchemaEmitter implements CodeEmitter<JsonSchemaOptions> {
   readonly language = 'json-schema';
@@ -54,7 +54,7 @@ export class JsonSchemaEmitter implements CodeEmitter<JsonSchemaOptions> {
       }
       schema['$defs'] = defs;
     }
-    return `${asciiJson(JSON.stringify(schema, null, 2))}\n`;
+    return `${safeJson(JSON.stringify(schema, null, 2))}\n`;
   }
 }
 

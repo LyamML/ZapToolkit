@@ -125,9 +125,18 @@ type Root struct {
     const names = lines.map((line) => line.trim().split(' ')[0] ?? '');
     for (const name of names) expect(name).toMatch(/^[A-Z][A-Za-z0-9_]*$/);
     expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length);
-    for (const line of lines) expect(line).toMatch(/ `json:"[^`]*"`$/);
-    expect(code).toContain('`json:"\\u0060"`');
-    expect(code).toContain('`json:"\\""`');
-    expect(code).toContain('`json:"a\\u202eb"`');
+    // A quote, a backslash, a line break, a hidden character, a backquote or no key at all:
+    // encoding/json cannot read them from a tag, a fixed comment says so instead.
+    const untagged = lines.filter((line) => !line.includes('`json:'));
+    expect(untagged).toHaveLength(10);
+    for (const line of untagged) {
+      expect(line).toMatch(/ \/\/ This key cannot be written as a Go json tag\.$/);
+    }
+    expect(code).toContain('`json:"*/"`');
+    expect(code).toContain('`json:"${x}"`');
+  });
+
+  it('writes the key "-" so that encoding/json does not skip the field', () => {
+    expect(emit('{"-": 1}')).toContain('`json:"-,"`');
   });
 });

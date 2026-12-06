@@ -103,4 +103,10 @@ export interface RootItem {
     ]);
     expect(emitter.naming().reserved.has('Promise')).toBe(true);
   });
+
+  it('keeps accented keys readable, and escapes hidden characters', () => {
+    const code = emit('{"donn\u00e9es": 1, "a\\u202eb": 2}');
+    expect(code).toContain('  "donn\u00e9es": number;');
+    expect(code).toContain('  "a\\u202eb": number;');
+  });
 });
