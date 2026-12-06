@@ -31,8 +31,8 @@ export const CONVERTER_ALIASES = [
     path: '/developer/convert',
     title: { en: 'Type converter', fr: 'Convertisseur de types' },
     description: {
-      en: 'Turn a JSON sample into the types of your language.',
-      fr: 'Change un exemple JSON en types de ton langage.',
+      en: 'Turn a JSON sample, Java or TypeScript into the types of another language.',
+      fr: 'Change un exemple JSON, du Java ou du TypeScript en types d’un autre langage.',
     },
     preset: 'java',
   },

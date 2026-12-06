@@ -3,6 +3,7 @@ import { Catalog } from './Catalog';
 import { catalog } from './catalogData';
 import { pdfCategory } from './testing';
 import { ToolSearch } from './ToolSearch';
+import { toolRegistry } from '../../tools';
 
 const text = {
   id: 'text',
@@ -123,6 +124,19 @@ describe('ToolSearch', () => {
       ]);
       expect(names(site, 'json schema', 'en')[0]).toBe('JSON workshop');
       expect(names(site, 'json to json schema', 'en')).toContain('Type converter');
+    });
+
+    it('reaches a tool by the title of one of its pages, in both languages', () => {
+      const titled = new ToolSearch(catalog, toolRegistry.titlesOf);
+      expect(names(titled, 'JSON en Java')).toEqual(['Convertisseur de types']);
+      expect(names(titled, 'Java en TypeScript')).toEqual(['Convertisseur de types']);
+      expect(names(titled, 'TypeScript to JSON example', 'en')).toContain('Type converter');
+    });
+
+    it('reaches the type converter from a pair read from code', () => {
+      expect(names(site, 'java-to-json', 'en')).toEqual(['Type converter']);
+      expect(names(site, 'java-to-typescript', 'en')).toEqual(['Type converter']);
+      expect(names(site, 'typescript-to-zod', 'en')).toEqual(['Type converter']);
     });
 
     it('reaches the type converter from a language pair', () => {

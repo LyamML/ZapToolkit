@@ -23,13 +23,22 @@ function allLanguages(text: LocalText): string {
 export class ToolSearch {
   private readonly index: readonly IndexedEntry[];
 
-  constructor(catalog: Catalog) {
+  /**
+   * `titlesOf` gives the titles of a built tool's pages ("JSON en Java"): found as its
+   * other names are.
+   */
+  constructor(catalog: Catalog, titlesOf: (toolId: string) => readonly LocalText[] = () => []) {
     this.index = catalog.categories.flatMap((category) =>
       category.tools.map((tool) => ({
         entry: { tool, category },
         name: fold(allLanguages(tool.name)),
         text: fold(
-          [allLanguages(category.name), allLanguages(tool.name), ...tool.aliases].join(' '),
+          [
+            allLanguages(category.name),
+            allLanguages(tool.name),
+            ...tool.aliases,
+            ...titlesOf(tool.id).map(allLanguages),
+          ].join(' '),
         ),
       })),
     );
