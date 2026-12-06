@@ -7,8 +7,13 @@ const host = new CodegenWorkerHost();
 
 self.addEventListener('message', (event: MessageEvent<CodegenRequest>) => {
   const request = event.data;
-  // Everything the converter needs is in this file: the time limit starts now.
+  // The time limit starts once the grammar is loaded, the first time a language is read.
   const started: WorkerStarted = { id: request.id, kind: 'started' };
-  self.postMessage(started);
-  self.postMessage(host.handle(request));
+  void host
+    .handle(request, () => {
+      self.postMessage(started);
+    })
+    .then((response) => {
+      self.postMessage(response);
+    });
 });

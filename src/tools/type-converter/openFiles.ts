@@ -1,10 +1,11 @@
+import type { SourceLanguage } from '../../engines/codegen/read/SourceDetector';
 import { CODEGEN_LIMITS } from '../../engines/codegen/TypeConverter';
 import { readJsonFile } from '../json-workshop/readJsonFile';
 import type { ConverterFailure } from './TypeConverterSession';
 
 /** What opening files changes in the converter. */
 interface OpenTarget {
-  replaceText(text: string): void;
+  replaceText(text: string, source?: SourceLanguage): void;
   showNotice(notice: ConverterFailure | undefined): void;
 }
 
@@ -28,6 +29,24 @@ export async function openConverterFiles(
     );
     return;
   }
-  target.replaceText(read.text);
+  target.replaceText(read.text, sourceOfName(first.name));
   if (files.length > 1) target.showNotice({ code: 'first-only' });
+}
+
+/** The language a file's extension says: a `.json` stays a JSON while it is being fixed. */
+export function sourceOfName(name: string): SourceLanguage | undefined {
+  const extension = /\.([A-Za-z]+)$/.exec(name)?.[1]?.toLowerCase();
+  switch (extension) {
+    case 'json':
+      return 'json';
+    case 'java':
+      return 'java';
+    case 'ts':
+    case 'tsx':
+    case 'mts':
+    case 'cts':
+      return 'typescript';
+    default:
+      return undefined;
+  }
 }

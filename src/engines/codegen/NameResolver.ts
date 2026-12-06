@@ -132,9 +132,17 @@ export const RESERVED_NAMES: Readonly<Record<NamingLanguage, ReadonlySet<string>
   ),
   python: wordSet(
     'BaseModel Field Optional List Dict Any Union TypedDict NotRequired UUID Enum',
+    // Built-in types and functions a class of that name would hide.
+    'str int float bool list dict set frozenset tuple bytes bytearray object type complex ' +
+      'range len print id date datetime Decimal field dataclass',
     PYTHON_KEYWORDS,
   ),
-  go: wordSet(GO_KEYWORDS),
+  go: wordSet(
+    // Predeclared types and identifiers of the universe block.
+    'string int int8 int16 int32 int64 uint uint8 uint16 uint32 uint64 uintptr float32 ' +
+      'float64 complex64 complex128 bool byte rune error any comparable true false nil iota',
+    GO_KEYWORDS,
+  ),
 };
 
 /**

@@ -38,6 +38,11 @@ const TOKEN_CLASS: Readonly<Record<TokenKind, string>> = {
 export interface CodeEditorHandle {
   select(offset: number, length: number): void;
   goToLine(line: number): void;
+  /**
+   * Puts a text in place of the whole text as one edit of the browser, so that Ctrl Z
+   * brings the old one back; false when the browser cannot (the page then sets the text).
+   */
+  replace(text: string): boolean;
 }
 
 /** The part of the text to underline: the fault of an invalid JSON. */
@@ -137,6 +142,18 @@ export function CodeEditor({
         element.focus({ preventScroll: true });
         element.setSelectionRange(start, start);
         showLine(line);
+      },
+      replace(text: string) {
+        const element = area.current;
+        const page = element?.ownerDocument;
+        // Deprecated, but the only way to an edit the browser can undo; checked after.
+        /* eslint-disable @typescript-eslint/no-deprecated -- the only undoable edit */
+        if (element === null || page?.execCommand === undefined) return false;
+        element.focus({ preventScroll: true });
+        element.select();
+        const done = page.execCommand('insertText', false, text);
+        /* eslint-enable @typescript-eslint/no-deprecated */
+        return done && element.value === text;
       },
     };
     control.attach(handle);

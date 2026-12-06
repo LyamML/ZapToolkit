@@ -552,11 +552,11 @@ export const catalog = new Catalog([
         'type-converter',
         { en: 'Type converter', fr: 'Convertisseur de types' },
         {
-          en: 'The Java, Kotlin, C#, Python, Go or Zod types of a JSON sample.',
-          fr: 'Les types Java, Kotlin, C#, Python, Go ou Zod d’un exemple JSON.',
+          en: 'JSON, Java or TypeScript into the types of another language.',
+          fr: 'Du JSON, du Java ou du TypeScript en types d’un autre langage.',
         }, // provisional
         'convert',
-        'type-converter json-to-java json-to-pojo json-to-kotlin json-to-csharp json-to-python json-to-pydantic json-to-go json-to-zod json-to-typescript json-to-json-schema',
+        'type-converter json-to-java json-to-pojo json-to-kotlin json-to-csharp json-to-python json-to-pydantic json-to-go json-to-zod json-to-typescript json-to-json-schema java-to-json java-to-typescript java-to-kotlin typescript-to-java typescript-to-zod typescript-to-json',
         '/developer/convert',
       ),
       tool(

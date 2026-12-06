@@ -146,6 +146,7 @@ Root = TypedDict("Root", {
     const model: TypeModel = {
       root: { kind: 'object', shape: node },
       shapes: [node],
+      enums: [],
       rootName: 'Node',
     };
     const [file] = new PythonEmitter().emitFiles(model, PYTHON_DEFAULTS);

@@ -12,12 +12,18 @@ import {
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { highlightCode, type HighlightLanguage } from '../../engines/codegen/CodeHighlighter';
+import type {
+  DetectedSource,
+  SourceLanguage,
+  UnsupportedLanguage,
+} from '../../engines/codegen/read/SourceDetector';
 import {
   CODEGEN_LIMITS,
   TARGET_LANGUAGES,
+  targetsFor,
   type TargetLanguage,
 } from '../../engines/codegen/TypeConverter';
-import { highlightLines } from '../../engines/json/JsonHighlighter';
+import { highlightLines, type HighlightToken } from '../../engines/json/JsonHighlighter';
 import { Icon } from '../../ui/icons';
 import { saveFile } from '../../ui/saveFile';
 import { useStore } from '../../ui/store';
@@ -29,13 +35,29 @@ import { CodeEditor } from '../json-workshop/CodeEditor';
 import { WorkshopMessages } from '../json-workshop/messages';
 import { Banner, Pane, PaneCopy, StatusLine } from '../json-workshop/parts';
 import { EditorControl } from '../json-workshop/workshop';
-import { failureText, savedFile, writesClasses } from './converter';
+import { presetOf } from './aliases';
+import {
+  failureText,
+  languageName,
+  lossParts,
+  savedFile,
+  shownNames,
+  SHOWN_NAMES,
+  writesClasses,
+  type ConverterTexts,
+} from './converter';
 import { TYPE_CONVERTER_ID } from './definition';
-import { exampleJson } from './example';
+import { exampleOf } from './example';
 import { openConverterFiles } from './openFiles';
 import { OptionsPanel } from './OptionsPanel';
 import { texts } from './texts';
-import { shownFile, type TypeConverterSession } from './TypeConverterSession';
+import {
+  reverseOf,
+  shownFile,
+  swapPlan,
+  type ConverterOutput,
+  type TypeConverterSession,
+} from './TypeConverterSession';
 
 /** How long "Copied" stays in the status zone. */
 const COPIED_MS = 2_000;
@@ -52,7 +74,7 @@ function overLimit(text: string): number | undefined {
 function highlighterOf(
   target: TargetLanguage,
 ): (text: string) => ReturnType<typeof highlightLines> {
-  if (target === 'json-schema') return highlightLines;
+  if (target === 'json-schema' || target === 'json-example') return highlightLines;
   const language: HighlightLanguage = target === 'zod' ? 'typescript' : target;
   return (text) => highlightCode(text, language);
 }
@@ -60,6 +82,121 @@ function highlighterOf(
 const HIGHLIGHTERS = Object.fromEntries(
   TARGET_LANGUAGES.map((target) => [target, highlighterOf(target)]),
 ) as Readonly<Record<TargetLanguage, ReturnType<typeof highlighterOf>>>;
+
+type Highlighter = (text: string) => HighlightToken[][];
+
+/** The colours of the source: JSON, or the language detected or chosen. */
+function sourceHighlighter(
+  language: SourceLanguage | UnsupportedLanguage | undefined,
+): Highlighter {
+  switch (language) {
+    case 'java':
+    case 'typescript':
+    case 'kotlin':
+    case 'csharp':
+    case 'python':
+    case 'go':
+      return (text) => highlightCode(text, language);
+    case 'json':
+    case 'sql':
+    case undefined:
+      return highlightLines;
+  }
+}
+
+/** The language of the text as the detection sees it, read or not. */
+function detectedLanguage(
+  detected: DetectedSource,
+): SourceLanguage | UnsupportedLanguage | undefined {
+  return detected.kind === 'source' || detected.kind === 'unsupported'
+    ? detected.language
+    : undefined;
+}
+
+/** The sources "From" offers (D-054 § 3): JSON Schema comes with lot 3. */
+const SOURCES: readonly SourceLanguage[] = ['json', 'java', 'typescript'];
+
+/** The neutral line of a text Zap does not read (mockup, "Language not recognised"). */
+function unreadLanguage(detected: DetectedSource, t: ConverterTexts): string {
+  if (detected.kind === 'unsupported') return t.unsupported(languageName(detected.language));
+  return detected.kind === 'unknown' ? t.unknownLanguage : '';
+}
+
+/**
+ * What the code read loses (mockup, "Java to TypeScript"): methods by name, annotations,
+ * unknown types, unreadable lines; three names at most per group, then "and N more".
+ */
+function LossLine({
+  output,
+  t,
+}: {
+  readonly output: ConverterOutput;
+  readonly t: ConverterTexts;
+}): React.JSX.Element | null {
+  const parts = lossParts(output.losses);
+  const carried = [...parts.methods, ...parts.dropped];
+  if (carried.length === 0 && parts.unknown.length === 0 && parts.lines.length === 0) return null;
+  const names = (list: readonly string[]) => {
+    const { shown, more } = shownNames(list);
+    return (
+      <>
+        {shown.map((name, index) => (
+          <span key={name}>
+            {index > 0 && ', '}
+            <code>{name}</code>
+          </span>
+        ))}
+        {more > 0 && `, ${t.losses.others(more)}`}
+      </>
+    );
+  };
+  const sentences: { readonly key: string; readonly node: React.ReactNode }[] = [];
+  if (carried.length > 0) {
+    sentences.push({
+      key: 'carried',
+      node: (
+        <>
+          {t.losses.notCarried}
+          {parts.methods.length > 0 && (
+            <>
+              {t.losses.methods(parts.methods.length)} ({names(parts.methods)})
+              {parts.dropped.length > 0 && ', '}
+            </>
+          )}
+          {parts.dropped.length > 0 && names(parts.dropped)}.
+        </>
+      ),
+    });
+  }
+  if (parts.unknown.length > 0) {
+    sentences.push({
+      key: 'unknown',
+      node: (
+        <>
+          {t.losses.unknown(parts.unknown.length)}
+          {names(parts.unknown)}.
+        </>
+      ),
+    });
+  }
+  if (parts.lines.length > 0) {
+    const lines = parts.lines.slice(0, SHOWN_NAMES);
+    sentences.push({ key: 'lines', node: t.losses.unreadable(lines) });
+  }
+  return (
+    <p className="conv-loss" role="status">
+      <Icon name="info" size={16} />
+      <span>
+        {sentences.map((sentence, index) => (
+          <span key={sentence.key}>
+            {index > 0 && ' '}
+            {sentence.node}
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
 
 /** The ids of the banners that describe the source, or nothing. */
 function describedBy(...ids: readonly string[]): string | undefined {
@@ -93,8 +230,10 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const drawerId = `${baseId}-drawer`;
   const drawerTitle = `${baseId}-drawer-title`;
   const failureId = `${baseId}-failure`;
+  const infoId = `${baseId}-info`;
   const issueId = `${baseId}-issue`;
   const outputId = `${baseId}-output`;
+  const swapButton = useRef<HTMLButtonElement>(null);
   const tabId = (index: number) => `${baseId}-file-${String(index)}`;
 
   useEffect(
@@ -104,14 +243,20 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
     [],
   );
 
-  // Another address of the tool (search, link) keeps the page: follow its target.
+  // Another address of the tool (search, link) keeps the page: follow its direction; one
+  // from code opens the example of its source unless that source is already shown.
   const shownPreset = useRef(alias.preset);
   useEffect(() => {
     if (shownPreset.current === alias.preset) return;
     shownPreset.current = alias.preset;
-    const target = TARGET_LANGUAGES.find((name) => name === alias.preset);
-    if (target !== undefined) session.setTarget(target);
-  }, [alias.preset, session]);
+    const preset = presetOf(alias.preset);
+    if (preset === undefined) return;
+    const wanted = preset.source ?? 'json';
+    if (session.getState().source !== wanted) {
+      session.replaceText(exampleOf(wanted, locale), wanted);
+    }
+    session.setTarget(preset.target);
+  }, [alias.preset, session, locale]);
 
   const copy = useCallback(
     (text: string) => {
@@ -148,15 +293,22 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const drop = useFileDrop((files) => void openConverterFiles(files, session), false);
 
   const output = state.output;
+  const source = state.source;
+  const sourceName = source === undefined ? undefined : languageName(source);
   const files = output?.files ?? [];
   const separate = files.length > 1;
   const shown = shownFile(state);
   const shownIndex = shown === undefined ? -1 : files.indexOf(shown);
   const outputLanguage = t.languages[output?.target ?? state.target];
   /** The output is no longer that of the text and options: greyed, busy (review of lot 1). */
-  const outdated = state.pending || state.stale || output?.target !== state.target;
+  const outdated =
+    state.pending ||
+    state.stale ||
+    output?.target !== state.target ||
+    output.source !== state.source;
   /** Copy and save give the code of the language chosen, never that of the one before. */
-  const usable = output !== undefined && output.target === state.target;
+  const usable =
+    output !== undefined && output.target === state.target && output.source === state.source;
   const copyable = usable && shown !== undefined;
 
   function save(): void {
@@ -203,14 +355,46 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   }
 
   const failure = state.failure ?? state.notice;
-  const failureLine = failure === undefined ? '' : failureText(failure, t, locale);
+  const failureLine =
+    failure === undefined ? '' : failureText(failure, t, locale, sourceName ?? t.json);
+  const position = state.failure?.code === 'invalid-source' ? state.failure.position : undefined;
+  const infoLine = source === undefined ? unreadLanguage(state.detected, t) : '';
   const issue = state.issue;
   const statusText =
     issue !== undefined
       ? t.status.invalid
       : output === undefined || state.failure !== undefined
         ? ''
-        : t.status.valid(output.types, writesClasses(output.target));
+        : output.counts !== undefined
+          ? t.status.read(languageName(output.source), output.counts)
+          : t.status.valid(output.types, writesClasses(output.target));
+
+  // ⇄ (spec A13): the reverse of the direction shown, when Zap reads what it writes.
+  const plan = swapPlan(state);
+  const reverse = source === undefined ? undefined : reverseOf({ source, target: state.target });
+  const targetName = t.languages[state.target];
+  // A fixed name; the title says where it goes, or why it cannot.
+  const swapTitle =
+    sourceName === undefined
+      ? t.swapName
+      : reverse === undefined
+        ? t.swapUnavailable(targetName)
+        : t.swap(targetName, sourceName);
+
+  function swap(): void {
+    if (plan === undefined) return;
+    // One edit of the browser first, so that Ctrl Z in the source brings the old text back.
+    editor.replace(plan.text);
+    session.applySwap(plan);
+    // On a phone the editor took the focus: give it back to the button, which stays put.
+    if (narrow) swapButton.current?.focus();
+  }
+
+  const shownSource = source ?? detectedLanguage(state.detected);
+  const highlightSource = useMemo(() => sourceHighlighter(shownSource), [shownSource]);
+  const targets = targetsFor(source ?? 'json');
+  const typeTargets = targets.filter((target) => target !== 'json-example');
+  const detectedShown = source !== undefined && !state.sourceChosen;
   const statusRight = state.stale
     ? t.status.lastValid
     : separate
@@ -236,7 +420,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
     >
       <input
         type="file"
-        accept=".json,application/json"
+        accept=".json,.java,.ts,application/json"
         className="visually-hidden"
         onChange={onFileInput}
       />
@@ -248,6 +432,25 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const stage = (
     <div className="json-stage">
       {failureLine !== '' && <Banner id={failureId}>{failureLine}</Banner>}
+      {position !== undefined && (
+        <Banner
+          id={issueId}
+          title={m.position(position)}
+          actions={
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => {
+                editor.goToLine(position.line);
+              }}
+            >
+              {t.goTo}
+            </button>
+          }
+        >
+          {t.failures.invalidSource}
+        </Banner>
+      )}
       {issue !== undefined && (
         <Banner
           id={issueId}
@@ -268,7 +471,12 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
         </Banner>
       )}
       <div className="json-split">
-        <Pane title={t.json} action={narrow ? openButton : undefined}>
+        <Pane title={sourceName ?? t.sourceLabel} action={narrow ? openButton : undefined}>
+          {infoLine !== '' && (
+            <div className="conv-info-banner" id={infoId} role="status">
+              <p>{infoLine}</p>
+            </div>
+          )}
           <CodeEditor
             control={editor}
             value={state.text}
@@ -280,10 +488,12 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
             underline={issue}
             describedBy={describedBy(
               failureLine !== '' ? failureId : '',
-              issue !== undefined ? issueId : '',
+              issue !== undefined || position !== undefined ? issueId : '',
+              infoLine !== '' ? infoId : '',
             )}
-            invalid={issue !== undefined}
+            invalid={issue !== undefined || position !== undefined}
             onPasteText={acceptPaste}
+            highlight={highlightSource}
           />
         </Pane>
         <div className={`json-pane conv-output${outdated ? ' is-stale' : ''}`} aria-busy={outdated}>
@@ -342,6 +552,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
           ) : (
             outputEditor
           )}
+          {output !== undefined && usable && <LossLine output={output} t={t} />}
         </div>
       </div>
       <StatusLine text={statusText} bad={issue !== undefined} right={statusRight} />
@@ -363,33 +574,81 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
         <p className="visually-hidden" role="status">
           {status}
         </p>
-        <div className="json-bar conv-bar">
+        <div
+          className={`json-bar conv-bar${
+            targetName.length >= (sourceName?.length ?? 0) ? ' is-wide-to' : ' is-wide-from'
+          }`}
+        >
           <label className="conv-pick">
             <span className="conv-pick-label">{t.from}</span>
-            <span className="json-select">
-              <select defaultValue="json">
-                <option value="json">{t.json}</option>
+            <span
+              className={`json-select${detectedShown ? ' has-pill' : ''}${
+                source === undefined ? ' is-empty' : ''
+              }`}
+            >
+              <select
+                value={source ?? ''}
+                aria-label={
+                  detectedShown && sourceName !== undefined ? t.fromLabel(sourceName) : undefined
+                }
+                onChange={(event) => {
+                  const chosen = SOURCES.find((name) => name === event.target.value);
+                  if (chosen !== undefined) session.setSource(chosen);
+                }}
+              >
+                {source === undefined && (
+                  <option value="" disabled>
+                    {t.choose}
+                  </option>
+                )}
+                {SOURCES.map((name) => (
+                  <option key={name} value={name}>
+                    {languageName(name)}
+                  </option>
+                ))}
               </select>
+              {detectedShown && (
+                <small className="conv-detected" aria-hidden="true">
+                  <Icon name="check" size={14} />
+                  <span className="conv-detected-text">{t.detected}</span>
+                </small>
+              )}
               <Icon name="chevron-down" size={16} />
             </span>
           </label>
+          <button
+            type="button"
+            className="icon-button icon-button-outlined conv-swap"
+            ref={swapButton}
+            aria-label={t.swapName}
+            title={swapTitle}
+            aria-disabled={plan === undefined}
+            onClick={swap}
+          >
+            <Icon name="swap" size={18} />
+          </button>
           <label className="conv-pick">
             <span className="conv-pick-label">{t.to}</span>
             <span className="json-select">
               <select
                 value={state.target}
                 onChange={(event) => {
-                  const target = TARGET_LANGUAGES.find((name) => name === event.target.value);
+                  const target = targets.find((name) => name === event.target.value);
                   if (target !== undefined) session.setTarget(target);
                 }}
               >
                 <optgroup label={t.typesGroup}>
-                  {TARGET_LANGUAGES.map((target) => (
+                  {typeTargets.map((target) => (
                     <option key={target} value={target}>
                       {t.languages[target]}
                     </option>
                   ))}
                 </optgroup>
+                {targets.includes('json-example') && (
+                  <optgroup label={t.dataGroup}>
+                    <option value="json-example">{t.languages['json-example']}</option>
+                  </optgroup>
+                )}
               </select>
               <Icon name="chevron-down" size={16} />
             </span>
@@ -489,7 +748,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               type="button"
               className="btn btn-ghost btn-small"
               onClick={() => {
-                session.replaceText(exampleJson(locale));
+                session.replaceText(exampleOf(source ?? 'json', locale), source ?? 'json');
               }}
             >
               {t.help.example}

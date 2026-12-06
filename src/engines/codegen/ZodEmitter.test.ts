@@ -87,7 +87,7 @@ export const RootSchema = z.array(RootItemSchema);
     );
   });
 
-  it('reaches a shape that refers to itself through z.lazy', () => {
+  it('reaches a shape that refers to itself through a getter (Zod 4)', () => {
     const node: { name: string; fields: Field[] } = { name: 'Node', fields: [] };
     node.fields.push({
       key: 'children',
@@ -97,10 +97,12 @@ export const RootSchema = z.array(RootItemSchema);
     const model: TypeModel = {
       root: { kind: 'object', shape: node },
       shapes: [node],
+      enums: [],
       rootName: 'Node',
     };
     const [file] = new ZodEmitter().emitFiles(model, { ...ZOD_DEFAULTS, inferTypes: false });
-    expect(file?.content).toContain('  children: z.array(z.lazy(() => NodeSchema)),');
+    expect(file?.content).toContain('  get children() {\n    return z.array(NodeSchema);\n  },');
+    expect(file?.content).not.toContain('z.lazy');
   });
 
   it('writes a __proto__ key as a key, not as the prototype', () => {

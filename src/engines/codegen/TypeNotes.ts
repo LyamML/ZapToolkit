@@ -1,22 +1,25 @@
-import type { TypeRef } from './TypeModel';
+import type { TypeRef, UnknownReason } from './TypeModel';
 import { splitNull } from './TypeWalk';
 
-/** An empty array's items, or a value only ever `null`: the sample says nothing of the type. */
-function unknownInside(type: TypeRef): boolean {
+/**
+ * The unknown type inside a type (items, values, a nullable type): an empty array's items,
+ * a value only ever `null`, or a type a reader of code could not tell.
+ */
+function unknownInside(type: TypeRef): TypeRef | undefined {
   switch (type.kind) {
     case 'unknown':
     case 'null':
-      return true;
+      return type;
     case 'array':
       return unknownInside(type.item);
     case 'map':
       return unknownInside(type.value);
     case 'union': {
       const plain = splitNull(type).type;
-      return plain.kind !== 'union' && unknownInside(plain);
+      return plain.kind === 'union' ? undefined : unknownInside(plain);
     }
     default:
-      return false;
+      return undefined;
   }
 }
 
@@ -28,24 +31,83 @@ function mixedInside(type: TypeRef): boolean {
     case 'map':
       return mixedInside(type.value);
     case 'union':
-      return splitNull(type).type.kind === 'union';
+      return splitNull(type).type.kind === 'union' && type.declared !== true;
+    default:
+      return false;
+  }
+}
+
+/** A name of the code read, as a comment may quote it: letters, digits, `_` and `$` only. */
+function quotedName(name: string): string {
+  return name.replace(/[^A-Za-z0-9_$]/g, '').slice(0, 64);
+}
+
+/** The fixed sentence of a type a reader of code could not tell (spec A9 to A11, mockup). */
+function reasonNote(reason: UnknownReason): string | undefined {
+  switch (reason.kind) {
+    case 'any':
+      return undefined;
+    case 'missing':
+      return `"${quotedName(reason.name)}" not found in the input.`;
+    case 'parameter':
+      return `"${quotedName(reason.name)}" is a type parameter: written as an unknown type.`;
+    case 'unsupported':
+      return 'This type cannot be converted: written as an unknown type.';
+  }
+}
+
+/**
+ * The fixed comment put next to a field whose type the input could not tell: always the
+ * same English sentence, never a piece of the data, at most a name of the code read
+ * cleaned to an identifier (spec § 5, D-055 § 2).
+ */
+export function typeNote(type: TypeRef, generics = false, unions = false): string | undefined {
+  const unknown = unknownInside(type);
+  if (unknown?.kind === 'unknown' && unknown.reason !== undefined) {
+    return noteOf(unknown.reason, generics);
+  }
+  if (unknown !== undefined) {
+    return 'No value in the sample to tell this type from.';
+  }
+  if (mixedInside(type)) {
+    return 'Values of several types in the sample.';
+  }
+  if (!unions && declaredUnionInside(type)) {
+    return 'Declared as one of several types: written as a loose type.';
+  }
+  return undefined;
+}
+
+/** A union the code read declares (`string | number`), `null` aside. */
+function declaredUnionInside(type: TypeRef): boolean {
+  switch (type.kind) {
+    case 'array':
+      return declaredUnionInside(type.item);
+    case 'map':
+      return declaredUnionInside(type.value);
+    case 'union':
+      return splitNull(type).type.kind === 'union' && type.declared === true;
     default:
       return false;
   }
 }
 
 /**
- * The fixed comment put next to a field whose type the sample could not tell: always the
- * same English sentence, never a piece of the data (spec § 5, D-055 § 2).
+ * The note of a type a reader of code could not tell, and nothing for a type of the data:
+ * for the languages that write no note on a sample (TypeScript, as the JSON workshop does).
  */
-export function typeNote(type: TypeRef): string | undefined {
-  if (unknownInside(type)) {
-    return 'No value in the sample to tell this type from.';
-  }
-  if (mixedInside(type)) {
-    return 'Values of several types in the sample.';
-  }
-  return undefined;
+export function readerNote(type: TypeRef, generics = false): string | undefined {
+  const unknown = unknownInside(type);
+  return unknown?.kind === 'unknown' && unknown.reason !== undefined
+    ? noteOf(unknown.reason, generics)
+    : undefined;
+}
+
+/** No note for a parameter of its own shape when the language writes generics. */
+function noteOf(reason: UnknownReason, generics: boolean): string | undefined {
+  return generics && reason.kind === 'parameter' && reason.bound === true
+    ? undefined
+    : reasonNote(reason);
 }
 
 /** An integer past 64 bits somewhere in the type: some libraries cannot read it as such. */

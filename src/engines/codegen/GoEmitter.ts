@@ -1,9 +1,10 @@
 import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
-import { goJsonTag } from './LiteralEscaper';
+import { enumMembers } from './EnumNaming';
+import { goJsonTag, quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
 import { typeNote } from './TypeNotes';
-import { splitNull } from './TypeWalk';
+import { cycleGroups, heldShape, splitNull } from './TypeWalk';
 
 /** Go options (spec 2.7). */
 export interface GoOptions {
@@ -46,10 +47,32 @@ export class GoEmitter implements CodeEmitter<GoOptions> {
     if (model.root.kind !== 'object') {
       blocks.push(`type ${model.rootName} ${writer.typeText(model.root, false)}\n`);
     }
-    model.shapes.forEach((shape) => blocks.push(writer.struct(shape)));
+    // A struct cannot hold itself by value: a field that closes such a loop is a pointer.
+    const loops = cycleGroups(model.shapes, (shape) =>
+      shape.fields.flatMap((field) => heldShape(field.type) ?? []),
+    );
+    const inLoop = (owner: ObjectShape, type: TypeRef): boolean => {
+      const held = heldShape(type);
+      return held !== undefined && loops.cyclic(owner) && loops.group(held) === loops.group(owner);
+    };
+    model.shapes.forEach((shape) => blocks.push(writer.struct(shape, inLoop)));
+    model.enums.forEach((enumeration) => blocks.push(enumBlock(enumeration)));
     const name = model.rootName.replace(/(?<=[a-z0-9])([A-Z])/g, '_$1').toLowerCase();
     return [{ name: `${name}.go`, content: writer.file(blocks) }];
   }
+}
+
+/** A string type and its constants, lined up as gofmt does. */
+function enumBlock(enumeration: EnumType): string {
+  const names = enumMembers(enumeration.values, 'pascal').map(
+    (member) => `${enumeration.name}${member}`,
+  );
+  const width = Math.max(...names.map((name) => name.length));
+  const lines = enumeration.values.map(
+    (value, index) =>
+      `\t${(names[index] ?? '').padEnd(width)} ${enumeration.name} = ${quote(value, 'go')}`,
+  );
+  return `type ${enumeration.name} string\n\nconst (\n${lines.join('\n')}\n)\n`;
 }
 
 class GoWriter {
@@ -68,16 +91,17 @@ class GoWriter {
     return [...head, ...blocks].join('\n');
   }
 
-  struct(shape: ObjectShape): string {
+  struct(shape: ObjectShape, inLoop: (owner: ObjectShape, type: TypeRef) => boolean): string {
     const namer = new MemberNamer('pascal', RESERVED_MEMBERS.go);
     const fields: GoField[] = shape.fields.map((field) => {
       const { type, nullable } = splitNull(field.type);
       const tag = goJsonTag(field.key, field.optional && this.options.omitEmpty);
       const notes = [tag === undefined ? NO_GO_TAG : undefined, typeNote(field.type)];
       const note = notes.filter((text) => text !== undefined).join(' ');
+      const text = this.typeText(type, nullable);
       return {
         name: namer.name(field.key),
-        type: this.typeText(type, nullable),
+        type: inLoop(shape, field.type) && !text.startsWith('*') ? `*${text}` : text,
         tag: tag ?? '',
         note: note === '' ? undefined : note,
       };
@@ -100,13 +124,16 @@ class GoWriter {
           this.imports.add('math/big');
           return '*big.Int';
         }
-        return `${pointer}${type.range === 'int64' ? 'int64' : 'int'}`;
+        return `${pointer}${type.range ?? 'int'}`;
       case 'number':
-        return `${pointer}float64`;
+        // Go has no exact decimal type of its own: a BigDecimal is a float64 here.
+        return `${pointer}${type.precision === 'single' ? 'float32' : 'float64'}`;
       case 'boolean':
         return `${pointer}bool`;
       case 'object':
         return `${pointer}${type.shape.name}`;
+      case 'enum':
+        return `${pointer}${type.enumeration.name}`;
       case 'array': {
         const item = splitNull(type.item);
         return `[]${this.typeText(item.type, item.nullable)}`;

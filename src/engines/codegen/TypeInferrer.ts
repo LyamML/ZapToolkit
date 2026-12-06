@@ -189,7 +189,13 @@ function rangeOf(raw: string): IntegerRange | undefined {
   return magnitude <= INT64_MAX ? 'int64' : 'big';
 }
 
-const RANGE_ORDER: readonly (IntegerRange | undefined)[] = [undefined, 'int64', 'big'];
+const RANGE_ORDER: readonly (IntegerRange | undefined)[] = [
+  'int8',
+  'int16',
+  undefined,
+  'int64',
+  'big',
+];
 
 function widerRange(
   a: IntegerRange | undefined,
@@ -393,6 +399,7 @@ function mergeShape(into: ShapeDraft, from: ShapeDraft): void {
 class ShapeNamer {
   private readonly order: { shape: ShapeDraft; parent: ShapeDraft | undefined }[] = [];
   private readonly prints = new Map<ShapeDraft, string>();
+  private readonly printing = new Set<ShapeDraft>();
   private readonly names = new Map<ShapeDraft, string>();
   /** Final shapes by structure: shapes of the same structure share one. */
   private readonly finals = new Map<string, ObjectShape>();
@@ -438,7 +445,7 @@ class ShapeNamer {
     }
     const rootType = this.build(root);
     const shapes = [...byPrint.values()].map((shape) => this.shapeFor(shape));
-    return { root: rootType, shapes, rootName };
+    return { root: rootType, shapes, enums: [], rootName };
   }
 
   /** The structure of a shape, or a key of its own when same shapes are kept apart. */
@@ -483,11 +490,16 @@ class ShapeNamer {
   private print(shape: ShapeDraft): string {
     const known = this.prints.get(shape);
     if (known !== undefined) return known;
+    // Data is a tree, so a shape never holds itself here; should a draft ever do so, its
+    // print names it by its depth instead of walking into it again (review of lot 1).
+    if (this.printing.has(shape)) return `@${String(this.printing.size)}`;
+    this.printing.add(shape);
     const fields = [...shape.fields].map(
       ([key, field]) =>
         `${JSON.stringify(key)}${field.count < shape.samples ? '?' : ''}:${this.typePrint(field.type)}`,
     );
     const print = `{${fields.join(',')}}`;
+    this.printing.delete(shape);
     this.prints.set(shape, print);
     return print;
   }

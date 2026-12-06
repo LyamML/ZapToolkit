@@ -15,9 +15,9 @@ export class InProcessCodegen implements CodegenRequester {
     this.requests.push(body);
     const id = this.nextId;
     this.nextId += 1;
-    const response = this.host.handle({ ...body, id });
-    return response.ok
-      ? Promise.resolve(response.result)
-      : Promise.reject(new CodegenWorkerError(response.failure));
+    return this.host.handle({ ...body, id }).then((response) => {
+      if (response.ok) return response.result;
+      throw new CodegenWorkerError(response.failure);
+    });
   }
 }

@@ -35,6 +35,11 @@ function source(page: Page) {
   return page.getByRole('textbox', { name: 'Source' });
 }
 
+/** "To": its label holds the list, so it is found by its place. */
+function toList(page: Page) {
+  return page.locator('.conv-pick select').nth(1);
+}
+
 /** On a phone the options are in a drawer (mock-up, mobile). */
 async function openOptions(page: Page, isMobile: boolean): Promise<void> {
   if (isMobile) await page.getByRole('button', { name: 'Options' }).click();
@@ -198,4 +203,109 @@ test('on a phone, the options are a drawer and nothing runs past the edge (mock-
     const box = await target.boundingBox();
     expect([box?.width, box?.height]).toEqual([44, 44]);
   }
+});
+
+test('writes an example JSON of Java records, read in the worker (lot 2)', async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  const unexpected = watchNetwork(page, baseURL);
+  const violations = watchPolicy(page);
+  await page.goto('/developer/convert/java-to-json');
+
+  await expect(page.getByText('Java read · 2 records, 1 enum')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'From: Java, detected' })).toHaveValue('java');
+  const output = page.getByRole('textbox', { name: 'Generated Example JSON' });
+  await expect(output).toHaveValue(/"customerEmail": "jeanne@example\.com"/);
+  await expect(output).toHaveValue(/"status": "PENDING"/);
+
+  await openOptions(page, isMobile);
+  await page.getByRole('combobox', { name: 'Main type' }).selectOption('Line');
+  await expect(output).toHaveValue(/^\{\n {2}"sku": "ABC-123"/);
+
+  expect(unexpected).toEqual([]);
+  expect(violations).toEqual([]);
+});
+
+test('detects TypeScript, tells what it loses, and swaps the direction (A13)', async ({ page }) => {
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+
+  await source(page).fill(
+    'export interface User {\n  id: number;\n  team: Team;\n  greet(): string;\n}\n',
+  );
+  await expect(page.getByText('TypeScript read · 1 interface')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'From: TypeScript, detected' })).toBeVisible();
+  await expect(page.locator('.conv-loss')).toHaveText(
+    'Not carried over: 1 method (greet). Unknown type: Team.',
+  );
+
+  await toList(page).selectOption('java');
+  const java = page.getByRole('textbox', { name: 'Generated Java' });
+  await expect(java).toHaveValue(/public class User/);
+  await page.getByRole('button', { name: 'Swap', exact: true }).click();
+  await expect(source(page)).toHaveValue(/public class User/);
+  await expect(page.getByText('Java read · 1 class')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Generated TypeScript' })).toHaveValue(
+    /export interface User \{/,
+  );
+
+  await toList(page).selectOption('kotlin');
+  const swap = page.getByRole('button', { name: 'Swap', exact: true });
+  await expect(swap).toHaveAttribute('aria-disabled', 'true');
+  await expect(swap).toHaveAttribute('title', 'Zap does not read Kotlin yet.');
+});
+
+test('keeps the target while a brace of the JSON is missing (review of lot 2, U1)', async ({
+  page,
+}) => {
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  await toList(page).selectOption('kotlin');
+  await expect(page.getByRole('textbox', { name: 'Generated Kotlin' })).toHaveValue(/data class/);
+
+  const editor = source(page);
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('Delete');
+  await expect(page.getByText(/Line \d+, column \d+/)).toBeVisible();
+  await expect(page.locator('.conv-pick select').first()).toHaveValue('json');
+  await expect(toList(page)).toHaveValue('kotlin');
+
+  await page.keyboard.type('{');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('kotlin');
+});
+
+test('brings the text and the pair back with Ctrl Z after ⇄ (U1)', async ({ page }) => {
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  const json = await source(page).inputValue();
+  await toList(page).selectOption('typescript');
+  await expect(page.getByRole('textbox', { name: 'Generated TypeScript' })).toHaveValue(
+    /export interface/,
+  );
+
+  await page.getByRole('button', { name: 'Swap', exact: true }).click();
+  await expect(page.getByText(/^TypeScript read/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('json-example');
+
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(source(page)).toHaveValue(json);
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('typescript');
+});
+
+test('says a language is not read yet, and converts nothing', async ({ page }) => {
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+
+  await source(page).fill(
+    'from dataclasses import dataclass\n\n@dataclass\nclass Tool:\n    id: str\n',
+  );
+  await expect(page.getByText('Python is not supported yet.')).toBeVisible();
+  await expect(page.locator('.conv-pick select').first()).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 });
