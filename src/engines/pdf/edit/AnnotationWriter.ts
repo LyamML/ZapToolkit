@@ -134,7 +134,12 @@ function appearance(edit: AnnotationEdit): string {
  * circle, line (with an open arrow for "arrow") and text notes, each with its appearance
  * stream, so every reader draws them the same way, and other editors can still change them.
  */
-export function addAnnotation(context: PDFContext, page: PDFPage, edit: AnnotationEdit): void {
+export function addAnnotation(
+  context: PDFContext,
+  page: PDFPage,
+  edit: AnnotationEdit,
+  now: Date,
+): void {
   const margin = edit.type === 'note' ? 0 : edit.width + 8;
   const rect = {
     x0: edit.rect.x0 - margin,
@@ -166,7 +171,7 @@ export function addAnnotation(context: PDFContext, page: PDFPage, edit: Annotati
     P: page.ref,
   });
   annotation.set(PDFName.of('NM'), PDFHexString.fromText(edit.id));
-  annotation.set(PDFName.of('M'), PDFHexString.fromText(pdfDate(new Date())));
+  annotation.set(PDFName.of('M'), PDFHexString.fromText(pdfDate(now)));
   if (edit.quads !== undefined) {
     annotation.set(PDFName.of('QuadPoints'), context.obj(quadPoints(edit.quads)));
   }

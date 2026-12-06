@@ -1,4 +1,11 @@
-import { PDFArray, PDFName, PDFRawStream, type PDFContext, type PDFStream } from '@cantoo/pdf-lib';
+import {
+  PDFArray,
+  PDFBool,
+  PDFName,
+  PDFRawStream,
+  PDFStream,
+  type PDFContext,
+} from '@cantoo/pdf-lib';
 
 import { apply, type Matrix, type Rect } from '../content/Geometry';
 import { arrayAt, decodedBytes, numberAt, resolve } from '../pdfObjects';
@@ -127,6 +134,68 @@ export class ImageAreaEraser {
   ) {}
 
   async erase(
+    stream: PDFStream,
+    placement: Matrix,
+    zones: readonly Rect[],
+    colour: Colour,
+  ): Promise<PDFRawStream> {
+    const copy = await this.erasePixels(stream, placement, zones, colour);
+    // The masks hold the shape of what was drawn (a signature, a stamp): erased as well.
+    const context = this.context;
+    const softMask = resolve(context, stream.dict.get(PDFName.of('SMask')));
+    if (softMask instanceof PDFStream) {
+      if (filterOf(context, softMask).includes('DCTDecode')) {
+        throw new ImageEraseError('JPEG soft mask');
+      }
+      const erased = await this.erasePixels(softMask, placement, zones, [1, 1, 1]);
+      copy.dict.set(PDFName.of('SMask'), context.register(erased));
+    }
+    const mask = resolve(context, stream.dict.get(PDFName.of('Mask')));
+    if (mask instanceof PDFStream) {
+      copy.dict.set(
+        PDFName.of('Mask'),
+        context.register(this.eraseStencil(mask, placement, zones)),
+      );
+    }
+    copy.dict.delete(PDFName.of('Alternates'));
+    return copy;
+  }
+
+  /** A 1-bit stencil mask with the zone cleared (painted), Flate or uncompressed only. */
+  private eraseStencil(stream: PDFStream, placement: Matrix, zones: readonly Rect[]): PDFRawStream {
+    const context = this.context;
+    const width = numberAt(context, stream.dict, 'Width') ?? 0;
+    const height = numberAt(context, stream.dict, 'Height') ?? 0;
+    const stencil = resolve(context, stream.dict.get(PDFName.of('ImageMask')));
+    const filters = filterOf(context, stream);
+    if (
+      !(stencil instanceof PDFBool && stencil.asBoolean()) ||
+      width <= 0 ||
+      height <= 0 ||
+      width * height > 50_000_000 ||
+      filters.some((filter) => filter !== 'FlateDecode') ||
+      stream.dict.has(PDFName.of('DecodeParms'))
+    ) {
+      throw new ImageEraseError('Unsupported image mask');
+    }
+    const rowBytes = Math.ceil(width / 8);
+    const bits = decodedBytes(stream).slice();
+    if (bits.length < rowBytes * height) {
+      throw new ImageEraseError('Image mask data too short');
+    }
+    for (const zone of zones) {
+      const area = pixelArea(zone, placement, width, height);
+      for (let row = area.top; row < area.bottom; row += 1) {
+        for (let column = area.left; column < area.right; column += 1) {
+          const at = row * rowBytes + (column >> 3);
+          bits[at] = (bits[at] ?? 0) & ~(0x80 >> (column & 7));
+        }
+      }
+    }
+    return this.copyWith(stream, bits, 'FlateDecode');
+  }
+
+  private async erasePixels(
     stream: PDFStream,
     placement: Matrix,
     zones: readonly Rect[],

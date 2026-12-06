@@ -9,6 +9,10 @@ export type PdfEditErrorCode =
   | 'image-not-erasable'
   /** The written file still has removed text, or more than one revision (E9). */
   | 'verification-failed'
+  /** A replaced word is in a font Zap cannot write back (vertical writing, E6). */
+  | 'not-replaceable'
+  /** The page or the file asks for more than the limits (Flate bomb, XObject fan-out). */
+  | 'too-complex'
   /** Anything else that stopped the write (E9). */
   | 'write-failed';
 
