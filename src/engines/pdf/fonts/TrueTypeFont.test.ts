@@ -56,4 +56,29 @@ describe('TrueTypeFont', () => {
     expect(bare.unicodeCmap().size).toBe(0);
     expect(bare.hasOutline(3)).toBe(true);
   });
+
+  it('caps a cmap whose groups overlap, so a crafted font cannot keep it busy', () => {
+    const groups = 300;
+    const cmap = new DataView(new ArrayBuffer(12 + 16 + groups * 12));
+    cmap.setUint16(2, 1); // one encoding record
+    cmap.setUint16(4, 3);
+    cmap.setUint16(6, 10);
+    cmap.setUint32(8, 12);
+    cmap.setUint16(12, 12); // format 12
+    cmap.setUint32(12 + 12, groups);
+    for (let index = 0; index < groups; index += 1) {
+      const at = 12 + 16 + index * 12;
+      cmap.setUint32(at, index * 0x1000);
+      cmap.setUint32(at + 4, 0xffffff);
+      cmap.setUint32(at + 8, 1);
+    }
+    const crafted = new TrueTypeFont(
+      writeFont([{ tag: 'cmap', data: new Uint8Array(cmap.buffer) }]),
+    );
+    const started = performance.now();
+    const map = crafted.unicodeCmap();
+    expect(map.size).toBeLessThanOrEqual(0x110000);
+    expect(map.get(0x41)).toBe(0x42);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
 });

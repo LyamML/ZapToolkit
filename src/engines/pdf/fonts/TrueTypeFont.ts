@@ -6,6 +6,9 @@ export class FontProgramError extends Error {
   }
 }
 
+/** A cmap may not map more codes than this, however its groups overlap (Unicode has 0x110000). */
+const MAX_CMAP_WORK = 0x110000;
+
 interface TableEntry {
   readonly offset: number;
   readonly length: number;
@@ -311,13 +314,15 @@ export class TrueTypeFont {
       }
     } else if (format === 12) {
       const groups = this.u32(at + 12);
-      for (let index = 0; index < groups; index += 1) {
+      let work = 0;
+      for (let index = 0; index < groups && work < MAX_CMAP_WORK; index += 1) {
         const group = at + 16 + index * 12;
         const start = this.u32(group);
         const end = Math.min(this.u32(group + 4), start + 0xffff);
         const glyph = this.u32(group + 8);
-        for (let code = start; code <= end; code += 1) {
+        for (let code = start; code <= end && work < MAX_CMAP_WORK; code += 1) {
           map.set(code, glyph + code - start);
+          work += 1;
         }
       }
     }
@@ -330,13 +335,15 @@ export class TrueTypeFont {
     const starts = ends + segments * 2 + 2;
     const deltas = starts + segments * 2;
     const rangeOffsets = deltas + segments * 2;
-    for (let segment = 0; segment < segments; segment += 1) {
+    let work = 0;
+    for (let segment = 0; segment < segments && work < MAX_CMAP_WORK; segment += 1) {
       const end = this.u16(ends + segment * 2);
       const start = this.u16(starts + segment * 2);
       const delta = this.i16(deltas + segment * 2);
       const rangeAt = rangeOffsets + segment * 2;
       const rangeOffset = this.u16(rangeAt);
       for (let code = start; code <= end && code !== 0xffff; code += 1) {
+        work += 1;
         let glyph: number;
         if (rangeOffset === 0) {
           glyph = (code + delta) & 0xffff;

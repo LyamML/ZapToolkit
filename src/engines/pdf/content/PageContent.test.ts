@@ -1,4 +1,4 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
 
 import { quotePdf, scannedPdf } from '../edit/fixtures';
 import { scanPage } from './PageContent';
@@ -17,9 +17,9 @@ describe('scanPage', () => {
     const { scan } = await scanOf(await quotePdf());
     const page = scan.glyphs.filter((glyph) => glyph.stream === '');
     expect(textOf(page)).toBe('Devis 2026-114Total 1\u00a0200,00\u00a0€Bonjour LyonVille de Lyon');
-    const inForm = scan.glyphs.filter((glyph) => glyph.stream === 'Fx');
+    const inForm = scan.glyphs.filter((glyph) => glyph.stream.startsWith('Fx@'));
     expect(textOf(inForm)).toBe('Conditions');
-    expect(scan.streams.has('Fx')).toBe(true);
+    expect([...scan.streams.keys()].some((key) => key.startsWith('Fx@'))).toBe(true);
   });
 
   it('places glyphs where the text matrix puts them', async () => {
@@ -59,5 +59,44 @@ describe('scanPage', () => {
     expect(scan.glyphs).toHaveLength(0);
     expect(scan.images).toHaveLength(1);
     expect(scan.images[0]?.box).toEqual({ x0: 0, y0: 0, x1: 200, y1: 200 });
+  });
+
+  it('reads inline fonts and XObjects, a content array, and skips what is not drawable', async () => {
+    const document = await PDFDocument.create();
+    const context = document.context;
+    const font = { Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' };
+    const page = document.addPage([300, 300]);
+    const form = context.stream('BT /F1 10 Tf (in) Tj ET', {
+      Type: 'XObject',
+      Subtype: 'Form',
+      Matrix: [1, 0, 0, 1, 50, 60],
+    });
+    const postScript = context.stream('', { Type: 'XObject', Subtype: 'PS' });
+    const broken = context.stream('BT (never closed', { Type: 'XObject', Subtype: 'Form' });
+    page.node.set(
+      PDFName.of('Resources'),
+      context.obj({ Font: { F1: font }, XObject: { Fm: form, Ps: postScript, Fb: broken } }),
+    );
+    page.node.set(
+      PDFName.of('Contents'),
+      context.obj([
+        context.register(context.stream('BT /F1 10 Tf 5 5 Td (out) Tj ET')),
+        PDFNumber.of(3),
+        context.register(context.stream('/Fm Do /Ps Do /Missing Do /Fb Do')),
+      ]),
+    );
+    const { scan } = scanPage(context, page);
+    expect(scan.glyphs.map((glyph) => glyph.text).join('')).toBe('outin');
+    const inner = scan.glyphs.find((glyph) => glyph.text === 'i');
+    expect(inner?.origin).toEqual({ x: 50, y: 60 });
+    expect(inner?.stream).toMatch(/^Fm@/);
+  });
+
+  it('reads a page without resources or content', async () => {
+    const document = await PDFDocument.create();
+    const page = document.addPage([100, 100]);
+    page.node.delete(PDFName.of('Resources'));
+    const { scan } = scanPage(document.context, page);
+    expect(scan.glyphs).toEqual([]);
   });
 });

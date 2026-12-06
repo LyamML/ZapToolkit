@@ -10,6 +10,8 @@ interface CodeSpace {
 
 /** A bfrange may not map more codes than this: a crafted CMap cannot fill the memory. */
 const MAX_RANGE = 0x10000;
+/** All the bfranges of a map together may not set more codes than this. */
+const MAX_ENTRIES = 0x20000;
 
 function codeOf(bytes: Uint8Array): number {
   let code = 0;
@@ -41,6 +43,8 @@ export class ToUnicodeMap {
   private readonly toText = new Map<number, string>();
   private readonly spaces: CodeSpace[] = [];
   private reverse: Map<string, number> | undefined;
+  /** Codes set so far by ranges, overlapping ones included. */
+  private work = 0;
 
   private constructor() {}
 
@@ -123,13 +127,15 @@ export class ToUnicodeMap {
       const last = Math.min(codeOf(high.bytes), first + MAX_RANGE);
       if (target.kind === 'array') {
         target.items.forEach((item, offset) => {
-          if (item.kind === 'string' && first + offset <= last) {
+          if (item.kind === 'string' && first + offset <= last && this.work < MAX_ENTRIES) {
             this.toText.set(first + offset, utf16(item.bytes));
+            this.work += 1;
           }
         });
       } else if (target.kind === 'string' && target.bytes.length >= 2) {
         const base = target.bytes;
-        for (let code = first; code <= last; code += 1) {
+        for (let code = first; code <= last && this.work < MAX_ENTRIES; code += 1) {
+          this.work += 1;
           // Only the last character of the destination increases (§ 9.10.3).
           const text = utf16(base);
           const lastChar = text.charCodeAt(text.length - 1) + (code - first);

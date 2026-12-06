@@ -9,7 +9,16 @@ import {
 } from '@cantoo/pdf-lib';
 
 import { PdfFont } from '../fonts/PdfFont';
-import { arrayAt, decodedBytes, dictAt, nameAt, numbersOf, resolve } from '../pdfObjects';
+import {
+  arrayAt,
+  decodedBytes,
+  dictAt,
+  MAX_STREAM_BYTES,
+  nameAt,
+  numbersOf,
+  resolve,
+} from '../pdfObjects';
+import { ContentBudget } from './ContentBudget';
 import type { ContentOperation } from './ContentOperand';
 import {
   ContentInterpreter,
@@ -20,8 +29,19 @@ import {
 import { ContentTokenizer } from './ContentTokenizer';
 import type { Matrix } from './Geometry';
 
+/** The decoded bytes of a stream, charged to the budget of the page. */
+function budgetedBytes(stream: PDFStream, budget: ContentBudget): Uint8Array {
+  const bytes = decodedBytes(stream, Math.min(MAX_STREAM_BYTES, Math.max(0, budget.bytesLeft)));
+  budget.spendBytes(bytes.length);
+  return bytes;
+}
+
 /** The content streams of a page, joined: operators may run from one stream to the next. */
-export function pageContentBytes(context: PDFContext, page: PDFPage): Uint8Array {
+export function pageContentBytes(
+  context: PDFContext,
+  page: PDFPage,
+  budget: ContentBudget = new ContentBudget(),
+): Uint8Array {
   const contents = resolve(context, page.node.get(PDFName.of('Contents')));
   const streams: PDFStream[] = [];
   if (contents instanceof PDFStream) {
@@ -34,7 +54,7 @@ export function pageContentBytes(context: PDFContext, page: PDFPage): Uint8Array
       }
     }
   }
-  const parts = streams.map(decodedBytes);
+  const parts = streams.map((stream) => budgetedBytes(stream, budget));
   const total = parts.reduce((sum, part) => sum + part.length + 1, 0);
   const joined = new Uint8Array(total);
   let offset = 0;
@@ -61,6 +81,9 @@ export class PdfLibResources implements ContentResources {
     private readonly context: PDFContext,
     private readonly dict: PDFDict | undefined,
     private readonly fonts: Map<string, PdfFont>,
+    private readonly budget: ContentBudget = new ContentBudget(),
+    /** Form XObjects already read during this scan: one drawn many times is parsed once. */
+    private readonly forms: Map<string, readonly ContentOperation[]> = new Map(),
   ) {}
 
   font(name: string): PdfFont | undefined {
@@ -108,11 +131,15 @@ export class PdfLibResources implements ContentResources {
             numbers[5] ?? 0,
           ]
         : [1, 0, 0, 1, 0, 0];
-    let operations: readonly ContentOperation[];
-    try {
-      operations = ContentTokenizer.parse(decodedBytes(stream));
-    } catch {
-      operations = [];
+    let operations = this.forms.get(key);
+    if (operations === undefined) {
+      const bytes = budgetedBytes(stream, this.budget);
+      try {
+        operations = ContentTokenizer.parse(bytes);
+      } catch {
+        operations = [];
+      }
+      this.forms.set(key, operations);
     }
     const own = dictAt(this.context, stream.dict, 'Resources');
     return {
@@ -120,7 +147,13 @@ export class PdfLibResources implements ContentResources {
       key,
       operations,
       matrix,
-      resources: new PdfLibResources(this.context, own ?? this.dict, this.fonts),
+      resources: new PdfLibResources(
+        this.context,
+        own ?? this.dict,
+        this.fonts,
+        this.budget,
+        this.forms,
+      ),
     };
   }
 }
@@ -131,7 +164,8 @@ export function scanPage(
   page: PDFPage,
   fonts: Map<string, PdfFont> = new Map(),
 ): { readonly operations: readonly ContentOperation[]; readonly scan: ContentScan } {
-  const operations = ContentTokenizer.parse(pageContentBytes(context, page));
-  const resources = new PdfLibResources(context, pageResources(context, page), fonts);
-  return { operations, scan: ContentInterpreter.scan(operations, resources) };
+  const budget = new ContentBudget();
+  const operations = ContentTokenizer.parse(pageContentBytes(context, page, budget));
+  const resources = new PdfLibResources(context, pageResources(context, page), fonts, budget);
+  return { operations, scan: ContentInterpreter.scan(operations, resources, budget) };
 }

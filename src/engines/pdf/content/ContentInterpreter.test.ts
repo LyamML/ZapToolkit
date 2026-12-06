@@ -125,9 +125,9 @@ describe('ContentInterpreter', () => {
       resources: resources({ In: inner }),
     };
     const result = scan('/Out Do', { Out: outer });
-    expect(result.glyphs[0]?.stream).toBe('Out/In');
+    expect(result.glyphs[0]?.stream).toBe('Out@0/In@0');
     expect(result.glyphs[0]?.origin).toEqual({ x: 5, y: 7 });
-    expect([...result.streams.keys()]).toEqual(['', 'Out', 'Out/In']);
+    expect([...result.streams.keys()]).toEqual(['', 'Out@0', 'Out@0/In@0']);
     expect(result.truncated).toBe(false);
   });
 

@@ -1,4 +1,5 @@
 import type { DecodedCode } from '../fonts/PdfFont';
+import { ContentBudget } from './ContentBudget';
 import { numberOf, type ContentOperand, type ContentOperation } from './ContentOperand';
 import {
   apply,
@@ -9,12 +10,20 @@ import {
   type Point,
   type Rect,
 } from './Geometry';
+import { childPath } from './StreamPath';
 
 /** What the interpreter needs of a font: how to read codes, and the height of its glyphs. */
 export interface GlyphDecoder {
   readonly key: string;
   readonly ascent: number;
   readonly descent: number;
+  /**
+   * The glyph boxes can be trusted (widths known, horizontal, plain matrix). When not, a
+   * whiteout takes out the whole text operator its zone comes near (spec § 4.4).
+   */
+  readonly reliable?: boolean;
+  /** Vertical writing (`Identity-V`): glyphs go down the page, not across it. */
+  readonly vertical?: boolean;
   decode(bytes: Uint8Array): DecodedCode[];
 }
 
@@ -66,6 +75,11 @@ export interface PlacedGlyph {
   readonly fill: Rgb;
   /** Rendering mode 3 or 7: invisible text, as OCR layers write it. */
   readonly invisible: boolean;
+  /** False when the box is a guess (see `GlyphDecoder.reliable`). */
+  readonly reliable: boolean;
+  readonly vertical: boolean;
+  /** Marked-content operators (`BDC`) around the glyph, as `stream#operation`, outermost first. */
+  readonly marks: readonly string[];
 }
 
 export interface PlacedImage {
@@ -148,9 +162,15 @@ export class ContentInterpreter {
   private truncated = false;
   private block = 0;
 
-  static scan(operations: readonly ContentOperation[], resources: ContentResources): ContentScan {
-    const interpreter = new ContentInterpreter();
-    interpreter.run('', operations, resources, IDENTITY, 0, new Set());
+  private constructor(private readonly budget: ContentBudget) {}
+
+  static scan(
+    operations: readonly ContentOperation[],
+    resources: ContentResources,
+    budget: ContentBudget = new ContentBudget(),
+  ): ContentScan {
+    const interpreter = new ContentInterpreter(budget);
+    interpreter.run('', operations, resources, IDENTITY, 0, new Set(), []);
     return {
       glyphs: interpreter.glyphs,
       images: interpreter.images,
@@ -166,8 +186,16 @@ export class ContentInterpreter {
     base: Matrix,
     depth: number,
     open: ReadonlySet<string>,
+    outerMarks: readonly string[],
   ): void {
+    this.budget.spendOperations(operations.length);
     this.streams.set(stream, operations);
+    // Marked content opened in this stream; `undefined` for a `BMC`, which has no properties.
+    const marks: (string | undefined)[] = [];
+    const markList = (): string[] => [
+      ...outerMarks,
+      ...marks.filter((mark): mark is string => mark !== undefined),
+    ];
     const stack: GraphicsState[] = [];
     let state: GraphicsState = {
       ctm: base,
@@ -193,14 +221,35 @@ export class ContentInterpreter {
     };
     const show = (index: number, operand: ContentOperand | undefined): void => {
       if (operand?.kind === 'string') {
-        textMatrix = this.showString(stream, index, 0, operand.bytes, state, textMatrix);
+        textMatrix = this.showString(
+          stream,
+          index,
+          0,
+          operand.bytes,
+          state,
+          textMatrix,
+          markList(),
+        );
       } else if (operand?.kind === 'array') {
         operand.items.forEach((item, itemIndex) => {
           if (item.kind === 'string') {
-            textMatrix = this.showString(stream, index, itemIndex, item.bytes, state, textMatrix);
+            textMatrix = this.showString(
+              stream,
+              index,
+              itemIndex,
+              item.bytes,
+              state,
+              textMatrix,
+              markList(),
+            );
           } else if (item.kind === 'number') {
-            const shift = (-item.value / 1000) * state.text.fontSize * state.text.scale;
-            textMatrix = multiply([1, 0, 0, 1, shift, 0], textMatrix);
+            const shift = (-item.value / 1000) * state.text.fontSize;
+            textMatrix = multiply(
+              state.text.font?.vertical === true
+                ? [1, 0, 0, 1, 0, shift]
+                : [1, 0, 0, 1, shift * state.text.scale, 0],
+              textMatrix,
+            );
           }
         });
       }
@@ -299,8 +348,22 @@ export class ContentInterpreter {
             matrix: state.ctm,
           });
           break;
+        case 'BDC':
+          marks.push(`${stream}#${String(index)}`);
+          break;
+        case 'BMC':
+          marks.push(undefined);
+          break;
+        case 'EMC':
+          marks.pop();
+          break;
         case 'Do':
-          this.paintXObject(stream, index, operands[0], resources, state.ctm, depth, open);
+          this.paintXObject(
+            { stream, index, operand: operands[0], resources, ctm: state.ctm },
+            depth,
+            open,
+            markList(),
+          );
           break;
         default:
           break;
@@ -309,14 +372,18 @@ export class ContentInterpreter {
   }
 
   private paintXObject(
-    stream: string,
-    index: number,
-    operand: ContentOperand | undefined,
-    resources: ContentResources,
-    ctm: Matrix,
+    call: {
+      readonly stream: string;
+      readonly index: number;
+      readonly operand: ContentOperand | undefined;
+      readonly resources: ContentResources;
+      readonly ctm: Matrix;
+    },
     depth: number,
     open: ReadonlySet<string>,
+    marks: readonly string[],
   ): void {
+    const { stream, index, operand, resources, ctm } = call;
     if (operand?.kind !== 'name') {
       return;
     }
@@ -339,14 +406,14 @@ export class ContentInterpreter {
       this.truncated = true;
       return;
     }
-    const path = stream === '' ? operand.value : `${stream}/${operand.value}`;
     this.run(
-      path,
+      childPath(stream, operand.value, index),
       entry.operations,
       entry.resources,
       multiply(entry.matrix, ctm),
       depth + 1,
       new Set([...open, entry.key]),
+      marks,
     );
   }
 
@@ -357,6 +424,7 @@ export class ContentInterpreter {
     bytes: Uint8Array,
     state: GraphicsState,
     start: Matrix,
+    marks: readonly string[],
   ): Matrix {
     const text = state.text;
     const font = text.font;
@@ -365,19 +433,20 @@ export class ContentInterpreter {
     }
     let textMatrix = start;
     const size = text.fontSize;
+    const vertical = font.vertical === true;
     for (const code of font.decode(bytes)) {
-      const advance =
-        (code.width / 1000) * size + text.charSpacing + (code.wordSpace ? text.wordSpacing : 0);
+      this.budget.spendGlyph();
+      // Vertical writing (ISO 32000-1, § 9.7.4.3): one em down per glyph by default.
+      const advance = vertical
+        ? size + text.charSpacing
+        : (code.width / 1000) * size + text.charSpacing + (code.wordSpace ? text.wordSpacing : 0);
       const rendering = multiply(
         [size * text.scale, 0, 0, size, 0, text.rise],
         multiply(textMatrix, state.ctm),
       );
-      const glyphBox = {
-        x0: 0,
-        y0: font.descent / 1000,
-        x1: code.width / 1000,
-        y1: font.ascent / 1000,
-      };
+      const glyphBox = vertical
+        ? { x0: -0.5, y0: -1, x1: 0.5, y1: 0 }
+        : { x0: 0, y0: font.descent / 1000, x1: code.width / 1000, y1: font.ascent / 1000 };
       const origin = apply(rendering, 0, 0);
       const along = apply(rendering, 1, 0);
       const up = apply(rendering, 0, 1);
@@ -396,12 +465,18 @@ export class ContentInterpreter {
         fontKey: font.key,
         fontResource: text.fontResource,
         size: Math.hypot(up.x - origin.x, up.y - origin.y),
-        tjAdjust: size === 0 ? 0 : (-advance * 1000) / size,
+        tjAdjust: size === 0 ? 0 : ((vertical ? advance : -advance) * 1000) / size,
         block: this.block,
         fill: text.fill,
         invisible: text.render === 3 || text.render === 7,
+        reliable: font.reliable !== false && !vertical,
+        vertical,
+        marks,
       });
-      textMatrix = multiply([1, 0, 0, 1, advance * text.scale, 0], textMatrix);
+      textMatrix = multiply(
+        vertical ? [1, 0, 0, 1, 0, -advance] : [1, 0, 0, 1, advance * text.scale, 0],
+        textMatrix,
+      );
     }
     return textMatrix;
   }
