@@ -21,6 +21,8 @@ const NO_WORKER: CodegenRequester & { dispose(): void } = {
  */
 export default function TypeConverterPage({ alias }: ToolPageProps): React.JSX.Element {
   const locale = useLocale();
+  // Nothing starts here: React may call this twice and keep one (StrictMode). The worker
+  // starts with the first request, made by the effect below.
   const [wiring] = useState(() => {
     const worker = typeof Worker === 'function' ? CodegenWorkerClient.forBrowser() : NO_WORKER;
     const target = TARGET_LANGUAGES.find((name) => name === alias.preset) ?? 'java';
@@ -34,6 +36,7 @@ export default function TypeConverterPage({ alias }: ToolPageProps): React.JSX.E
   // Closed a moment later: React's development check mounts the page twice in a row.
   useEffect(() => {
     clearTimeout(wiring.closing);
+    wiring.session.start();
     return () => {
       wiring.closing = setTimeout(() => {
         wiring.session.dispose();

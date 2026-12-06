@@ -56,8 +56,14 @@ export interface ConverterState {
   /** A line about the file opened (E7, several files). */
   readonly notice?: ConverterFailure | undefined;
   readonly pending: boolean;
-  /** The file shown, in "separate files". */
-  readonly fileIndex: number;
+  /** The file chosen, by name, in "separate files": a new class before it does not move it. */
+  readonly fileName?: string | undefined;
+}
+
+/** The file on screen: the one chosen, or the first when it is gone. */
+export function shownFile(state: ConverterState): GeneratedFile | undefined {
+  const files = state.output?.files ?? [];
+  return files.find((file) => file.name === state.fileName) ?? files[0];
 }
 
 export interface ConverterStart {
@@ -89,6 +95,7 @@ export class TypeConverterSession implements Store<ConverterState> {
   /** The latest request: an older answer is dropped. */
   private ticket = 0;
   private disposed = false;
+  private started = false;
 
   constructor(
     private readonly worker: CodegenRequester,
@@ -102,8 +109,16 @@ export class TypeConverterSession implements Store<ConverterState> {
       read: READ_DEFAULTS,
       stale: false,
       pending: false,
-      fileIndex: 0,
     };
+  }
+
+  /**
+   * Asks for the first conversion. Apart from the constructor, so that a session React
+   * builds and throws away never sends anything to the worker. Only the first call counts.
+   */
+  start(): void {
+    if (this.started) return;
+    this.started = true;
     this.convert();
   }
 
@@ -120,7 +135,7 @@ export class TypeConverterSession implements Store<ConverterState> {
 
   /** Typing: converted after a pause. */
   setText(text: string): void {
-    this.update({ text, notice: undefined });
+    this.update({ text, notice: undefined, pending: true });
     this.convertLater();
   }
 
@@ -132,7 +147,7 @@ export class TypeConverterSession implements Store<ConverterState> {
 
   setTarget(target: TargetLanguage): void {
     if (target === this.state.target) return;
-    this.update({ target, fileIndex: 0 });
+    this.update({ target });
     this.convert();
   }
 
@@ -142,12 +157,12 @@ export class TypeConverterSession implements Store<ConverterState> {
       ...this.state.options,
       [target]: { ...this.state.options[target], ...change },
     };
-    this.update({ options, fileIndex: 0 });
+    this.update({ options });
     if (target === this.state.target) this.convert();
   }
 
   setRootName(rootName: string): void {
-    this.update({ rootName });
+    this.update({ rootName, pending: true });
     this.convertLater();
   }
 
@@ -156,8 +171,8 @@ export class TypeConverterSession implements Store<ConverterState> {
     this.convert();
   }
 
-  selectFile(fileIndex: number): void {
-    this.update({ fileIndex });
+  selectFile(fileName: string): void {
+    this.update({ fileName });
   }
 
   showNotice(notice: ConverterFailure | undefined): void {
@@ -206,7 +221,6 @@ export class TypeConverterSession implements Store<ConverterState> {
           failure: undefined,
           pending: false,
         });
-        if (this.state.fileIndex >= result.files.length) this.update({ fileIndex: 0 });
       },
       (error: unknown) => {
         if (!this.current(ticket)) return;

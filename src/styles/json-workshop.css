@@ -1096,6 +1096,12 @@
     border-top: 1px solid var(--zap-line);
   }
 
+  /* Copy, open: 44 px targets on a phone (WCAG 2.5.5, review of the type converter). */
+  .json-pane-head .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
   .json-line {
     grid-template-columns: 34px minmax(0, 1fr);
   }

@@ -65,9 +65,23 @@
   outline-offset: -2px;
 }
 
-/* The last valid version, while the JSON is broken (E1): greyed. */
+/*
+ * An output that is no longer that of the text (E1, a conversion on its way, another
+ * language): every colour of the code turns grey. The muted ink keeps 6.8:1 on the light
+ * surface and 6.9:1 on the dark one, where an opacity fell under 4.5:1.
+ */
 .json-pane.is-stale .json-code {
-  opacity: 0.55;
+  --json-key: var(--zap-muted);
+  --json-string: var(--zap-muted);
+  --json-number: var(--zap-muted);
+  --json-literal: var(--zap-muted);
+  --json-punct: var(--zap-muted);
+
+  color: var(--zap-muted);
+}
+
+.json-pane.is-stale .json-code.is-plain .json-code-input {
+  color: var(--zap-muted);
 }
 
 /* A phone: the two lists share the bar, without their words (mock-up's mobile screen). */

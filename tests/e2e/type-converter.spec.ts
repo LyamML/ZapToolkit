@@ -125,6 +125,19 @@ test('keeps the last valid version while the JSON is broken (E1)', async ({ page
   await expect(page.getByRole('textbox', { name: 'Generated Java' })).toHaveValue(
     /private long id;|private int id;/,
   );
+  // Greyed with the muted ink, not faded: the text keeps its contrast (review of lot 1).
+  const output = page.locator('.conv-output');
+  await expect(output).toHaveAttribute('aria-busy', 'true');
+  // The muted ink of the site, the colour of the "From" and "To" labels.
+  const muted = page.locator('.conv-pick-label').first();
+  const grey = await muted.evaluate(
+    (element) =>
+      (
+        globalThis as unknown as { getComputedStyle(node: unknown): { color: string } }
+      ).getComputedStyle(element).color,
+  );
+  await expect(output.locator('.json-l, .json-k, .json-s').first()).toHaveCSS('color', grey);
+  await expect(output.locator('.json-code')).toHaveCSS('opacity', '1');
 });
 
 test('hands the JSON of the workshop to the converter, once (D-055 § 1)', async ({
@@ -176,4 +189,13 @@ test('on a phone, the options are a drawer and nothing runs past the edge (mock-
   );
   expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+
+  // The buttons over the two panes are 44 px targets on a phone (review of lot 1).
+  for (const target of [
+    page.getByLabel('Open a file'),
+    page.getByRole('button', { name: 'Copy', exact: true }),
+  ]) {
+    const box = await target.boundingBox();
+    expect([box?.width, box?.height]).toEqual([44, 44]);
+  }
 });

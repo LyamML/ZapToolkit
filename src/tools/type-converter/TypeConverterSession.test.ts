@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CodegenWorkerError } from '../../workers/CodegenWorkerClient';
 import { InProcessCodegen } from './testWorker';
 import {
+  shownFile,
   TYPING_PAUSE_MS,
   TypeConverterSession,
   type CodegenRequester,
@@ -14,7 +15,9 @@ const JSON_TEXT = '{"id": 1, "name": "Zap", "owner": {"login": "lyamml"}}';
 let worker: InProcessCodegen;
 
 function start(text = JSON_TEXT, requester: CodegenRequester = worker): TypeConverterSession {
-  return new TypeConverterSession(requester, { text, target: 'java' });
+  const session = new TypeConverterSession(requester, { text, target: 'java' });
+  session.start();
+  return session;
 }
 
 async function settle(): Promise<void> {
@@ -112,11 +115,49 @@ describe('TypeConverterSession', () => {
       'Root.java',
       'Owner.java',
     ]);
-    session.selectFile(1);
-    expect(session.getState().fileIndex).toBe(1);
+    session.selectFile('Owner.java');
+    expect(shownFile(session.getState())?.name).toBe('Owner.java');
     session.changeOptions('java', { files: 'nested' });
     await settle();
-    expect(session.getState().fileIndex).toBe(0);
+    expect(shownFile(session.getState())?.name).toBe('Root.java');
+  });
+
+  it('keeps the file shown by its name when a new class comes before it (review of lot 1)', async () => {
+    const session = start();
+    await settle();
+    session.changeOptions('java', { files: 'separate' });
+    await settle();
+    session.selectFile('Owner.java');
+    session.replaceText('{"aa": {"x": 1}, "id": 1, "owner": {"login": "lyamml"}}');
+    await settle();
+    expect(session.getState().output?.files.map((file) => file.name)).toEqual([
+      'Root.java',
+      'Aa.java',
+      'Owner.java',
+    ]);
+    expect(shownFile(session.getState())?.name).toBe('Owner.java');
+  });
+
+  it('asks nothing of the worker before it is started (React may build it twice)', async () => {
+    const session = new TypeConverterSession(worker, { text: JSON_TEXT, target: 'java' });
+    await settle();
+    expect(worker.requests).toHaveLength(0);
+    session.start();
+    await settle();
+    expect(worker.requests).toHaveLength(1);
+  });
+
+  it('says the output is on its way as soon as the text or the name changes', async () => {
+    const session = start();
+    await settle();
+    session.setText('{"a": 1}');
+    expect(session.getState().pending).toBe(true);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    expect(session.getState().pending).toBe(false);
+    session.setRootName('Order');
+    expect(session.getState().pending).toBe(true);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    expect(session.getState().pending).toBe(false);
   });
 
   it('keeps the last valid output, greyed, while the JSON is broken (E1)', async () => {

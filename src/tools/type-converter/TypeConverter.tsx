@@ -35,7 +35,7 @@ import { exampleJson } from './example';
 import { openConverterFiles } from './openFiles';
 import { OptionsPanel } from './OptionsPanel';
 import { texts } from './texts';
-import type { TypeConverterSession } from './TypeConverterSession';
+import { shownFile, type TypeConverterSession } from './TypeConverterSession';
 
 /** How long "Copied" stays in the status zone. */
 const COPIED_MS = 2_000;
@@ -60,6 +60,12 @@ function highlighterOf(
 const HIGHLIGHTERS = Object.fromEntries(
   TARGET_LANGUAGES.map((target) => [target, highlighterOf(target)]),
 ) as Readonly<Record<TargetLanguage, ReturnType<typeof highlighterOf>>>;
+
+/** The ids of the banners that describe the source, or nothing. */
+function describedBy(...ids: readonly string[]): string | undefined {
+  const joined = ids.filter((id) => id !== '').join(' ');
+  return joined === '' ? undefined : joined;
+}
 
 export interface TypeConverterProps {
   readonly alias: ToolAlias;
@@ -86,7 +92,10 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const baseId = useId();
   const drawerId = `${baseId}-drawer`;
   const drawerTitle = `${baseId}-drawer-title`;
-  const errorId = `${baseId}-error`;
+  const failureId = `${baseId}-failure`;
+  const issueId = `${baseId}-issue`;
+  const outputId = `${baseId}-output`;
+  const tabId = (index: number) => `${baseId}-file-${String(index)}`;
 
   useEffect(
     () => () => {
@@ -141,11 +150,17 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const output = state.output;
   const files = output?.files ?? [];
   const separate = files.length > 1;
-  const shown = files[Math.min(state.fileIndex, Math.max(files.length - 1, 0))];
+  const shown = shownFile(state);
+  const shownIndex = shown === undefined ? -1 : files.indexOf(shown);
   const outputLanguage = t.languages[output?.target ?? state.target];
+  /** The output is no longer that of the text and options: greyed, busy (review of lot 1). */
+  const outdated = state.pending || state.stale || output?.target !== state.target;
+  /** Copy and save give the code of the language chosen, never that of the one before. */
+  const usable = output !== undefined && output.target === state.target;
+  const copyable = usable && shown !== undefined;
 
   function save(): void {
-    if (output === undefined) return;
+    if (output === undefined || !usable) return;
     const file = savedFile(output);
     saveFile(file.bytes, file.name, file.type);
   }
@@ -181,7 +196,8 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               : undefined;
     if (next !== undefined) {
       event.preventDefault();
-      session.selectFile(next);
+      const file = files[next];
+      if (file !== undefined) session.selectFile(file.name);
       tabRefs.current[next]?.focus();
     }
   }
@@ -204,6 +220,15 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const saveIcon = separate ? 'zip' : 'download';
   const outputName = shown?.name.split('/').pop() ?? '';
 
+  const outputEditor = (
+    <CodeEditor
+      value={shown?.content ?? ''}
+      label={separate ? outputName : t.outputLabel(outputLanguage)}
+      wrap={narrow}
+      highlight={HIGHLIGHTERS[output?.target ?? state.target]}
+    />
+  );
+
   const openButton = (
     <label
       className={narrow ? 'icon-button' : 'btn btn-ghost btn-small json-open'}
@@ -222,10 +247,10 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
 
   const stage = (
     <div className="json-stage">
-      {failureLine !== '' && <Banner id={errorId}>{failureLine}</Banner>}
+      {failureLine !== '' && <Banner id={failureId}>{failureLine}</Banner>}
       {issue !== undefined && (
         <Banner
-          id={errorId}
+          id={issueId}
           title={m.position(issue)}
           actions={
             <button
@@ -253,12 +278,15 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
             label={t.sourceLabel}
             wrap={narrow}
             underline={issue}
-            describedBy={failureLine !== '' || issue !== undefined ? errorId : undefined}
+            describedBy={describedBy(
+              failureLine !== '' ? failureId : '',
+              issue !== undefined ? issueId : '',
+            )}
             invalid={issue !== undefined}
             onPasteText={acceptPaste}
           />
         </Pane>
-        <div className={`json-pane${state.stale ? ' is-stale' : ''}`}>
+        <div className={`json-pane conv-output${outdated ? ' is-stale' : ''}`} aria-busy={outdated}>
           <div className="json-pane-head">
             {separate ? (
               <div className="conv-file-tabs" role="tablist" aria-label={t.files}>
@@ -268,6 +296,8 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
                   return (
                     <button
                       key={file.name}
+                      id={tabId(index)}
+                      aria-controls={outputId}
                       ref={(element) => {
                         tabRefs.current[index] = element;
                       }}
@@ -281,7 +311,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
                         onFileTabKey(event, index);
                       }}
                       onClick={() => {
-                        session.selectFile(index);
+                        session.selectFile(file.name);
                       }}
                     >
                       {name}
@@ -294,18 +324,24 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
             )}
             <PaneCopy
               label={separate ? t.copyFile(outputName) : t.copy}
-              disabled={shown === undefined}
+              disabled={!copyable}
               onClick={() => {
-                if (shown !== undefined) copy(shown.content);
+                if (copyable) copy(shown.content);
               }}
             />
           </div>
-          <CodeEditor
-            value={shown?.content ?? ''}
-            label={separate ? outputName : t.outputLabel(outputLanguage)}
-            wrap={narrow}
-            highlight={HIGHLIGHTERS[output?.target ?? state.target]}
-          />
+          {separate ? (
+            <div
+              id={outputId}
+              className="conv-file-panel"
+              role="tabpanel"
+              aria-labelledby={tabId(shownIndex)}
+            >
+              {outputEditor}
+            </div>
+          ) : (
+            outputEditor
+          )}
         </div>
       </div>
       <StatusLine text={statusText} bad={issue !== undefined} right={statusRight} />
@@ -365,9 +401,9 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
-                disabled={shown === undefined}
+                disabled={!copyable}
                 onClick={() => {
-                  if (shown !== undefined) copy(shown.content);
+                  if (copyable) copy(shown.content);
                 }}
               >
                 <Icon name="copy" size={18} />
@@ -376,7 +412,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               <button
                 type="button"
                 className="btn btn-accent btn-small"
-                disabled={output === undefined}
+                disabled={!usable}
                 onClick={save}
               >
                 <Icon name={saveIcon} size={18} />
@@ -437,12 +473,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               <Icon name="sliders" size={18} />
               {t.options}
             </button>
-            <button
-              type="button"
-              className="btn btn-accent"
-              disabled={output === undefined}
-              onClick={save}
-            >
+            <button type="button" className="btn btn-accent" disabled={!usable} onClick={save}>
               <Icon name={saveIcon} size={18} />
               {saveLabel}
             </button>

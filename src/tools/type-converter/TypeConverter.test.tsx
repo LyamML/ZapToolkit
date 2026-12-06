@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import userEvent from '@testing-library/user-event';
 
 import { converterHandoff } from '../../app/handoff/TextHandoff';
@@ -38,6 +39,7 @@ function setUp({
     text: text ?? exampleJson(locale),
     target,
   });
+  session.start();
   const user = userEvent.setup();
   const view = render(
     <LocaleContext.Provider value={locale}>
@@ -163,8 +165,17 @@ describe('TypeConverter', () => {
     expect(screen.getByText('2 files in the ZIP')).toBeInTheDocument();
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[0]?.id);
+    for (const tab of tabs) expect(tab).toHaveAttribute('aria-controls', panel.id);
+    expect(within(panel).getByRole('textbox', { name: 'Root.java' })).toBeInTheDocument();
+
     tabs[0]?.focus();
     await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute(
+      'aria-labelledby',
+      screen.getByRole('tab', { name: 'Owner.java' }).id,
+    );
     expect(screen.getByRole('tab', { name: 'Owner.java' })).toHaveFocus();
     expect(code('Owner.java')).toContain('public class Owner');
     await user.keyboard('{Home}');
@@ -212,6 +223,43 @@ describe('TypeConverter', () => {
 
     await user.click(within(banner).getByRole('button', { name: 'Go to the error' }));
     expect(source()).toHaveFocus();
+  });
+
+  it('greys the output and turns copy and save off while another language is on its way', async () => {
+    const inProcess = new InProcessCodegen();
+    let hold = false;
+    const worker: CodegenRequester = {
+      request: (body) => (hold ? new Promise(() => undefined) : inProcess.request(body)),
+    };
+    const { user } = setUp({ text: '{"id": 1}', worker });
+    await screen.findByText(/^Valid JSON/);
+    const panel = document.querySelector('.json-pane.conv-output');
+    expect(panel).toHaveAttribute('aria-busy', 'false');
+
+    hold = true;
+    await user.selectOptions(toList(), 'go');
+    expect(panel).toHaveAttribute('aria-busy', 'true');
+    expect(panel).toHaveClass('is-stale');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    for (const button of screen.getAllByRole('button', { name: 'Copy' })) {
+      expect(button).toBeDisabled();
+    }
+  });
+
+  it('tells a file notice and a fault in two banners, both read with the source', async () => {
+    const { session } = setUp({ text: '{"id": 1}' });
+    await screen.findByText(/^Valid JSON/);
+
+    act(() => {
+      session.replaceText('{"id": 1,');
+      session.showNotice({ code: 'first-only' });
+    });
+    await screen.findByText('Invalid JSON');
+    const banners = screen.getAllByRole('alert');
+    expect(banners).toHaveLength(2);
+    const ids = banners.map((banner) => banner.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(source().getAttribute('aria-describedby')?.split(' ').sort()).toEqual([...ids].sort());
   });
 
   it('tells a limit in a banner (E4)', async () => {
@@ -298,6 +346,28 @@ describe('TypeConverter', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Your browser cannot run this processing here.',
     );
+  });
+
+  it('starts one worker only, even when React builds the page twice (review of lot 1)', async () => {
+    const started: string[] = [];
+    class FakeWorker {
+      constructor() {
+        started.push('worker');
+      }
+      addEventListener(): void {}
+      postMessage(): void {}
+      terminate(): void {}
+    }
+    vi.stubGlobal('Worker', FakeWorker);
+    render(
+      <StrictMode>
+        <LocaleContext.Provider value="en">
+          <TypeConverterPage alias={aliasFor('type-converter')} />
+        </LocaleContext.Provider>
+      </StrictMode>,
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(started).toEqual(['worker']);
   });
 
   it('opens on the JSON handed over by the workshop, once', () => {
