@@ -1216,3 +1216,9 @@
     height: 44px;
   }
 }
+
+/* "Other languages": from the TypeScript tab to the type converter (D-055 § 1). */
+.json-other-languages {
+  align-self: flex-start;
+  text-decoration: none;
+}

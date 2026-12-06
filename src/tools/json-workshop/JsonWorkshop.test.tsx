@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { converterHandoff } from '../../app/handoff/TextHandoff';
 import type { Locale } from '../../app/i18n/Locale';
 import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
@@ -344,6 +345,17 @@ describe('JsonWorkshop, views', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(vi.mocked(saveFile).mock.lastCall?.[1]).toBe('data.ts');
+  });
+
+  it('hands the JSON to the type converter for other languages (D-055 § 1)', async () => {
+    const { user } = setUp({ preset: 'typescript', text: '{"id": 1}' });
+
+    const link = await screen.findByRole('link', { name: 'Other languages' });
+    expect(link).toHaveAttribute('href', '/developer/convert');
+    await user.click(link);
+    expect(converterHandoff.take()).toBe('{"id": 1}');
+    expect(window.location.pathname).toBe('/developer/convert');
+    expect(converterHandoff.take()).toBeUndefined();
   });
 
   it('checks the JSON against a schema and goes to the faulty line (2.5)', async () => {

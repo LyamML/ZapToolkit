@@ -120,6 +120,7 @@ export const texts = defineMessages({
       readonly: 'Read-only fields (readonly)',
       exported: 'Export the types (export)',
       hint: 'A key missing from one of the objects of an array becomes optional',
+      otherLanguages: 'Other languages',
     },
     schema: {
       title: 'Schema',
@@ -275,6 +276,7 @@ export const texts = defineMessages({
       readonly: 'Champs en lecture seule (readonly)',
       exported: 'Exporter les types (export)',
       hint: 'Une clé absente d’un des objets d’un tableau devient facultative',
+      otherLanguages: 'Autres langages',
     },
     schema: {
       title: 'Schéma',

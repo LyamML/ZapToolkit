@@ -151,7 +151,7 @@ test('a family card opens the page of the family', async ({ page }) => {
   await page.goto('/');
 
   await page
-    .getByRole('region', { name: 'The 145 tools, by family' })
+    .getByRole('region', { name: 'The 146 tools, by family' })
     .getByRole('link', { name: /PDF/ })
     .click();
 
@@ -448,8 +448,8 @@ test('a family page filters its tools by alias and opens "Coming soon" for a mat
   await page.goto('/developer');
   const toggle = page.getByRole('button', { name: 'Coming soon' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  // Nothing built in this family yet: no featured section.
-  await expect(page.getByRole('heading', { name: 'Featured' })).toHaveCount(0);
+  // The type converter is the only tool built in this family: it is featured.
+  await expect(page.getByRole('heading', { name: 'Featured' })).toHaveCount(1);
 
   await page.getByRole('searchbox', { name: 'Filter tools' }).fill('base32');
 
@@ -459,7 +459,7 @@ test('a family page filters its tools by alias and opens "Coming soon" for a mat
   await expect(card).toContainText('Encoder ⇄ decoder');
   // Found by an alias, which is never shown.
   await expect(card).not.toContainText('Also');
-  await expect(page.getByRole('status')).toHaveText('1 of 31 tools');
+  await expect(page.getByRole('status')).toHaveText('1 of 32 tools');
 
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(page.getByRole('status')).toHaveText('');

@@ -1,5 +1,7 @@
 import { useId, useMemo, type ChangeEvent } from 'react';
 
+import { converterHandoff } from '../../app/handoff/TextHandoff';
+import { Link } from '../../app/router/Link';
 import { shortPath } from '../../engines/json/JsonPaths';
 import { LineIndex } from '../../engines/json/LineIndex';
 import { Icon } from '../../ui/icons';
@@ -363,6 +365,17 @@ export function TypeScriptTab({ w }: { readonly w: Workshop }): React.JSX.Elemen
           <p className="json-hint">
             {t.typescript.hint} (<code>aliases?</code>).
           </p>
+          {/* The same JSON in Java, Kotlin, C#…: handed over in sessionStorage (D-055 § 1). */}
+          <Link
+            to="/developer/convert"
+            className="btn btn-ghost btn-small json-other-languages"
+            onClick={() => {
+              converterHandoff.offer(state.text);
+            }}
+          >
+            <Icon name="convert" size={16} />
+            {t.typescript.otherLanguages}
+          </Link>
         </SideSection>,
       )}
     </>
