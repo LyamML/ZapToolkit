@@ -1,42 +1,58 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-import type { Point } from '../../engines/pdf/content/Geometry';
-import { union } from '../../engines/pdf/content/Geometry';
-import type {
-  AnnotationEdit,
-  Edit,
-  FieldValue,
-  FontSelection,
-  ImageEdit,
-  TextStyle,
-} from '../../engines/pdf/edit/EditPlan';
+import type { Point, Rect } from '../../engines/pdf/content/Geometry';
+import type { Edit, FontSelection, TextStyle, WhiteoutEdit } from '../../engines/pdf/edit/EditPlan';
 import {
   EDITOR_LIMITS,
   type DocumentSummary,
   type EditorWord,
   type PageText,
-  type SearchMatch,
 } from '../../engines/pdf/edit/PdfEditorDocument';
 import { useLocale } from '../../app/i18n/LocaleContext';
 import { useMessages } from '../../app/i18n/translations';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
+import { setLeaveGuard } from '../../app/router/router';
 import { useToolShell } from '../../app/shell/ToolShellContext';
-import { Icon, type IconName } from '../../ui/icons';
+import { Icon } from '../../ui/icons';
 import { saveFile } from '../../ui/saveFile';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
 import { useModalDialog } from '../../ui/useModalDialog';
 import { PDF_EDITOR_ID, presetOf, type EditorToolName } from './aliases';
-import { EditorPanel, type AnnotateSettings, type ReplaceDraft } from './EditorPanel';
+import { DocBar } from './DocBar';
+import {
+  annotationAtCentre,
+  centreOf,
+  imageAt,
+  inkAnnotation,
+  KEY_WHITEOUT,
+  markAnnotation,
+  noteAt,
+  shapeAnnotation,
+  textOriginAt,
+  whiteoutEdit,
+} from './editFactory';
+import { EditorPanel, PANEL_TITLE_ID } from './EditorPanel';
 import { failureOf, type EditorGateway } from './EditorGateway';
+import {
+  baseName,
+  bytesOfDataUrl,
+  gestureOf,
+  isTyping,
+  pngSize,
+  sampleColour,
+  stepZoom,
+  toolButton,
+} from './editorHelpers';
 import {
   addEdit,
   changeCount,
   clearFields,
   emptyHistory,
   isDirty,
-  planOf,
+  markSaved,
   redo,
   removeEdit,
   setField,
@@ -45,27 +61,46 @@ import {
   updateEdit,
   type EditorHistory,
 } from './editorState';
+import { openFailureMessage, remnantsMessage, saveFailureMessage, toolHint } from './editorText';
+import type {
+  AnnotateSettings,
+  ImageInfo,
+  PendingImage,
+  ReplaceDraft,
+  SearchState,
+  TextDraft,
+} from './editorTypes';
 import {
+  centredRect,
   DEFAULT_TEXT_STYLE,
   defaultFont,
   dragRect,
-  isFilled,
   editAt,
+  isFilled,
   lineOf,
   moveEdit,
   newEditId,
+  overflowsNext,
   quadsUnder,
   screenFont,
+  textWidth,
   wordAt,
+  wordStep,
 } from './editTools';
-import { EmptyScreen, PdfInput } from './EmptyScreen';
-import { colourOfHex, screenBox, toScreen, type ViewTransform } from './geometry';
-import { ImageFileError, readImageFile, type PlacedImageFile, type PngEncoder } from './imageFiles';
+import { EmptyScreen } from './EmptyScreen';
+import type { ViewTransform } from './geometry';
+import { ImageFileError, readImageFile, type PngEncoder } from './imageFiles';
 import { messages, type EditorMessages } from './messages';
-import { PageStage, type Gesture } from './PageStage';
+import { FieldValues, ObjectLayer, ReplaceInline, TextDraftInline } from './PageOverlays';
+import { PageList } from './PageList';
+import { PAGE_ID, PageStage } from './PageStage';
 import type { PageFrame, PdfView } from './pdfView';
+import { SearchBar } from './SearchBar';
 import { SignatureDialog } from './SignatureDialog';
 import type { SignatureStore } from './SignatureStore';
+import { StatusLine, type Notice } from './StatusLine';
+import { ToolBar, ToolButtons } from './ToolBar';
+import { useEditorKeyboard } from './useEditorKeyboard';
 
 interface OpenDocument {
   /** File name without `.pdf`. */
@@ -74,162 +109,42 @@ interface OpenDocument {
   readonly frames: readonly PageFrame[];
 }
 
-interface TextDraft {
-  readonly page: number;
-  readonly origin: Point;
-  readonly text: string;
-}
+/** How the zoom follows the window: as at opening, the width of the page, or as chosen. */
+type ZoomMode = 'opening' | 'fit' | 'manual';
 
-interface SearchState {
-  readonly query: string;
-  readonly matches: readonly SearchMatch[];
-  readonly index: number;
-}
-
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3] as const;
-const MIN_ZOOM = 0.5;
-const MAX_ZOOM = 3;
-const TOOL_KEYS: Readonly<Record<string, EditorToolName>> = {
-  v: 'select',
-  e: 'replace',
-  t: 'addText',
-  i: 'image',
-  s: 'signature',
-  w: 'whiteout',
-  f: 'fill',
-  a: 'annotate',
+const ARROW_STEPS: Readonly<Record<string, 1 | -1>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
 };
-const TOOLS: readonly (readonly [EditorToolName, IconName])[] = [
-  ['select', 'cursor'],
-  ['replace', 'replaceText'],
-  ['addText', 'addText'],
-  ['image', 'image'],
-  ['signature', 'sign'],
-  ['whiteout', 'whiteout'],
-  ['fill', 'form'],
-  ['annotate', 'marker'],
-];
-/** Width of a signature when placed, in points (about 5 cm). */
-const SIGNATURE_WIDTH = 140;
 
-function isTyping(target: EventTarget | null): boolean {
+/** Marks of text, walked word by word from the keyboard like "Replace text". */
+function marksText(tool: EditorToolName, annotate: AnnotateSettings): boolean {
   return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+    tool === 'annotate' &&
+    (annotate.tool === 'highlight' || annotate.tool === 'underline' || annotate.tool === 'strike')
   );
 }
 
-function baseName(name: string): string {
-  return name.replace(/\.pdf$/i, '') || 'document';
-}
-
-function toolLabel(t: EditorMessages, tool: EditorToolName): string {
-  return t[tool];
-}
-
-function toolHint(
-  t: EditorMessages,
-  tool: EditorToolName,
-  annotate: AnnotateSettings,
-  placing: boolean,
-): string {
-  if (placing) {
-    return t.hintPlace;
+function toolLabel(t: EditorMessages, tool: EditorToolName, annotate: AnnotateSettings): string {
+  if (tool !== 'annotate') {
+    return t[tool];
   }
-  switch (tool) {
-    case 'select':
-      return t.hintSelect;
-    case 'replace':
-      return t.hintReplace;
-    case 'addText':
-      return t.hintAddText;
-    case 'image':
-      return t.hintImage;
-    case 'signature':
-      return t.hintSignature;
-    case 'whiteout':
-      return t.hintWhiteout;
-    case 'fill':
-      return t.hintFill;
-    case 'annotate':
-      return annotate.tool === 'ink'
-        ? t.hintAnnotateDraw
-        : annotate.tool === 'shape'
-          ? t.hintAnnotateShape
-          : annotate.tool === 'note'
-            ? t.hintAnnotateNote
-            : t.hintAnnotateText;
-  }
+  const names = {
+    highlight: t.highlight,
+    underline: t.underline,
+    strike: t.strike,
+    ink: t.drawTool,
+    shape: t.shape,
+    note: t.comment,
+  } as const;
+  return `${t.annotate}, ${names[annotate.tool]}`;
 }
 
-function gestureOf(tool: EditorToolName, annotate: AnnotateSettings): Gesture {
-  switch (tool) {
-    case 'select':
-      return 'select';
-    case 'whiteout':
-      return 'rect';
-    case 'annotate':
-      if (annotate.tool === 'ink') {
-        return 'ink';
-      }
-      if (annotate.tool === 'note') {
-        return 'click';
-      }
-      if (annotate.tool === 'shape') {
-        return annotate.shape === 'line' || annotate.shape === 'arrow' ? 'line' : 'rect';
-      }
-      return 'rect';
-    default:
-      return 'click';
-  }
-}
-
-/** Bytes of a PNG data URL (a signature drawn in the dialog). */
-function bytesOfDataUrl(url: string): Uint8Array {
-  const binary = atob(url.slice(url.indexOf(',') + 1));
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
-}
-
-/** Size of a PNG from its header. */
-function pngSize(bytes: Uint8Array): { width: number; height: number } {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return bytes.length >= 24
-    ? { width: view.getUint32(16), height: view.getUint32(20) }
-    : { width: 1, height: 1 };
-}
-
-/** The colour of the page under a rectangle, read on the drawn canvas (the page background). */
-function sampleColour(
-  canvas: HTMLCanvasElement | null,
-  transform: ViewTransform | undefined,
-  rect: { x0: number; y0: number; x1: number; y1: number },
-): readonly [number, number, number] {
-  const context = canvas?.getContext('2d', { willReadFrequently: true });
-  if (canvas === null || context === null || context === undefined || transform === undefined) {
-    return [1, 1, 1];
-  }
-  const ratio = canvas.width / Math.max(1, canvas.clientWidth || canvas.width);
-  const corners = [
-    { x: rect.x0, y: rect.y0 },
-    { x: rect.x1, y: rect.y0 },
-    { x: rect.x0, y: rect.y1 },
-    { x: rect.x1, y: rect.y1 },
-  ].map((corner) => toScreen(transform, corner));
-  const samples = corners.map((corner) => {
-    const x = Math.min(canvas.width - 1, Math.max(0, Math.round(corner.x * ratio)));
-    const y = Math.min(canvas.height - 1, Math.max(0, Math.round(corner.y * ratio)));
-    const [r = 255, g = 255, b = 255] = context.getImageData(x, y, 1, 1).data;
-    return [r, g, b] as const;
-  });
-  // The lightest corner: a corner on a line or a letter would darken the zone.
-  const lightest = samples.reduce((best, sample) =>
-    sample[0] + sample[1] + sample[2] > best[0] + best[1] + best[2] ? sample : best,
-  );
-  return [lightest[0] / 255, lightest[1] / 255, lightest[2] / 255];
+/** Gives the focus to an element once React has drawn it. */
+function focusSoon(find: () => HTMLElement | null): void {
+  window.setTimeout(() => find()?.focus(), 0);
 }
 
 export interface PdfEditorProps {
@@ -258,16 +173,18 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
   const [doc, setDoc] = useState<OpenDocument | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [fileName, setFileName] = useState('');
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(1);
+  const [zoomMode, setZoomMode] = useState<ZoomMode>('opening');
   const [tool, setToolState] = useState<EditorToolName>(startTool);
   const [history, setHistory] = useState<EditorHistory>(() => emptyHistory(initialFlatten));
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [texts, setTexts] = useState<Readonly<Record<number, PageText>>>({});
   const [replace, setReplace] = useState<ReplaceDraft | undefined>(undefined);
+  const [replaceBlocked, setReplaceBlocked] = useState(false);
+  const [cursorWordId, setCursorWordId] = useState<string | undefined>(undefined);
   const [textDraft, setTextDraft] = useState<TextDraft | undefined>(undefined);
   const [textStyle, setTextStyle] = useState<TextStyle>({
     ...DEFAULT_TEXT_STYLE,
@@ -280,17 +197,18 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     opacity: 0.5,
     width: 2,
   });
-  const [pending, setPending] = useState<
-    (PlacedImageFile & { readonly signature: boolean }) | undefined
-  >(undefined);
+  const [pending, setPending] = useState<PendingImage | undefined>(undefined);
   const [imageError, setImageError] = useState('');
   const [signOpen, setSignOpen] = useState(false);
+  const [signOrigin, setSignOrigin] = useState<HTMLElement | null>(null);
   const [savedSignature, setSavedSignature] = useState<string | undefined>(() => signatures.get());
   const [search, setSearch] = useState<SearchState | undefined>(undefined);
   const [confirmFile, setConfirmFile] = useState<File | undefined>(undefined);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | undefined>(undefined);
+  const [announcement, setAnnouncement] = useState('');
 
   const canvasArea = useRef<HTMLDivElement>(null);
   const drawn = useRef<{ canvas: HTMLCanvasElement | null; transform: ViewTransform | undefined }>({
@@ -298,8 +216,12 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     transform: undefined,
   });
   const searchInput = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  /** The next change of the history keeps the message of the status line (it comes with it). */
+  const keepNotice = useRef(false);
+  const imageInfos = useRef(new WeakMap<Uint8Array, ImageInfo>());
 
-  const plan = planOf(history);
+  const plan = history.present;
   const frame = doc?.frames[page];
   const pageText = texts[page];
   const words = useMemo(() => pageText?.words ?? [], [pageText]);
@@ -308,7 +230,8 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     [plan.edits, page],
   );
   const selected = plan.edits.find((edit) => edit.id === selectedId);
-  const dirty = isDirty(history, initialFlatten);
+  const cursorWord = words.find((word) => word.id === cursorWordId);
+  const dirty = isDirty(history);
 
   // While a document is open, the sidebar folds into its rail (D-059).
   useEffect(() => {
@@ -321,7 +244,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     [shell],
   );
 
-  // A18: leaving with unsaved changes asks first.
+  // A18: leaving with unsaved changes asks first, in the site and when closing the tab.
   useEffect(() => {
     if (!dirty) {
       return undefined;
@@ -330,10 +253,37 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       event.preventDefault();
     }
     window.addEventListener('beforeunload', warn);
+    setLeaveGuard(() => window.confirm(t.leaveWarning));
     return () => {
       window.removeEventListener('beforeunload', warn);
+      setLeaveGuard(undefined);
     };
-  }, [dirty]);
+  }, [dirty, t]);
+
+  // The message of the status line lasts until the next change, then the count comes back.
+  useEffect(() => {
+    if (keepNotice.current) {
+      keepNotice.current = false;
+    } else {
+      setNotice(undefined);
+    }
+  }, [history]);
+
+  /** Shows a message in the status line and says it to screen readers. */
+  const tell = useCallback(
+    (text: string, options: { warning?: boolean; withChange?: boolean } = {}) => {
+      setNotice({ text, warning: options.warning === true });
+      if (options.withChange === true) {
+        keepNotice.current = true;
+      }
+      // Emptied first, so that the same words said twice are heard twice.
+      setAnnouncement('');
+      window.setTimeout(() => {
+        setAnnouncement(text);
+      }, 50);
+    },
+    [],
+  );
 
   // The words of the page in view, read once by the worker.
   useEffect(() => {
@@ -359,24 +309,66 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
   }, [doc, page, texts, gateway]);
 
   /** The zoom that shows the whole width of a page in the work area. */
-  function fitScale(pageWidth: number | undefined): number {
+  const fitScale = useCallback((pageWidth: number | undefined): number => {
     const width = canvasArea.current?.clientWidth ?? 0;
     return width > 0 && pageWidth !== undefined && pageWidth > 0
       ? Math.max(0.25, (width - 48) / pageWidth)
       : 1;
+  }, []);
+
+  const zoomFor = useCallback(
+    (mode: ZoomMode, pageWidth: number | undefined): number =>
+      mode === 'fit' ? fitScale(pageWidth) : Math.min(1, fitScale(pageWidth)),
+    [fitScale],
+  );
+
+  // A zoom that follows the window is worked out again when the window changes.
+  const pageWidth = frame?.width;
+  useEffect(() => {
+    if (doc === undefined || zoomMode === 'manual') {
+      return undefined;
+    }
+    function resized(): void {
+      setZoom(zoomFor(zoomMode, pageWidth));
+    }
+    window.addEventListener('resize', resized);
+    return () => {
+      window.removeEventListener('resize', resized);
+    };
+  }, [doc, zoomMode, pageWidth, zoomFor]);
+
+  function changeZoom(by: 1 | -1 | 0): void {
+    if (by === 0) {
+      setZoomMode('opening');
+      setZoom(zoomFor('opening', pageWidth));
+      return;
+    }
+    setZoomMode('manual');
+    setZoom((current) => stepZoom(current, by));
+  }
+
+  function clearWork(): void {
+    setReplace(undefined);
+    setReplaceBlocked(false);
+    setTextDraft(undefined);
+    setSelectedId(undefined);
+    setCursorWordId(undefined);
+  }
+
+  function openSignature(): void {
+    setSignOrigin(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setSignOpen(true);
   }
 
   function setTool(next: EditorToolName): void {
     setToolState(next);
-    setReplace(undefined);
-    setTextDraft(undefined);
-    setSelectedId(undefined);
+    clearWork();
     setImageError('');
     if (next !== 'image' && next !== 'signature') {
       setPending(undefined);
     }
     if (next === 'signature') {
-      setSignOpen(true);
+      openSignature();
     }
   }
 
@@ -384,6 +376,15 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     setTool(next);
     setToolsOpen(false);
     setPanelOpen(next !== 'select');
+  }
+
+  function goToPage(index: number): void {
+    if (doc === undefined || index < 0 || index >= doc.frames.length) {
+      return;
+    }
+    setPage(index);
+    clearWork();
+    setPagesOpen(false);
   }
 
   const closeDocument = useCallback(() => {
@@ -405,13 +406,13 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
         return;
       }
       setBusy(true);
-      setStatus(t.opening);
       try {
         const bytes = await file.arrayBuffer();
         const summary = await gateway.open(file.name, bytes.slice(0));
         const frames = await view.load(new Uint8Array(bytes));
         setDoc({ name: baseName(file.name), summary, frames });
         // At opening: 100 %, or less when the page is wider than the work area.
+        setZoomMode('opening');
         window.requestAnimationFrame(() => {
           setZoom(Math.min(1, fitScale(frames[0]?.width)));
         });
@@ -420,43 +421,24 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
         setTexts({});
         setPage(0);
         setHistory(emptyHistory(initialFlatten));
-        setSelectedId(undefined);
         setReplace(undefined);
+        setReplaceBlocked(false);
         setTextDraft(undefined);
+        setSelectedId(undefined);
+        setCursorWordId(undefined);
         setSearch(undefined);
+        setNotice(undefined);
         setToolState(startTool);
-        setStatus('');
         if (startTool === 'signature') {
-          setSignOpen(true);
+          openSignature();
         }
       } catch (caught) {
-        const failure = failureOf(caught);
-        setStatus('');
-        switch (failure?.code) {
-          case 'encrypted':
-            setError(t.encrypted(file.name));
-            break;
-          case 'file-too-large':
-          case 'total-too-large':
-            setError(t.tooLarge);
-            break;
-          case 'too-many-pages':
-            setError(t.tooManyPages);
-            break;
-          case 'timeout':
-            setError(t.tooHeavy);
-            break;
-          case 'worker-failed':
-            setError(t.workerFailed);
-            break;
-          default:
-            setError(t.notAPdf);
-        }
+        setError(openFailureMessage(t, failureOf(caught), file.name));
       } finally {
         setBusy(false);
       }
     },
-    [gateway, view, t, initialFlatten, startTool],
+    [gateway, view, t, initialFlatten, startTool, fitScale],
   );
 
   const takeFiles = useCallback(
@@ -486,21 +468,6 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       takeFiles(props.initialFiles);
     }
   }, [props.initialFiles, takeFiles]);
-
-  // A PDF pasted with Ctrl V, anywhere but in a field.
-  useEffect(() => {
-    function handlePaste(event: ClipboardEvent): void {
-      const files = Array.from(event.clipboardData?.files ?? []);
-      if (files.length > 0 && !isTyping(event.target)) {
-        event.preventDefault();
-        takeFiles(files);
-      }
-    }
-    document.addEventListener('paste', handlePaste);
-    return () => {
-      document.removeEventListener('paste', handlePaste);
-    };
-  }, [takeFiles]);
 
   function loadTheExample(): void {
     setBusy(true);
@@ -542,6 +509,18 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     }
   }
 
+  function moved(id: string, dx: number, dy: number, merge = false): void {
+    const edit = plan.edits.find((candidate) => candidate.id === id);
+    if (edit !== undefined && edit.kind !== 'replace') {
+      change((current) => updateEdit(current, moveEdit(edit, dx, dy), merge));
+    }
+  }
+
+  /** Puts the focus on an object of the page, once it is drawn. */
+  function focusObject(id: string): void {
+    focusSoon(() => document.querySelector<HTMLElement>(`[data-edit="${id}"]`));
+  }
+
   // --- Replace text (spec § 2, A1) ---
   function checkReplace(draft: ReplaceDraft): void {
     gateway.check(draft.style.font, draft.text).then(
@@ -578,7 +557,11 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       return;
     }
     if (!word.replaceable) {
-      setStatus(t.notReplaceable);
+      // E6: the panel says so and offers whiteout.
+      setReplace(undefined);
+      setReplaceBlocked(true);
+      setPanelOpen(true);
+      tell(t.notReplaceable);
       return;
     }
     const picked = chosen ?? (scope === 'line' ? lineOf(words, word) : [word]);
@@ -597,6 +580,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       check: undefined,
     };
     setReplace(draft);
+    setReplaceBlocked(false);
     setSelectedId(undefined);
     setPanelOpen(true);
     checkReplace(draft);
@@ -604,6 +588,22 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
 
   function replaceWords(draft: ReplaceDraft): EditorWord[] {
     return words.filter((word) => draft.wordIds.includes(word.id));
+  }
+
+  function editReplace(
+    change: Partial<Pick<ReplaceDraft, 'text'>> & { font?: FontSelection },
+  ): void {
+    if (replace === undefined) {
+      return;
+    }
+    const draft: ReplaceDraft = {
+      ...replace,
+      text: change.text ?? replace.text,
+      style: change.font === undefined ? replace.style : { ...replace.style, font: change.font },
+      check: undefined,
+    };
+    setReplace(draft);
+    checkReplace(draft);
   }
 
   function confirmReplace(): void {
@@ -635,14 +635,49 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       false,
     );
     setReplace(undefined);
-    setStatus(t.replaced);
+    tell(t.replaced, { withChange: true });
+    focusSoon(() => toolButton(tool));
   }
+
+  const missing = useMemo(
+    () =>
+      replace?.check?.kind === 'zap' && replace.check.reason === 'missing-glyph'
+        ? replace.check.missing
+        : [],
+    [replace],
+  );
+
+  // A4: the panel says when the new text runs over the next word (nothing is cut).
+  const fonts = doc?.summary.fonts;
+  const overflows = useMemo(() => {
+    if (replace === undefined || fonts === undefined) {
+      return false;
+    }
+    const chosen = words.filter((word) => replace.wordIds.includes(word.id));
+    const check = replace.check;
+    const font = screenFont(
+      check?.kind === 'zap'
+        ? { kind: 'zap', family: check.family, bold: check.bold, italic: check.italic }
+        : replace.style.font,
+      fonts,
+    );
+    return overflowsNext(
+      words,
+      chosen,
+      textWidth(replace.text, replace.style.size, font.family, font.bold),
+    );
+  }, [replace, words, fonts]);
 
   // --- Images and signatures (A6, A7) ---
   function chooseImage(file: File): void {
     setImageError('');
     readImageFile(file, props.toPng).then(
       (image) => {
+        imageInfos.current.set(image.bytes, {
+          name: image.name,
+          width: image.width,
+          height: image.height,
+        });
         if (selected?.kind === 'image' && !selected.signature) {
           change((current) =>
             updateEdit(current, { ...selected, bytes: image.bytes, format: image.format }),
@@ -668,35 +703,17 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     if (pending === undefined || frame === undefined) {
       return;
     }
-    const natural = pending.signature
-      ? SIGNATURE_WIDTH
-      : Math.min((pending.width * 72) / 96, frame.width * 0.4);
-    const width = Math.max(8, natural);
-    const height = (width * pending.height) / Math.max(1, pending.width);
-    const edit: ImageEdit = {
-      kind: 'image',
-      id: newEditId('image'),
-      page,
-      rect: {
-        x0: point.x - width / 2,
-        y0: point.y - height / 2,
-        x1: point.x + width / 2,
-        y1: point.y + height / 2,
-      },
-      format: pending.format,
-      bytes: pending.bytes,
-      rotation: 0,
-      opacity: 1,
-      signature: pending.signature,
-    };
-    add(edit);
+    add(imageAt(pending, frame, page, point));
     setPending(undefined);
   }
 
   function placeSignature(png: string, keep: boolean): void {
-    if (keep) {
-      signatures.keep(png);
-      setSavedSignature(signatures.get());
+    if (keep && png !== savedSignature) {
+      if (signatures.keep(png)) {
+        setSavedSignature(signatures.get());
+      } else {
+        tell(t.signatureNotKept, { warning: true });
+      }
     }
     const bytes = bytesOfDataUrl(png);
     const size = pngSize(bytes);
@@ -710,6 +727,13 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     });
     setSignOpen(false);
     setToolState('signature');
+    // The page takes the focus: a click, or Enter, places the signature.
+    focusSoon(() => document.getElementById(PAGE_ID));
+  }
+
+  function pageBackground(edit: WhiteoutEdit): void {
+    const colour = sampleColour(drawn.current.canvas, drawn.current.transform, edit.rect);
+    change((current) => updateEdit(current, { ...edit, colour }));
   }
 
   // --- Pointer on the page ---
@@ -733,11 +757,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
           // A click beside the text being typed ends it.
           commitTextDraft();
         } else {
-          setTextDraft({
-            page,
-            origin: { x: point.x, y: point.y - textStyle.size * 0.8 },
-            text: '',
-          });
+          setTextDraft({ page, origin: textOriginAt(point, textStyle), text: '' });
         }
         break;
       case 'image':
@@ -751,18 +771,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
         break;
       case 'annotate':
         if (annotate.tool === 'note') {
-          const edit: AnnotationEdit = {
-            kind: 'annotation',
-            id: newEditId('note'),
-            page,
-            type: 'note',
-            rect: { x0: point.x, y0: point.y - 20, x1: point.x + 20, y1: point.y },
-            colour: colourOfHex(annotate.colour),
-            opacity: 1,
-            width: 1,
-            contents: '',
-          };
-          add(edit);
+          add(noteAt(page, point, annotate.colour));
           setPanelOpen(true);
         }
         break;
@@ -782,126 +791,40 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     }
   }
 
-  function dragged(from: Point, to: Point): void {
-    const rect = dragRect(from, to, 0);
-    if (tool === 'whiteout') {
-      if (rect.x1 - rect.x0 < 3 || rect.y1 - rect.y0 < 3) {
-        return;
-      }
-      add({
-        kind: 'whiteout',
-        id: newEditId('whiteout'),
-        page,
-        rect,
-        colour: sampleColour(drawn.current.canvas, drawn.current.transform, rect),
-      });
+  function addWhiteout(rect: Rect): WhiteoutEdit | undefined {
+    const edit = whiteoutEdit(
+      page,
+      rect,
+      sampleColour(drawn.current.canvas, drawn.current.transform, rect),
+    );
+    if (edit !== undefined) {
+      add(edit);
       setPanelOpen(true);
+    }
+    return edit;
+  }
+
+  function dragged(from: Point, to: Point): void {
+    if (tool === 'whiteout') {
+      addWhiteout(dragRect(from, to, 0));
       return;
     }
     if (tool !== 'annotate') {
       return;
     }
-    const common = {
-      kind: 'annotation',
-      page,
-      colour: colourOfHex(annotate.colour),
-      opacity: annotate.opacity,
-    } as const;
-    if (
-      annotate.tool === 'highlight' ||
-      annotate.tool === 'underline' ||
-      annotate.tool === 'strike'
-    ) {
-      const quads = quadsUnder(words, rect);
-      if (quads.length === 0) {
-        return;
-      }
-      add(
-        {
-          ...common,
-          id: newEditId(annotate.tool),
-          type: annotate.tool,
-          rect: quads.reduce(union),
-          quads,
-          width: 1,
-        },
-        false,
-      );
-      return;
-    }
-    if (annotate.tool === 'shape') {
-      const pad = annotate.width;
-      if (annotate.shape === 'line' || annotate.shape === 'arrow') {
-        if (Math.hypot(to.x - from.x, to.y - from.y) < 3) {
-          return;
-        }
-        const box = dragRect(from, to, 0);
-        add(
-          {
-            ...common,
-            id: newEditId(annotate.shape),
-            type: annotate.shape,
-            rect: {
-              x0: box.x0 - pad * 3,
-              y0: box.y0 - pad * 3,
-              x1: box.x1 + pad * 3,
-              y1: box.y1 + pad * 3,
-            },
-            paths: [[from, to]],
-            width: annotate.width,
-          },
-          false,
-        );
-        return;
-      }
-      if (rect.x1 - rect.x0 < 3 || rect.y1 - rect.y0 < 3) {
-        return;
-      }
-      add(
-        {
-          ...common,
-          id: newEditId(annotate.shape),
-          type: annotate.shape,
-          rect,
-          width: annotate.width,
-        },
-        false,
-      );
+    const edit =
+      annotate.tool === 'shape'
+        ? shapeAnnotation(annotate, page, from, to)
+        : markAnnotation(annotate, page, quadsUnder(words, dragRect(from, to, 0)));
+    if (edit !== undefined) {
+      add(edit, false);
     }
   }
 
   function inked(points: readonly Point[]): void {
-    if (tool !== 'annotate' || annotate.tool !== 'ink' || points.length < 2) {
-      return;
-    }
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
-    const pad = annotate.width;
-    add(
-      {
-        kind: 'annotation',
-        id: newEditId('ink'),
-        page,
-        type: 'ink',
-        rect: {
-          x0: Math.min(...xs) - pad,
-          y0: Math.min(...ys) - pad,
-          x1: Math.max(...xs) + pad,
-          y1: Math.max(...ys) + pad,
-        },
-        paths: [points.slice()],
-        colour: colourOfHex(annotate.colour),
-        opacity: annotate.opacity,
-        width: annotate.width,
-      },
-      false,
-    );
-  }
-
-  function moved(id: string, dx: number, dy: number): void {
-    const edit = plan.edits.find((candidate) => candidate.id === id);
-    if (edit !== undefined) {
-      change((current) => updateEdit(current, moveEdit(edit, dx, dy)));
+    const edit = tool === 'annotate' ? inkAnnotation(annotate, page, points) : undefined;
+    if (edit !== undefined && annotate.tool === 'ink') {
+      add(edit, false);
     }
   }
 
@@ -922,7 +845,101 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     setPanelOpen(true);
   }
 
+  // --- Keyboard on the page (spec § 5: every tool works without a pointer) ---
+  const walksWords = tool === 'replace' || marksText(tool, annotate);
+
+  function placeFromKeyboard(): void {
+    if (frame === undefined) {
+      return;
+    }
+    const centre = centreOf(frame);
+    switch (tool) {
+      case 'replace':
+        if (cursorWord !== undefined) {
+          startReplace(cursorWord);
+        } else if (pageText?.scanned === true) {
+          setPanelOpen(true);
+        }
+        return;
+      case 'addText':
+        setTextDraft({
+          page,
+          origin: textOriginAt({ x: centre.x - 60, y: centre.y }, textStyle),
+          text: '',
+        });
+        return;
+      case 'image':
+      case 'signature':
+        if (pending !== undefined) {
+          const edit = imageAt(pending, frame, page, centre);
+          add(edit);
+          setPending(undefined);
+          focusObject(edit.id);
+        } else if (tool === 'signature') {
+          openSignature();
+        } else {
+          setPanelOpen(true);
+          document.querySelector<HTMLInputElement>('.ed-image-choose input')?.click();
+        }
+        return;
+      case 'whiteout': {
+        const edit = addWhiteout(
+          centredRect(frame.width, frame.height, KEY_WHITEOUT.width, KEY_WHITEOUT.height),
+        );
+        if (edit !== undefined) {
+          focusObject(edit.id);
+        }
+        return;
+      }
+      case 'annotate': {
+        const edit = annotationAtCentre(annotate, page, frame, cursorWord?.box);
+        if (edit !== undefined) {
+          add(edit);
+          setPanelOpen(true);
+          focusObject(edit.id);
+        }
+        return;
+      }
+      case 'fill':
+        setPanelOpen(true);
+        focusSoon(() => document.getElementById('ed-field-0'));
+        return;
+      case 'select':
+        return;
+    }
+  }
+
+  function pageKey(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    const step = ARROW_STEPS[event.key];
+    if (walksWords && step !== undefined && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      setCursorWordId(wordStep(words, cursorWord, step)?.id);
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      placeFromKeyboard();
+    }
+  }
+
   // --- Search (Ctrl F) ---
+  function openSearch(): void {
+    // Drawn at once, so the field takes the focus in the same key press.
+    flushSync(() => {
+      setSearch((current) => current ?? { query: '', matches: [], index: 0 });
+    });
+    searchInput.current?.focus();
+    searchInput.current?.select();
+  }
+
+  function closeSearch(): void {
+    setSearch(undefined);
+    searchButton.current?.focus();
+  }
+
   function runSearch(query: string): void {
     setSearch({ query, matches: [], index: 0 });
     if (query.trim() === '') {
@@ -961,108 +978,97 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     if (currentMatch?.page === page) {
       currentMatch.wordIds.forEach((id) => ids.add(id));
     }
+    if (cursorWordId !== undefined) {
+      ids.add(cursorWordId);
+    }
     return words.filter((word) => ids.has(word.id));
-  }, [replace, currentMatch, page, words]);
+  }, [replace, currentMatch, page, words, cursorWordId]);
 
   // --- Save (spec § 4) ---
   async function save(): Promise<void> {
     if (doc === undefined || saving) {
       return;
     }
+    const sent = history.present;
     setSaving(true);
     setError('');
-    setStatus(t.saving);
+    tell(t.saving);
     try {
-      const bytes = await gateway.save(planOf(history));
+      const saved = await gateway.save(sent);
       const name = `${fileName.trim() === '' ? doc.name : fileName.trim()}.pdf`;
-      saveFile(bytes, name, 'application/pdf');
+      saveFile(saved.bytes, name, 'application/pdf');
       shell.fileOpened(name);
-      setStatus(t.saved);
+      keepNotice.current = true;
+      setHistory((current) => markSaved(current, sent));
+      const remnants = remnantsMessage(t, saved.remnants);
+      tell(remnants ?? t.saved, { warning: remnants !== undefined });
     } catch (caught) {
-      const failure = failureOf(caught);
-      setStatus('');
-      if (failure?.code === 'image-not-erasable') {
-        setError(t.imageNotErasable);
-      } else if (
-        failure?.code === 'unsupported-character' &&
-        'character' in failure &&
-        failure.character !== undefined
-      ) {
-        setError(t.noFontHas(`«\u00a0${failure.character}\u00a0»`));
-      } else if (failure?.code === 'font-unavailable') {
-        setError(t.fontNotLoaded);
-      } else if (failure?.code === 'timeout') {
-        setError(t.tooHeavy);
-      } else {
-        setError(t.saveFailed);
-      }
+      setNotice(undefined);
+      setError(saveFailureMessage(t, failureOf(caught)));
     } finally {
       setSaving(false);
     }
   }
 
-  // --- Keyboard (spec § 6) ---
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent): void {
-      const state = { tool, selected, doc, history, search, replace };
-      if (state.doc === undefined) {
-        return;
-      }
-      const control = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
-      if (control && key === 'f') {
-        event.preventDefault();
-        setSearch((current) => current ?? { query: '', matches: [], index: 0 });
-        window.setTimeout(() => searchInput.current?.focus(), 0);
-        return;
-      }
-      if (control && key === 's') {
-        event.preventDefault();
-        void save();
-        return;
-      }
-      if (isTyping(event.target)) {
-        return;
-      }
-      if (control && key === 'z' && !event.shiftKey) {
-        event.preventDefault();
-        setHistory((current) => undo(current));
-      } else if (control && (key === 'y' || (key === 'z' && event.shiftKey))) {
-        event.preventDefault();
-        setHistory((current) => redo(current));
-      } else if (control && key === 'd' && state.selected !== undefined) {
-        event.preventDefault();
-        duplicate(state.selected.id);
-      } else if (!control && !event.altKey && TOOL_KEYS[key] !== undefined) {
-        setTool(TOOL_KEYS[key]);
-      } else if (
-        (event.key === 'Delete' || event.key === 'Backspace') &&
-        state.selected !== undefined
-      ) {
-        event.preventDefault();
-        remove(state.selected.id);
-      } else if (event.key.startsWith('Arrow') && state.selected !== undefined) {
-        event.preventDefault();
-        const step = event.shiftKey ? 10 : 1;
-        const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
-        const dy = event.key === 'ArrowUp' ? step : event.key === 'ArrowDown' ? -step : 0;
-        const edit = state.selected;
-        setHistory((current) => updateEdit(current, moveEdit(edit, dx, dy), true));
-      } else if (event.key === 'Escape') {
-        setSelectedId(undefined);
+  // --- Shortcuts (spec § 6) ---
+  useEditorKeyboard(doc !== undefined, {
+    find: openSearch,
+    save: () => void save(),
+    undo: () => {
+      setHistory(undo);
+    },
+    redo: () => {
+      setHistory(redo);
+    },
+    tool: setTool,
+    selectedId,
+    duplicate,
+    remove,
+    move: moved,
+    escape: () => {
+      if (textDraft !== undefined) {
+        setTextDraft(undefined);
+      } else if (replace !== undefined) {
         setReplace(undefined);
+      } else if (pending !== undefined) {
         setPending(undefined);
-      } else if ((key === '+' || key === '=') && !control) {
-        setZoom((current) => ZOOMS.find((value) => value > current + 0.001) ?? current);
-      } else if (key === '-' && !control) {
-        setZoom(
-          (current) => [...ZOOMS].reverse().find((value) => value < current - 0.001) ?? current,
-        );
+      } else if (selectedId !== undefined) {
+        setSelectedId(undefined);
+      } else if (cursorWordId !== undefined || replaceBlocked) {
+        setCursorWordId(undefined);
+        setReplaceBlocked(false);
+      } else if (search !== undefined) {
+        closeSearch();
+      } else if (tool !== 'select') {
+        setTool('select');
+      }
+    },
+    zoom: changeZoom,
+    page: (by) => {
+      goToPage(page + by);
+    },
+  });
+
+  // A PDF pasted with Ctrl V, anywhere but in a field; an image pasted goes on the page (A6).
+  useEffect(() => {
+    function handlePaste(event: ClipboardEvent): void {
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (files.length === 0 || isTyping(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      const [file] = files;
+      if (doc !== undefined && files.length === 1 && file?.type.startsWith('image/') === true) {
+        setToolState('image');
+        setPanelOpen(true);
+        chooseImage(file);
+      } else {
+        takeFiles(files);
       }
     }
-    document.addEventListener('keydown', handleKey);
+    document.addEventListener('paste', handlePaste);
     return () => {
-      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('paste', handlePaste);
     };
   });
 
@@ -1075,6 +1081,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       doc !== undefined
     ) {
       setToolState('image');
+      setPanelOpen(true);
       chooseImage(file);
     } else {
       takeFiles(files);
@@ -1129,585 +1136,351 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
             </ul>
           </div>
         )}
-        <EmptyScreen busy={busy} status={status} onFiles={takeFiles} onExample={loadTheExample} />
+        <EmptyScreen
+          busy={busy}
+          status={busy ? t.opening : ''}
+          onFiles={takeFiles}
+          onExample={loadTheExample}
+        />
         {help}
       </div>
     );
   }
 
-  const fieldValues: Readonly<Record<string, FieldValue>> = plan.fields;
-  const filled = doc.summary.fields.filter((field) =>
-    isFilled(fieldValues[field.name] ?? field.value),
+  const summary = doc.summary;
+  const filled = summary.fields.filter((field) =>
+    isFilled(plan.fields[field.name] ?? field.value),
   ).length;
   const placing = pending !== undefined;
   const hint = toolHint(t, tool, annotate, placing);
-  const zoomText = `${String(Math.round(zoom * 100))}\u00a0%`;
-  const fieldsShown = tool === 'fill' ? doc.summary.fields : [];
-
-  const toolButtons = (inSheet: boolean): React.JSX.Element[] =>
-    TOOLS.map(([name, icon]) => (
-      <button
-        key={name}
-        type="button"
-        className="ed-tool"
-        aria-pressed={tool === name}
-        tabIndex={inSheet || tool === name ? 0 : -1}
-        onClick={() => {
-          chooseTool(name);
-        }}
-      >
-        <Icon name={icon} size={20} />
-        <span>{toolLabel(t, name)}</span>
-      </button>
-    ));
-
-  const redactButton = (
-    <button type="button" className="ed-tool is-out" disabled title={t.redactSoon}>
-      <Icon name="redact" size={20} />
-      <span>{t.redact}</span>
-    </button>
-  );
-
-  const panel = (
-    <EditorPanel
-      t={t}
-      summary={doc.summary}
-      page={page}
-      frame={frame}
-      tool={tool}
-      selected={selected}
-      pageEdits={pageEdits}
-      scanned={pageText?.scanned === true}
-      replace={replace}
-      textStyle={textStyle}
-      annotate={annotate}
-      fieldValues={fieldValues}
-      flatten={plan.flatten}
-      imageError={imageError}
-      hasPendingImage={placing}
-      onUpdate={(edit, merge) => {
-        change((current) => updateEdit(current, edit, merge));
-      }}
-      onRemove={remove}
-      onDuplicate={duplicate}
-      onReplaceText={(text) => {
-        if (replace !== undefined) {
-          const draft = { ...replace, text, check: undefined };
-          setReplace(draft);
-          checkReplace(draft);
-        }
-      }}
-      onReplaceScope={(scope) => {
-        const first =
-          replace === undefined ? undefined : words.find((word) => word.id === replace.wordIds[0]);
-        startReplace(first, scope);
-      }}
-      onReplaceFont={(font) => {
-        if (replace !== undefined) {
-          const draft = { ...replace, style: { ...replace.style, font }, check: undefined };
-          setReplace(draft);
-          checkReplace(draft);
-        }
-      }}
-      onReplaceConfirm={confirmReplace}
-      onReplaceCancel={() => {
-        setReplace(undefined);
-      }}
-      onUseWhiteout={() => {
-        chooseTool('whiteout');
-      }}
-      onTextStyle={setTextStyle}
-      onChooseImage={chooseImage}
-      onSignature={() => {
-        setSignOpen(true);
-      }}
-      onAnnotate={setAnnotate}
-      onField={(name, value) => {
-        change((current) => setField(current, name, value));
-      }}
-      onFlatten={(flatten) => {
-        change((current) => setFlatten(current, flatten));
-      }}
-      onClearFields={() => {
-        change((current) => clearFields(current, doc.summary.fields));
-      }}
-      onClose={() => {
-        setPanelOpen(false);
-      }}
-    />
-  );
+  const keysHint = walksWords
+    ? t.pageKeysWords
+    : tool === 'select' || tool === 'fill'
+      ? hint
+      : t.pageKeysPlace;
+  const ghost =
+    pending === undefined
+      ? undefined
+      : (() => {
+          const rect = imageAt(pending, frame, page, { x: 0, y: 0 }).rect;
+          return {
+            width: rect.x1 - rect.x0,
+            height: rect.y1 - rect.y0,
+            bytes: pending.bytes,
+            format: pending.format,
+          };
+        })();
+  const editedPages = new Set(plan.edits.map((edit) => edit.page));
 
   return (
     <div className="ed">
-      {band}
-      <div className="ed-docbar">
-        <PdfInput className="btn btn-ghost btn-small ed-desk" disabled={busy} onFiles={takeFiles}>
-          <Icon name="folder" size={18} />
-          {t.open}
-        </PdfInput>
-        <span className="org-sep ed-desk" aria-hidden="true" />
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t.undo}
-          disabled={history.past.length === 0}
-          onClick={() => {
+      {/* The editor fills the window under the top bar; the help comes after it. */}
+      <div className="ed-frame">
+        {band}
+        <DocBar
+          t={t}
+          busy={busy}
+          saving={saving}
+          canUndo={history.past.length > 0}
+          canRedo={history.future.length > 0}
+          zoom={zoom}
+          pageText={t.statusPage(page + 1, summary.pageCount)}
+          pagesOpen={pagesOpen}
+          searchOpen={search !== undefined}
+          searchButton={searchButton}
+          fileName={fileName}
+          onFiles={takeFiles}
+          onUndo={() => {
             setHistory(undo);
           }}
-        >
-          <Icon name="undo" size={18} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t.redo}
-          disabled={history.future.length === 0}
-          onClick={() => {
+          onRedo={() => {
             setHistory(redo);
           }}
-        >
-          <Icon name="redo" size={18} />
-        </button>
-        <span className="org-sep ed-desk" aria-hidden="true" />
-        <button
-          type="button"
-          className="icon-button ed-desk"
-          aria-label={t.zoomOut}
-          disabled={zoom <= MIN_ZOOM}
-          onClick={() => {
-            setZoom(
-              (current) => [...ZOOMS].reverse().find((value) => value < current - 0.001) ?? current,
-            );
-          }}
-        >
-          <Icon name="zoomOut" size={18} />
-        </button>
-        <span className="ed-zoom ed-desk">{zoomText}</span>
-        <button
-          type="button"
-          className="icon-button ed-desk"
-          aria-label={t.zoomIn}
-          disabled={zoom >= MAX_ZOOM}
-          onClick={() => {
-            setZoom((current) => ZOOMS.find((value) => value > current + 0.001) ?? current);
-          }}
-        >
-          <Icon name="zoomIn" size={18} />
-        </button>
-        <button
-          type="button"
-          className="icon-button ed-desk"
-          aria-label={t.fitWidth}
-          onClick={() => {
+          onZoom={changeZoom}
+          onFit={() => {
+            setZoomMode('fit');
             setZoom(fitScale(frame.width));
           }}
-        >
-          <Icon name="fit" size={18} />
-        </button>
-        <span className="org-sep ed-desk" aria-hidden="true" />
-        <span className="ed-phone ed-docbar-page">
-          {t.statusPage(page + 1, doc.summary.pageCount)}
-        </span>
-        <button
-          type="button"
-          className="icon-button ed-phone"
-          aria-label={t.pages}
-          aria-expanded={pagesOpen}
-          onClick={() => {
+          onPages={() => {
             setPagesOpen((open) => !open);
           }}
-        >
-          <Icon name="copy" size={18} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t.find}
-          aria-expanded={search !== undefined}
-          onClick={() => {
-            setSearch((current) =>
-              current === undefined ? { query: '', matches: [], index: 0 } : undefined,
-            );
-            window.setTimeout(() => searchInput.current?.focus(), 0);
+          onSearch={() => {
+            if (search === undefined) {
+              openSearch();
+            } else {
+              closeSearch();
+            }
           }}
-        >
-          <Icon name="search" size={18} />
-        </button>
-        <span className="org-spacer" />
-        <label className="org-name ed-desk">
-          <span className="visually-hidden">{t.fileName}</span>
-          <input
-            value={fileName}
-            maxLength={120}
-            onChange={(event) => {
-              setFileName(event.target.value.replace(/[\\/:*?"<>|]/g, ''));
-            }}
-          />
-          <span>.pdf</span>
-        </label>
-        <button
-          type="button"
-          className="btn btn-accent btn-small ed-desk"
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          <Icon name="download" size={18} />
-          {saving ? t.saving : t.save}
-        </button>
-      </div>
+          onFileName={setFileName}
+          onSave={() => void save()}
+        />
 
-      {search !== undefined && (
-        <div className="ed-search" role="search">
-          <label className="visually-hidden" htmlFor="ed-search-input">
-            {t.searchLabel}
-          </label>
-          <Icon name="search" size={18} />
-          <input
-            id="ed-search-input"
-            ref={searchInput}
-            className="inp"
-            value={search.query}
-            maxLength={200}
-            onChange={(event) => {
-              runSearch(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                stepSearch(event.shiftKey ? -1 : 1);
-              } else if (event.key === 'Escape') {
-                setSearch(undefined);
-              }
-            }}
-          />
-          <span className="ed-search-count" aria-live="polite">
-            {search.query.trim() === ''
-              ? ''
-              : t.searchCount(
-                  search.matches.length === 0 ? 0 : search.index + 1,
-                  search.matches.length,
-                )}
-          </span>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.searchPrevious}
-            disabled={search.matches.length === 0}
-            onClick={() => {
-              stepSearch(-1);
-            }}
-          >
-            <span className="ed-flip-up">
-              <Icon name="expand" size={18} />
-            </span>
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.searchNext}
-            disabled={search.matches.length === 0}
-            onClick={() => {
-              stepSearch(1);
-            }}
-          >
-            <Icon name="expand" size={18} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            disabled={currentMatch === undefined || currentMatch.page !== page}
-            onClick={() => {
+        {search !== undefined && (
+          <SearchBar
+            t={t}
+            search={search}
+            input={searchInput}
+            canReplace={currentMatch !== undefined && currentMatch.page === page}
+            onQuery={runSearch}
+            onStep={stepSearch}
+            onReplace={() => {
               if (currentMatch !== undefined) {
                 const chosen = words.filter((word) => currentMatch.wordIds.includes(word.id));
                 setToolState('replace');
                 startReplace(chosen[0], 'word', chosen);
               }
             }}
-          >
-            {t.replaceThis}
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.searchClose}
-            onClick={() => {
-              setSearch(undefined);
-            }}
-          >
-            <Icon name="close" size={18} />
-          </button>
-        </div>
-      )}
+            onClose={closeSearch}
+          />
+        )}
 
-      <div
-        className="ed-tools"
-        role="toolbar"
-        aria-label={t.toolbar}
-        onKeyDown={(event) => {
-          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
-            return;
-          }
-          const buttons = Array.from(
-            event.currentTarget.querySelectorAll<HTMLButtonElement>('.ed-tool:not(:disabled)'),
-          );
-          const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-          const next =
-            buttons[
-              (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length
-            ];
-          next?.focus();
-          event.preventDefault();
-        }}
-      >
-        {toolButtons(false)}
-        <span className="org-sep" aria-hidden="true" />
-        {redactButton}
-        <p className="ed-hint">{hint}</p>
-      </div>
+        <ToolBar t={t} tool={tool} hint={hint} onChoose={chooseTool} />
 
-      {error !== '' && (
-        <div role="alert" className="org-errors ed-errors">
-          <ul>
-            <li>{error}</li>
-          </ul>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.close}
-            onClick={() => {
-              setError('');
-            }}
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
+        {error !== '' && (
+          <div role="alert" className="org-errors ed-errors">
+            <ul>
+              <li>{error}</li>
+            </ul>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t.close}
+              onClick={() => {
+                setError('');
+              }}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        )}
 
-      <div className={`ed-work${fileDrop.dragging ? ' is-dragging' : ''}`} {...fileDrop.handlers}>
-        <nav className={`ed-thumbs${pagesOpen ? ' is-open' : ''}`} aria-label={t.pages}>
-          <p className="ed-thumbs-head">{t.pagesCount(doc.summary.pageCount)}</p>
-          <ol className="ed-thumb-list">
-            {doc.frames.map((thumbFrame, index) => (
-              <li key={index}>
-                <Thumbnail
-                  view={view}
-                  page={index}
-                  frame={thumbFrame}
-                  current={index === page}
-                  edits={plan.edits.some((edit) => edit.page === index)}
-                  label={t.pageNumber(index + 1)}
-                  onClick={() => {
-                    setPage(index);
-                    setSelectedId(undefined);
-                    setReplace(undefined);
-                    setTextDraft(undefined);
-                    setPagesOpen(false);
-                  }}
-                />
-              </li>
-            ))}
-          </ol>
-          <a className="ed-thumbs-link" href="/pdf/organize">
-            {t.reorder}
-          </a>
-        </nav>
-
-        <div className="ed-canvas" ref={canvasArea}>
-          <PageStage
-            key={page}
+        <div className={`ed-work${fileDrop.dragging ? ' is-dragging' : ''}`} {...fileDrop.handlers}>
+          <PageList
+            t={t}
             view={view}
+            frames={doc.frames}
             page={page}
-            scale={zoom}
-            frame={frame}
-            label={t.pageNumber(page + 1)}
-            edits={pageEdits}
-            words={words}
-            fonts={doc.summary.fonts}
-            fields={fieldsShown}
-            gesture={gestureOf(tool, annotate)}
-            selectedId={selectedId}
-            marked={marked}
-            hoverable={tool === 'replace' && replace === undefined}
-            strokeColour={annotate.colour}
-            onPress={press}
-            onDoublePress={doublePress}
-            onMove={moved}
-            onRect={dragged}
-            onInk={inked}
-            onFieldClick={(name) => {
-              const index = doc.summary.fields.findIndex((field) => field.name === name);
-              setPanelOpen(true);
-              window.setTimeout(
-                () => document.getElementById(`ed-field-${String(index)}`)?.focus(),
-                0,
-              );
-            }}
-            onCanvas={(canvas, transform) => {
-              drawn.current = { canvas, transform };
-            }}
-          >
-            {(transform) => (
-              <>
-                {replace?.page === page &&
-                  (() => {
-                    const chosen = replaceWords(replace);
-                    if (chosen.length === 0) {
-                      return null;
-                    }
-                    const box = screenBox(transform, chosen.map((word) => word.box).reduce(union));
-                    const font = screenFont(replace.style.font, doc.summary.fonts);
-                    return (
-                      <input
-                        className="ed-inline"
-                        aria-label={t.newText}
-                        // The field sits where the old text is, at its size.
-                        style={{
-                          left: box.left - 4,
-                          top: box.top - 3,
-                          minWidth: box.width + 8,
-                          width: `${String(Math.max(replace.text.length, 4) * 0.62)}em`,
-                          height: box.height + 6,
-                          fontSize: replace.style.size * zoom,
-                          fontFamily: font.family,
-                          fontWeight: font.bold ? 700 : 400,
-                          fontStyle: font.italic ? 'italic' : 'normal',
-                        }}
-                        value={replace.text}
-                        // A click on a word opens this field to type at once (spec § 2).
-                        // eslint-disable-next-line jsx-a11y/no-autofocus
-                        autoFocus
-                        onChange={(event) => {
-                          const draft = { ...replace, text: event.target.value, check: undefined };
-                          setReplace(draft);
-                          checkReplace(draft);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            confirmReplace();
-                          } else if (event.key === 'Escape') {
-                            event.preventDefault();
-                            setReplace(undefined);
-                          }
-                        }}
-                      />
-                    );
-                  })()}
-                {textDraft?.page === page &&
-                  (() => {
-                    const at = toScreen(transform, {
-                      x: textDraft.origin.x,
-                      y: textDraft.origin.y + textStyle.size * 0.8,
-                    });
-                    const font = screenFont(textStyle.font, doc.summary.fonts);
-                    return (
-                      <textarea
-                        className="ed-inline ed-inline-text"
-                        aria-label={t.text}
-                        style={{
-                          left: at.x - 3,
-                          top: at.y - 2,
-                          fontSize: textStyle.size * zoom,
-                          fontFamily: font.family,
-                          fontWeight: font.bold ? 700 : 400,
-                          fontStyle: font.italic ? 'italic' : 'normal',
-                        }}
-                        value={textDraft.text}
-                        maxLength={2000}
-                        // The click on the page asks for a text right there (A5).
-                        // eslint-disable-next-line jsx-a11y/no-autofocus
-                        autoFocus
-                        onChange={(event) => {
-                          setTextDraft({ ...textDraft, text: event.target.value });
-                        }}
-                        onBlur={commitTextDraft}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') {
-                            event.preventDefault();
-                            setTextDraft(undefined);
-                          } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                            event.preventDefault();
-                            commitTextDraft();
-                          }
-                        }}
-                      />
-                    );
-                  })()}
-                {fieldsShown.flatMap((field) => {
-                  const value = fieldValues[field.name];
-                  if (value === undefined) {
-                    return [];
-                  }
-                  const shown =
-                    typeof value === 'boolean'
-                      ? value
-                        ? '✓'
-                        : ''
-                      : Array.isArray(value)
-                        ? value.join(', ')
-                        : value;
-                  return field.widgets
-                    .filter((widget) => widget.page === page)
-                    .map((widget) => {
-                      const box = screenBox(transform, widget.rect);
-                      return (
-                        <span
-                          key={`${field.name}-${String(widget.rect.x0)}-${String(widget.rect.y0)}`}
-                          className="ed-field-value"
-                          aria-hidden="true"
-                          style={{
-                            left: box.left,
-                            top: box.top,
-                            width: box.width,
-                            height: box.height,
-                            fontSize: Math.min(12 * zoom, box.height * 0.7),
-                          }}
-                        >
-                          {shown}
-                        </span>
+            open={pagesOpen}
+            edited={editedPages}
+            onPage={goToPage}
+          />
+
+          <div className="ed-canvas" ref={canvasArea}>
+            <PageStage
+              key={page}
+              view={view}
+              page={page}
+              scale={zoom}
+              frame={frame}
+              label={t.pageNumber(page + 1)}
+              keysHint={keysHint}
+              edits={pageEdits}
+              words={words}
+              fonts={summary.fonts}
+              fields={tool === 'fill' ? summary.fields : []}
+              gesture={gestureOf(tool, annotate)}
+              selectedId={selectedId}
+              marked={marked}
+              hoverable={walksWords && replace === undefined}
+              strokeColour={annotate.colour}
+              ghost={ghost}
+              onKeyDown={pageKey}
+              onPress={press}
+              onDoublePress={doublePress}
+              onMove={(id, dx, dy) => {
+                moved(id, dx, dy);
+              }}
+              onRect={dragged}
+              onInk={inked}
+              onFieldClick={(name) => {
+                const index = summary.fields.findIndex((field) => field.name === name);
+                setPanelOpen(true);
+                focusSoon(() => document.getElementById(`ed-field-${String(index)}`));
+              }}
+              onCanvas={(canvas, transform) => {
+                drawn.current = { canvas, transform };
+              }}
+            >
+              {(transform) => (
+                <>
+                  <ObjectLayer
+                    t={t}
+                    transform={transform}
+                    edits={pageEdits}
+                    words={words}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    onMove={moved}
+                    onChange={(edit, merge) => {
+                      change((current) => updateEdit(current, edit, merge));
+                    }}
+                    onRemove={remove}
+                    onDuplicate={duplicate}
+                    onOpen={(id) => {
+                      setSelectedId(id);
+                      setPanelOpen(true);
+                      focusSoon(() =>
+                        document.querySelector<HTMLElement>(
+                          '.ed-panel .ed-sec input, .ed-panel .ed-sec textarea, .ed-panel .ed-sec select, .ed-panel .ed-sec button',
+                        ),
                       );
-                    });
-                })}
-              </>
-            )}
-          </PageStage>
+                    }}
+                  />
+                  {replace?.page === page && (
+                    <ReplaceInline
+                      t={t}
+                      transform={transform}
+                      zoom={zoom}
+                      replace={replace}
+                      chosen={replaceWords(replace)}
+                      fonts={summary.fonts}
+                      missing={missing}
+                      onText={(text) => {
+                        editReplace({ text });
+                      }}
+                      onConfirm={confirmReplace}
+                      onCancel={() => {
+                        setReplace(undefined);
+                        focusSoon(() => document.getElementById(PAGE_ID));
+                      }}
+                    />
+                  )}
+                  {textDraft?.page === page && (
+                    <TextDraftInline
+                      t={t}
+                      transform={transform}
+                      zoom={zoom}
+                      draft={textDraft}
+                      style={textStyle}
+                      fonts={summary.fonts}
+                      onText={(text) => {
+                        setTextDraft({ ...textDraft, text });
+                      }}
+                      onCommit={commitTextDraft}
+                      onCancel={() => {
+                        setTextDraft(undefined);
+                      }}
+                    />
+                  )}
+                  {tool === 'fill' && (
+                    <FieldValues
+                      transform={transform}
+                      zoom={zoom}
+                      page={page}
+                      fields={summary.fields}
+                      values={plan.fields}
+                    />
+                  )}
+                </>
+              )}
+            </PageStage>
+          </div>
+
+          <aside
+            className={`ed-panel${panelOpen ? ' is-open' : ''}${replace !== undefined ? ' is-compact' : ''}`}
+            aria-labelledby={PANEL_TITLE_ID}
+          >
+            <EditorPanel
+              t={t}
+              summary={summary}
+              page={page}
+              frame={frame}
+              tool={tool}
+              selected={selected}
+              pageEdits={pageEdits}
+              words={words}
+              scanned={pageText?.scanned === true}
+              replace={replace}
+              replaceBlocked={replaceBlocked}
+              overflows={overflows}
+              textStyle={textStyle}
+              annotate={annotate}
+              fieldValues={plan.fields}
+              flatten={plan.flatten}
+              imageError={imageError}
+              imageInfo={(bytes) => imageInfos.current.get(bytes)}
+              onUpdate={(edit, merge) => {
+                change((current) => updateEdit(current, edit, merge));
+              }}
+              onRemove={remove}
+              onDuplicate={duplicate}
+              onReplaceText={(text) => {
+                editReplace({ text });
+              }}
+              onReplaceScope={(scope) => {
+                const first =
+                  replace === undefined
+                    ? undefined
+                    : words.find((word) => word.id === replace.wordIds[0]);
+                startReplace(first, scope);
+              }}
+              onReplaceFont={(font) => {
+                editReplace({ font });
+              }}
+              onReplaceConfirm={confirmReplace}
+              onReplaceCancel={() => {
+                setReplace(undefined);
+              }}
+              onUseWhiteout={() => {
+                chooseTool('whiteout');
+              }}
+              onAddText={() => {
+                chooseTool('addText');
+              }}
+              onTextStyle={setTextStyle}
+              onChooseImage={chooseImage}
+              onSignature={openSignature}
+              onAnnotate={setAnnotate}
+              onField={(name, value) => {
+                change((current) => setField(current, name, value));
+              }}
+              onFlatten={(flatten) => {
+                change((current) => setFlatten(current, flatten));
+              }}
+              onClearFields={() => {
+                change((current) => clearFields(current, summary.fields));
+              }}
+              onPageBackground={pageBackground}
+              onClose={() => {
+                setPanelOpen(false);
+              }}
+            />
+          </aside>
         </div>
 
-        <aside className={`ed-panel${panelOpen ? ' is-open' : ''}`} aria-label={t.settings}>
-          {panel}
-        </aside>
-      </div>
+        <StatusLine
+          t={t}
+          page={page}
+          pageCount={summary.pageCount}
+          zoom={zoom}
+          toolLabel={toolLabel(t, tool, annotate)}
+          filled={summary.fields.length > 0 ? filled : undefined}
+          changes={changeCount(history)}
+          notice={notice}
+          announcement={announcement}
+        />
 
-      <div className="ed-status">
-        <span className="ed-desk">{t.statusPage(page + 1, doc.summary.pageCount)}</span>
-        <span className="ed-desk">{t.statusZoom(Math.round(zoom * 100))}</span>
-        <span className="is-ink">{toolLabel(t, tool)}</span>
-        {doc.summary.fields.length > 0 && <span className="ed-desk">{t.filledStatus(filled)}</span>}
-        <span className="push" role="status">
-          {status !== '' ? status : t.changes(changeCount(history))}
-        </span>
-      </div>
-
-      <div className="m-bottom ed-phone-bar">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => {
-            setToolsOpen(true);
-          }}
-        >
-          <Icon name="sliders" size={18} />
-          {t.tools}
-        </button>
-        <button
-          type="button"
-          className="btn btn-accent"
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          <Icon name="download" size={18} />
-          {saving ? t.saving : t.save}
-        </button>
+        <div className="m-bottom ed-phone-bar">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setToolsOpen(true);
+            }}
+          >
+            <Icon name="sliders" size={18} />
+            {t.tools}
+          </button>
+          <button
+            type="button"
+            className="btn btn-accent"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            <Icon name="download" size={18} />
+            {saving ? t.saving : t.save}
+          </button>
+        </div>
       </div>
 
       {toolsOpen && (
@@ -1728,8 +1501,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
               </button>
             </div>
             <div className="m-toolgrid">
-              {toolButtons(true)}
-              {redactButton}
+              <ToolButtons t={t} tool={tool} inSheet onChoose={chooseTool} />
             </div>
           </div>
         </dialog>
@@ -1767,6 +1539,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       <SignatureDialog
         open={signOpen}
         saved={savedSignature}
+        returnFocusTo={signOrigin}
         onClose={() => {
           setSignOpen(false);
         }}
@@ -1778,82 +1551,5 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       />
       {help}
     </div>
-  );
-}
-
-interface ThumbnailProps {
-  readonly view: PdfView;
-  readonly page: number;
-  readonly frame: PageFrame;
-  readonly current: boolean;
-  readonly edits: boolean;
-  readonly label: string;
-  readonly onClick: () => void;
-}
-
-const THUMB_WIDTH = 84;
-
-/** A page in the list on the left, drawn when it comes into view. */
-function Thumbnail({
-  view,
-  page,
-  frame,
-  current,
-  edits,
-  label,
-  onClick,
-}: ThumbnailProps): React.JSX.Element {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const element = canvas.current;
-    const target = button.current;
-    if (element === null || target === null) {
-      return undefined;
-    }
-    let done = false;
-    const draw = (): void => {
-      if (!done) {
-        done = true;
-        view.render(page, element, THUMB_WIDTH / frame.width).catch(() => undefined);
-      }
-    };
-    if (typeof IntersectionObserver !== 'function') {
-      draw();
-      return undefined;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        draw();
-        observer.disconnect();
-      }
-    });
-    observer.observe(target);
-    return () => {
-      observer.disconnect();
-    };
-  }, [view, page, frame.width]);
-  return (
-    <button
-      ref={button}
-      type="button"
-      className="ed-thumb"
-      aria-current={current}
-      aria-label={label}
-      onClick={onClick}
-    >
-      <canvas
-        ref={canvas}
-        className="ed-thumb-canvas"
-        style={{ width: THUMB_WIDTH, height: (THUMB_WIDTH * frame.height) / frame.width }}
-        aria-hidden="true"
-      />
-      <span aria-hidden="true">{page + 1}</span>
-      {edits && (
-        <span className="ed-thumb-mark" aria-hidden="true">
-          ●
-        </span>
-      )}
-    </button>
   );
 }

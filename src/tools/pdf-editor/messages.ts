@@ -5,7 +5,6 @@ export const messages = defineMessages({
   en: {
     toolName: 'Edit a PDF',
     settings: 'Settings',
-    redactSoon: 'Coming soon: redact a PDF',
     helpStep1: 'Drop a PDF, or choose one.',
     helpStep2:
       'Pick a tool: replace a text, add text or an image, sign, cover with whiteout, fill in, annotate.',
@@ -51,7 +50,6 @@ export const messages = defineMessages({
     whiteout: 'Whiteout',
     fill: 'Fill in',
     annotate: 'Annotate',
-    redact: 'Redact ↗',
     hintSelect: 'Click an item to select it, double-click a text to replace it',
     hintReplace: 'Click a word or a line to replace it',
     hintAddText: 'Click the page where the text goes',
@@ -60,22 +58,31 @@ export const messages = defineMessages({
     hintPlace: 'Click the page to place it',
     hintWhiteout: 'Draw a box over what must go',
     hintFill: 'Click a field, Tab goes to the next one',
-    hintAnnotateText: 'Drag over a line of text to mark it',
+    hintAnnotateHighlight: 'Drag over a line of text to highlight it',
+    hintAnnotateUnderline: 'Drag over a line of text to underline it',
+    hintAnnotateStrike: 'Drag over a line of text to strike it out',
     hintAnnotateDraw: 'Drag on the page to draw',
     hintAnnotateShape: 'Drag on the page to draw the shape',
     hintAnnotateNote: 'Click the page where the comment goes',
     // Thumbnails
     pagesCount: (count: number) => `Pages · ${String(count)}`,
     pageNumber: (page: number) => `Page ${String(page)}`,
+    edited: 'edited',
     reorder: 'Reorder the pages →',
+    pageKeysWords: 'Arrows go from word to word, Enter picks the word.',
+    pageKeysPlace: 'Enter places it in the middle of the page.',
     // Document panel
     documentPanel: 'Document',
     pageOf: (page: number, total: number) => `Page ${String(page)} of ${String(total)}`,
     pageSize: (width: number, height: number) => `${String(width)} × ${String(height)} mm`,
+    pageFormat: (format: string, landscape: boolean) =>
+      `${format} ${landscape ? 'landscape' : 'portrait'}`,
     documentFonts: 'Fonts of the document',
     fontReusable: (subset: boolean): string =>
       subset ? 'Partly embedded, reusable' : 'Embedded, reusable',
     fontNotEmbedded: (family: string) => `Not embedded: replaced by ${family} for a new text`,
+    fontMissingGlyph: (family: string) =>
+      `Partly embedded: ${family} writes the characters it lacks`,
     fontLicence: (family: string) => `Closed licence: replaced by ${family} for a new text`,
     fontUnsupported: (family: string) => `Not reusable: replaced by ${family} for a new text`,
     noFonts: 'No text font on these pages.',
@@ -97,8 +104,8 @@ export const messages = defineMessages({
     colour: 'Colour',
     documentFontNamed: (name: string) => `${name}, from the document`,
     replacesFont: 'replaces',
-    missingChar: (chars: string) =>
-      `${chars} is not in the font of the document. The word is written in Liberation Sans, the closest.`,
+    missingChar: (chars: string, family: string) =>
+      `${chars} is not in the font of the document. The word is written in ${family}, the closest.`,
     fallbackNotEmbedded:
       'The font of the document is not embedded: the word is written in a Zap font.',
     fallbackLicence: 'The licence of this font forbids reuse: the word is written in a Zap font.',
@@ -124,8 +131,8 @@ export const messages = defineMessages({
     documentFontsGroup: 'Fonts of the document',
     zapFontsGroup: 'Zap fonts',
     zapSans: 'Sans · Liberation Sans',
-    zapSerif: 'Serif · Times',
-    zapMono: 'Monospace · Courier',
+    zapSerif: 'Serif · Liberation Serif',
+    zapMono: 'Monospace · Liberation Mono',
     fontRefused: (name: string) => `${name} (closed licence, not reusable)`,
     // Image
     imagePanel: 'Image',
@@ -145,6 +152,13 @@ export const messages = defineMessages({
     notAnImage: 'This file is not a PNG, JPEG or WebP image.',
     duplicate: 'Duplicate (Ctrl D)',
     remove: 'Delete',
+    removeKey: 'Delete (Del)',
+    resize: 'Resize (arrows)',
+    imageFile: 'Image file',
+    objectText: (text: string) => `Added text: “${text}”`,
+    objectReplaced: (text: string) => `Replaced text: “${text}”`,
+    objectWhiteout: 'Whiteout area',
+    signatureNotKept: 'This signature could not be kept in this browser.',
     // Signature
     signatureTitle: 'Your signature',
     close: 'Close',
@@ -179,7 +193,6 @@ export const messages = defineMessages({
     filledCount: (filled: number, total: number) =>
       `${String(filled)} fields filled out of ${String(total)}`,
     empty: 'empty',
-    yes: 'Yes',
     tabNext: 'Tab goes to the next field. The signature goes in with the Signature tool.',
     flatten: 'Flatten when saving',
     flattenNote: 'The fields become plain text that can no longer be changed.',
@@ -215,6 +228,7 @@ export const messages = defineMessages({
       note: 'Comment',
     },
     removeItem: (label: string) => `Delete: ${label}`,
+    annotationOn: (label: string, text: string) => `${label}, “${text}”`,
     colours: {
       ink: 'Ink',
       blue: 'Blue',
@@ -228,7 +242,7 @@ export const messages = defineMessages({
     createSignature: 'Create your signature',
     // Selection panel
     selectedPanel: 'Selection',
-    moveHint: 'Arrows move it by 1 pt (Shift: 10 pt).',
+    moveHint: 'Arrows move it by 1 pt (Shift: 10 pt), Delete removes it.',
     // Search
     searchLabel: 'Find in the document',
     searchPrevious: 'Previous (Shift Enter)',
@@ -250,6 +264,19 @@ export const messages = defineMessages({
     tooLarge: 'This PDF is over 100 MB.',
     tooManyPages: 'This PDF has more than 500 pages.',
     tooHeavy: 'This PDF is too heavy to be handled here.',
+    unreadable: 'This PDF is damaged: Zap cannot read it.',
+    tooComplex: 'This PDF is too complex to be changed here. Your document has not changed.',
+    notReplaceableSave:
+      'A replaced text is in a font Zap cannot write back. Your document has not changed.',
+    remnants: (places: string) => `A removed word is still in ${places} of the file.`,
+    remnantPlaces: {
+      properties: 'the properties',
+      metadata: 'the metadata',
+      bookmarks: 'the bookmarks',
+      structure: 'the structure tree',
+      attachments: 'the attached files',
+    },
+    and: 'and',
     saveFailed: 'Saving failed. Your document has not changed.',
     imageNotErasable:
       'An image under the whiteout is in a format Zap cannot rewrite. Your document has not changed.',
@@ -263,7 +290,6 @@ export const messages = defineMessages({
   fr: {
     toolName: 'Éditer un PDF',
     settings: 'Réglages',
-    redactSoon: 'Bientôt\u00a0: caviarder un PDF',
     helpStep1: 'Dépose un PDF, ou choisis-le.',
     helpStep2:
       'Choisis un outil\u00a0: remplacer un texte, ajouter du texte ou une image, signer, couvrir au blanc correcteur, remplir, annoter.',
@@ -308,7 +334,6 @@ export const messages = defineMessages({
     whiteout: 'Blanc correcteur',
     fill: 'Remplir',
     annotate: 'Annoter',
-    redact: 'Caviarder ↗',
     hintSelect:
       'Clique sur un élément pour le choisir, double-clique sur un texte pour le remplacer',
     hintReplace: 'Clique sur un mot ou une ligne pour le remplacer',
@@ -318,21 +343,30 @@ export const messages = defineMessages({
     hintPlace: 'Clique sur la page pour la poser',
     hintWhiteout: 'Trace une zone sur ce qui doit disparaître',
     hintFill: 'Clique dans un champ, Tab passe au suivant',
-    hintAnnotateText: 'Glisse sur une ligne de texte pour la surligner',
+    hintAnnotateHighlight: 'Glisse sur une ligne de texte pour la surligner',
+    hintAnnotateUnderline: 'Glisse sur une ligne de texte pour la souligner',
+    hintAnnotateStrike: 'Glisse sur une ligne de texte pour la barrer',
     hintAnnotateDraw: 'Glisse sur la page pour dessiner',
     hintAnnotateShape: 'Glisse sur la page pour tracer la forme',
     hintAnnotateNote: 'Clique sur la page à l’endroit du commentaire',
     pagesCount: (count: number) => `Pages\u00a0· ${String(count)}`,
     pageNumber: (page: number) => `Page ${String(page)}`,
+    edited: 'modifiée',
     reorder: 'Réorganiser les pages\u00a0→',
+    pageKeysWords: 'Les flèches passent d’un mot à l’autre, Entrée choisit le mot.',
+    pageKeysPlace: 'Entrée le pose au milieu de la page.',
     documentPanel: 'Document',
     pageOf: (page: number, total: number) => `Page ${String(page)} sur ${String(total)}`,
     pageSize: (width: number, height: number) => `${String(width)} × ${String(height)}\u00a0mm`,
+    pageFormat: (format: string, landscape: boolean) =>
+      `${format} ${landscape ? 'paysage' : 'portrait'}`,
     documentFonts: 'Polices du document',
     fontReusable: (subset: boolean): string =>
       subset ? 'Incorporée en partie, réutilisable' : 'Incorporée, réutilisable',
     fontNotEmbedded: (family: string) =>
       `Non incorporée\u00a0: remplacée par ${family} pour un texte nouveau`,
+    fontMissingGlyph: (family: string) =>
+      `Incorporée en partie\u00a0: ${family} écrit les caractères qui lui manquent`,
     fontLicence: (family: string) =>
       `Licence fermée\u00a0: remplacée par ${family} pour un texte nouveau`,
     fontUnsupported: (family: string) =>
@@ -356,8 +390,8 @@ export const messages = defineMessages({
     colour: 'Couleur',
     documentFontNamed: (name: string) => `${name}, du document`,
     replacesFont: 'remplace',
-    missingChar: (chars: string) =>
-      `${chars} n’est pas dans la police du document. Le mot est écrit en Liberation Sans, la plus proche.`,
+    missingChar: (chars: string, family: string) =>
+      `${chars} n’est pas dans la police du document. Le mot est écrit en ${family}, la plus proche.`,
     fallbackNotEmbedded:
       'La police du document n’est pas incorporée\u00a0: le mot est écrit dans une police de Zap.',
     fallbackLicence:
@@ -384,8 +418,8 @@ export const messages = defineMessages({
     documentFontsGroup: 'Polices du document',
     zapFontsGroup: 'Polices de Zap',
     zapSans: 'Sans · Liberation Sans',
-    zapSerif: 'Serif · Times',
-    zapMono: 'Chasse fixe · Courier',
+    zapSerif: 'Serif · Liberation Serif',
+    zapMono: 'Chasse fixe · Liberation Mono',
     fontRefused: (name: string) => `${name} (licence fermée, non réutilisable)`,
     imagePanel: 'Image',
     changeImage: 'Changer d’image',
@@ -404,6 +438,13 @@ export const messages = defineMessages({
     notAnImage: 'Ce fichier n’est pas une image PNG, JPEG ou WebP.',
     duplicate: 'Dupliquer (Ctrl D)',
     remove: 'Supprimer',
+    removeKey: 'Supprimer (Suppr)',
+    resize: 'Redimensionner (flèches)',
+    imageFile: 'Fichier image',
+    objectText: (text: string) => `Texte ajouté\u00a0: «\u00a0${text}\u00a0»`,
+    objectReplaced: (text: string) => `Texte remplacé\u00a0: «\u00a0${text}\u00a0»`,
+    objectWhiteout: 'Zone de blanc correcteur',
+    signatureNotKept: 'Cette signature n’a pas pu être gardée dans ce navigateur.',
     signatureTitle: 'Ta signature',
     close: 'Fermer',
     draw: 'Dessiner',
@@ -434,7 +475,6 @@ export const messages = defineMessages({
     filledCount: (filled: number, total: number) =>
       `${String(filled)} champs remplis sur ${String(total)}`,
     empty: 'vide',
-    yes: 'Oui',
     tabNext: 'Tab passe au champ suivant. La signature se place avec l’outil Signature.',
     flatten: 'Aplatir à l’enregistrement',
     flattenNote: 'Les champs deviennent du texte simple, qu’on ne peut plus modifier.',
@@ -469,6 +509,7 @@ export const messages = defineMessages({
       note: 'Commentaire',
     },
     removeItem: (label: string) => `Supprimer\u00a0: ${label}`,
+    annotationOn: (label: string, text: string) => `${label}, «\u00a0${text}\u00a0»`,
     colours: {
       ink: 'Encre',
       blue: 'Bleu',
@@ -481,7 +522,7 @@ export const messages = defineMessages({
     scope: 'Portée',
     createSignature: 'Créer ta signature',
     selectedPanel: 'Sélection',
-    moveHint: 'Les flèches le déplacent d’1\u00a0pt (Maj\u00a0: 10\u00a0pt).',
+    moveHint: 'Les flèches le déplacent d’1\u00a0pt (Maj\u00a0: 10\u00a0pt), Suppr le retire.',
     searchLabel: 'Chercher dans le document',
     searchPrevious: 'Précédent (Maj Entrée)',
     searchNext: 'Suivant (Entrée)',
@@ -504,6 +545,19 @@ export const messages = defineMessages({
     tooLarge: 'Ce PDF dépasse 100\u00a0Mo.',
     tooManyPages: 'Ce PDF a plus de 500 pages.',
     tooHeavy: 'Ce PDF est trop lourd pour être traité ici.',
+    unreadable: 'Ce PDF est abîmé\u00a0: Zap n’arrive pas à le lire.',
+    tooComplex: 'Ce PDF est trop complexe pour être modifié ici. Ton document n’a pas changé.',
+    notReplaceableSave:
+      'Un texte remplacé est dans une police que Zap ne sait pas réécrire. Ton document n’a pas changé.',
+    remnants: (places: string) => `Un mot retiré reste dans ${places} du fichier.`,
+    remnantPlaces: {
+      properties: 'les propriétés',
+      metadata: 'les métadonnées',
+      bookmarks: 'les signets',
+      structure: 'l’arbre de structure',
+      attachments: 'les fichiers joints',
+    },
+    and: 'et',
     saveFailed: 'L’enregistrement a échoué. Ton document n’a pas changé.',
     imageNotErasable:
       'Une image sous le blanc correcteur est dans un format que Zap ne sait pas réécrire. Ton document n’a pas changé.',

@@ -75,7 +75,7 @@ export function EmptyScreen({
             <Icon name="upload" size={18} />
             {t.choose}
           </PdfInput>
-          <span className="org-drop-or">
+          <span className="org-drop-or ed-desk">
             {t.paste} <span className="kbd">Ctrl V</span>
           </span>
         </div>

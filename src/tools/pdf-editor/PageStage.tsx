@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { Point, Rect } from '../../engines/pdf/content/Geometry';
 import type { AnnotationEdit, Edit, TextStyle } from '../../engines/pdf/edit/EditPlan';
@@ -45,7 +45,22 @@ export interface PageStageProps {
   ) => void;
   /** Inline editors, placed with the transform of the page. */
   readonly children?: (transform: ViewTransform) => ReactNode;
+  /** What the keys do on the page, read by screen readers when it takes the focus. */
+  readonly keysHint: string;
+  readonly onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  /** An image or a signature waiting to be placed: it follows the pointer (PDF units). */
+  readonly ghost?: Ghost | undefined;
 }
+
+export interface Ghost {
+  readonly width: number;
+  readonly height: number;
+  readonly bytes: Uint8Array;
+  readonly format: 'png' | 'jpeg';
+}
+
+/** The id of the page in view: the editor gives it the focus back. */
+export const PAGE_ID = 'ed-page';
 
 type Drag =
   | { readonly kind: 'move'; readonly id: string; readonly from: Point; readonly to: Point }
@@ -325,6 +340,8 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
   const [transform, setTransform] = useState<ViewTransform | undefined>(undefined);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hover, setHover] = useState<EditorWord | undefined>(undefined);
+  const [pointer, setPointer] = useState<Point | undefined>(undefined);
+  const hintId = useId();
   const onCanvas = useRef(props.onCanvas);
   useLayoutEffect(() => {
     onCanvas.current = props.onCanvas;
@@ -398,6 +415,9 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
       return;
     }
     if (drag === null) {
+      if (props.ghost !== undefined) {
+        setPointer(point);
+      }
       if (hoverable) {
         setHover(
           words.find(
@@ -489,9 +509,26 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
     ...(hover !== undefined && hoverable ? [hover.box] : []),
   ];
   const selected = edits.find((edit) => edit.id === selectedId);
+  const ghost = props.ghost;
 
   return (
-    <div className="ed-page" style={{ width, height }}>
+    // The page takes the focus for the keys of the tools (spec § 5: all from the keyboard);
+    // its role, application, says its keys are its own.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <div
+      id={PAGE_ID}
+      className="ed-page"
+      style={{ width, height }}
+      role="application"
+      aria-label={props.label}
+      aria-describedby={hintId}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      onKeyDown={props.onKeyDown}
+    >
+      <span id={hintId} className="visually-hidden">
+        {props.keysHint}
+      </span>
       <canvas
         ref={canvas}
         className="ed-page-canvas"
@@ -514,6 +551,7 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
         onPointerUp={handleUp}
         onPointerLeave={() => {
           setHover(undefined);
+          setPointer(undefined);
         }}
         onDoubleClick={(event) => {
           const point = pointOf(event);
@@ -586,6 +624,27 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
                 );
               })()}
             {preview}
+            {ghost !== undefined && pointer !== undefined && (
+              <g
+                className="ed-ghost"
+                transform={`translate(${String(pointer.x)} ${String(pointer.y)}) scale(1 -1)`}
+              >
+                <image
+                  href={imageUrl(ghost.bytes, ghost.format)}
+                  x={-ghost.width / 2}
+                  y={-ghost.height / 2}
+                  width={ghost.width}
+                  height={ghost.height}
+                  preserveAspectRatio="none"
+                />
+                <rect
+                  x={-ghost.width / 2}
+                  y={-ghost.height / 2}
+                  width={ghost.width}
+                  height={ghost.height}
+                />
+              </g>
+            )}
           </g>
         )}
       </svg>
