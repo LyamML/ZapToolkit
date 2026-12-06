@@ -1,0 +1,224 @@
+import type { EnumType, Field, ObjectShape, TypeModel, TypeRef } from '../TypeModel';
+import {
+  SourceReadError,
+  type Declaration,
+  type FieldDeclaration,
+  type LossLog,
+  type SourceReadLimits,
+  type TypeExpr,
+} from './Declarations';
+
+type ClassDeclaration = Extract<Declaration, { kind: 'class' }>;
+type AliasDeclaration = Extract<Declaration, { kind: 'alias' }>;
+
+interface OpenShape extends ObjectShape {
+  readonly fields: Field[];
+}
+
+/** An alias met again while it is being resolved (`type A = B; type B = A`). */
+const UNSUPPORTED: TypeRef = { kind: 'unknown', reason: { kind: 'unsupported' } };
+
+/**
+ * Builds the type model of declarations read from code (Java, TypeScript): one shape per
+ * class, the fields of the classes it extends first, names looked up among the
+ * declarations, a type the input does not declare kept as unknown and said in the losses.
+ * Shapes may hold themselves or each other. The main type is the first class no other one
+ * uses, or the first class (spec 2.3, point 2).
+ */
+export class DeclarationModelBuilder {
+  private readonly classes = new Map<string, ClassDeclaration>();
+  private readonly aliases = new Map<string, AliasDeclaration>();
+  private readonly shapes = new Map<ClassDeclaration, OpenShape>();
+  private readonly enums = new Map<string, EnumType>();
+  private readonly resolvedAliases = new Map<AliasDeclaration, TypeRef>();
+  private readonly resolving = new Set<AliasDeclaration>();
+  /** Shapes another class uses: not the main type. */
+  private readonly used = new Set<ObjectShape>();
+  private fields = 0;
+
+  constructor(
+    private readonly losses: LossLog,
+    private readonly limits: SourceReadLimits,
+  ) {}
+
+  build(declarations: readonly Declaration[]): TypeModel {
+    const order: ClassDeclaration[] = [];
+    const enums: EnumType[] = [];
+    for (const declaration of declarations) {
+      switch (declaration.kind) {
+        case 'class':
+          if (this.classes.has(declaration.name)) break;
+          this.classes.set(declaration.name, declaration);
+          order.push(declaration);
+          if (order.length > this.limits.maxClasses) {
+            throw new SourceReadError('too-many-classes', { count: order.length });
+          }
+          this.shapes.set(declaration, { name: declaration.name, fields: [] });
+          break;
+        case 'enum': {
+          if (this.enums.has(declaration.name)) break;
+          const enumeration = { name: declaration.name, values: declaration.values };
+          this.enums.set(declaration.name, enumeration);
+          if (enumeration.values.length > 0) enums.push(enumeration);
+          break;
+        }
+        case 'alias':
+          if (!this.aliases.has(declaration.name)) this.aliases.set(declaration.name, declaration);
+          break;
+      }
+    }
+    if (order.length === 0) throw new SourceReadError('no-declaration');
+    for (const declaration of order) this.fill(declaration);
+    const shapes = order.map((declaration) => this.shapeOf(declaration));
+    const root = shapes.find((shape) => !this.used.has(shape)) ?? shapes[0];
+    if (root === undefined) throw new SourceReadError('no-declaration');
+    return {
+      root: { kind: 'object', shape: root },
+      shapes: [root, ...shapes.filter((shape) => shape !== root)],
+      enums,
+      rootName: root.name,
+    };
+  }
+
+  private shapeOf(declaration: ClassDeclaration): OpenShape {
+    const shape = this.shapes.get(declaration);
+    if (shape === undefined) throw new Error(`No shape for ${declaration.name}`);
+    return shape;
+  }
+
+  /** The fields of the class and of the classes it extends, those first; a key once. */
+  private fill(declaration: ClassDeclaration): void {
+    const chain: ClassDeclaration[] = [];
+    const met = new Set<ClassDeclaration>();
+    for (
+      let current: ClassDeclaration | undefined = declaration;
+      current !== undefined && !met.has(current);
+      current = this.parentOf(current)
+    ) {
+      met.add(current);
+      chain.push(current);
+      // A class others extend is no main type either.
+      if (current !== declaration) this.used.add(this.shapeOf(current));
+    }
+    const byKey = new Map<string, FieldDeclaration>();
+    for (let index = chain.length - 1; index >= 0; index -= 1) {
+      for (const field of chain[index]?.fields ?? []) byKey.set(field.key, field);
+    }
+    const shape = this.shapeOf(declaration);
+    for (const field of byKey.values()) {
+      this.fields += 1;
+      if (this.fields > this.limits.maxFields) {
+        throw new SourceReadError('too-many-fields', { count: this.fields });
+      }
+      const type = this.resolve(field.type, 0, shape);
+      shape.fields.push(
+        field.sourceName === undefined
+          ? { key: field.key, type, optional: field.optional }
+          : { key: field.key, sourceName: field.sourceName, type, optional: field.optional },
+      );
+    }
+  }
+
+  private parentOf(declaration: ClassDeclaration): ClassDeclaration | undefined {
+    if (declaration.parent === undefined) return undefined;
+    const parent = this.classes.get(declaration.parent);
+    if (parent === undefined) this.losses.add({ kind: 'unknown-type', name: declaration.parent });
+    return parent;
+  }
+
+  private resolve(expression: TypeExpr, depth: number, owner?: ObjectShape): TypeRef {
+    if (depth > this.limits.maxDepth) throw new SourceReadError('too-deep');
+    switch (expression.kind) {
+      case 'type':
+        return expression.type;
+      case 'array':
+        return { kind: 'array', item: this.resolve(expression.item, depth + 1, owner) };
+      case 'map':
+        return { kind: 'map', value: this.resolve(expression.value, depth + 1, owner) };
+      case 'union':
+        return union(expression.members.map((member) => this.resolve(member, depth + 1, owner)));
+      case 'named':
+        return this.named(expression.name, depth, owner);
+    }
+  }
+
+  private named(name: string, depth: number, owner?: ObjectShape): TypeRef {
+    const declaration = this.classes.get(name);
+    if (declaration !== undefined) {
+      const shape = this.shapeOf(declaration);
+      if (shape !== owner) this.used.add(shape);
+      return { kind: 'object', shape };
+    }
+    const enumeration = this.enums.get(name);
+    if (enumeration !== undefined) {
+      return enumeration.values.length > 0 ? { kind: 'enum', enumeration } : { kind: 'string' };
+    }
+    const alias = this.aliases.get(name);
+    if (alias !== undefined) return this.aliasType(alias, depth);
+    this.losses.add({ kind: 'unknown-type', name });
+    return { kind: 'unknown', reason: { kind: 'missing', name } };
+  }
+
+  private aliasType(alias: AliasDeclaration, depth: number): TypeRef {
+    const known = this.resolvedAliases.get(alias);
+    if (known !== undefined) return known;
+    if (this.resolving.has(alias)) {
+      this.losses.add({ kind: 'unsupported', name: alias.name });
+      return UNSUPPORTED;
+    }
+    this.resolving.add(alias);
+    // Shared by every class that uses it: a shape it names counts as used.
+    const type = this.resolve(alias.type, depth + 1);
+    this.resolving.delete(alias);
+    this.resolvedAliases.set(alias, type);
+    return type;
+  }
+}
+
+/** A declared union: flat, each type once, `null` last; one member is that member. */
+export function union(members: readonly TypeRef[]): TypeRef {
+  const flat: TypeRef[] = [];
+  const seen = new Set<unknown>();
+  const add = (member: TypeRef): void => {
+    if (member.kind === 'union') {
+      for (const inner of member.members) add(inner);
+      return;
+    }
+    if (member.kind === 'null') {
+      seen.add('null');
+      return;
+    }
+    const key = identity(member);
+    if (seen.has(key)) return;
+    seen.add(key);
+    flat.push(member);
+  };
+  for (const member of members) add(member);
+  if (seen.has('null')) flat.push({ kind: 'null' });
+  const [only] = flat;
+  if (flat.length === 1 && only !== undefined) return only;
+  if (flat.length === 0) return { kind: 'unknown', reason: { kind: 'unsupported' } };
+  return { kind: 'union', members: flat, declared: true };
+}
+
+/** What makes two members the same: the shape or enum itself, or the scalar and its detail. */
+function identity(type: TypeRef): unknown {
+  switch (type.kind) {
+    case 'object':
+      return type.shape;
+    case 'enum':
+      return type.enumeration;
+    case 'string':
+      return `string:${type.format ?? ''}`;
+    case 'integer':
+      return `integer:${type.range ?? ''}`;
+    case 'number':
+      return `number:${type.precision ?? ''}`;
+    case 'boolean':
+    case 'null':
+      return type.kind;
+    default:
+      // Arrays, dictionaries and unknown types are kept each time they appear.
+      return type;
+  }
+}
