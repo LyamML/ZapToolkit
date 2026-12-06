@@ -226,6 +226,48 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
     expect(losses).toEqual([{ kind: 'annotation', name: '@Column' }]);
   });
 
+  it('keeps quiet about the Jackson annotations that change nothing, and says the others', () => {
+    const { losses } = read(`@JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonPropertyOrder({"a"})
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
+    @JsonSubTypes({})
+    class A {
+      @JsonFormat(pattern = "yyyy") @JsonAlias("b") @JsonDeserialize(using = X.class) String a;
+      @JsonUnwrapped Inner inner;
+      @JsonValue String value;
+      @JsonAnySetter Map<String, Object> rest;
+    }
+    class Inner { int x; }`);
+    expect(losses).toEqual([
+      { kind: 'annotation', name: '@JsonTypeInfo' },
+      { kind: 'annotation', name: '@JsonSubTypes' },
+      { kind: 'annotation', name: '@JsonUnwrapped' },
+      { kind: 'annotation', name: '@JsonValue' },
+      { kind: 'annotation', name: '@JsonAnySetter' },
+    ]);
+  });
+
+  it('writes the keys in snake case under @JsonNaming(SnakeCaseStrategy)', () => {
+    const { model, losses } = read(`@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    class A { String firstName; @JsonProperty("Last") String lastName; int age; }
+    @JsonNaming(PropertyNamingStrategies.KebabCaseStrategy.class)
+    class B { String firstName; }`);
+    expect(shape(model, 'A').fields.map((f) => [f.key, f.sourceName])).toEqual([
+      ['first_name', 'firstName'],
+      ['Last', 'lastName'],
+      ['age', undefined],
+    ]);
+    expect(losses).toEqual([{ kind: 'annotation', name: '@JsonNaming' }]);
+  });
+
+  it('does not count the accessors of a record as lost methods', () => {
+    const { losses } = read(
+      'record Point(int x, int y) { public int x() { return x; } double norm() { return 0; } }',
+    );
+    expect(losses).toEqual([{ kind: 'method', name: 'norm' }]);
+  });
+
   it('reads enums with their JSON names, and skips their methods and fields', () => {
     const { model, losses } = read(`class A { Kind kind; }
       enum Kind { @JsonProperty("first") FIRST, SECOND("x");
@@ -296,6 +338,76 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
     expect(fieldType(model, 'A', 'c')).toEqual({ kind: 'integer' });
   });
 
+  it('reads five or six `>` in a row, and the fields after them', () => {
+    for (const count of [5, 6]) {
+      const type = `${'List<'.repeat(count)}Integer${'>'.repeat(count)}`;
+      const { model, losses } = read(`class A {\n  ${type} a; int b;\n  int c;\n}`);
+      expect(losses, String(count)).toEqual([]);
+      let expected: TypeRef = { kind: 'integer' };
+      for (let level = 0; level < count; level += 1) expected = { kind: 'array', item: expected };
+      expect(fieldType(model, 'A', 'a')).toEqual(expected);
+      expect(shape(model, 'A').fields.map((field) => field.key)).toEqual(['a', 'b', 'c']);
+    }
+  });
+
+  it('keeps shifts of a field value and the place of an error after `>>>`', () => {
+    const { model } = read('class A { int a = 1 >> 2; List<List<String>> b; }');
+    expect(shape(model, 'A').fields.map((field) => field.key)).toEqual(['a', 'b']);
+    const broken = read('class A {\n  List<List<List<String>>> a;\n  int b = ;\n}');
+    expect(broken.losses).toEqual([{ kind: 'unreadable', line: 3 }]);
+  });
+
+  it('keeps two nested classes of the same name apart, each found from its own class', () => {
+    const { model } = read(
+      [
+        'class Order { List<Item> items; static class Item { String sku; } }',
+        'class Basket { Item first; Order.Item last; static class Item { int count; } }',
+      ].join('\n'),
+    );
+    expect(model.shapes.map((item) => item.name)).toEqual([
+      'Order',
+      'OrderItem',
+      'Basket',
+      'BasketItem',
+    ]);
+    const orderItem = shape(model, 'OrderItem');
+    const basketItem = shape(model, 'BasketItem');
+    expect(fieldType(model, 'Order', 'items')).toEqual({
+      kind: 'array',
+      item: { kind: 'object', shape: orderItem },
+    });
+    expect(fieldType(model, 'Basket', 'first')).toEqual({ kind: 'object', shape: basketItem });
+    expect(fieldType(model, 'Basket', 'last')).toEqual({ kind: 'object', shape: orderItem });
+  });
+
+  it('reads a class of the input before a class of the JDK of the same name', () => {
+    const { model, losses } = read(
+      'class Booking { Period period; List<Date> dates; }\nclass Period { LocalDate start; }\nclass Date { int day; }',
+    );
+    expect(losses).toEqual([]);
+    expect(fieldType(model, 'Booking', 'period')).toEqual({
+      kind: 'object',
+      shape: shape(model, 'Period'),
+    });
+    expect(fieldType(model, 'Booking', 'dates')).toEqual({
+      kind: 'array',
+      item: { kind: 'object', shape: shape(model, 'Date') },
+    });
+  });
+
+  it('keeps apart two classes whose names only differ after 64 characters', () => {
+    const long = 'A'.repeat(64);
+    const { model } = read(
+      `class Root { ${long}One one; ${long}Two two; }\nclass ${long}One { int a; }\nclass ${long}Two { String b; }`,
+    );
+    expect(model.shapes).toHaveLength(3);
+    const [one, two] = [model.shapes[1], model.shapes[2]];
+    expect(one?.name).not.toBe(two?.name);
+    expect(fieldType(model, 'Root', 'one')).toEqual({ kind: 'object', shape: one });
+    expect(fieldType(model, 'Root', 'two')).toEqual({ kind: 'object', shape: two });
+    for (const item of model.shapes) expect(item.name.length).toBeLessThanOrEqual(64);
+  });
+
   it('leaves a broken line out and reads the rest (spec A12)', () => {
     const { model, losses } = read('class A {\n  int a;\n  int b = ;\n  String c\n  int d;\n}');
     expect(losses).toContainEqual({ kind: 'unreadable', line: 3 });
@@ -325,9 +437,9 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
   it('keeps to the limits: depth, classes, fields', () => {
     const deep = `class A { ${'List<'.repeat(200)}String${' >'.repeat(200)} a; }`;
     expect(readError(deep).code).toBe('too-deep');
-    // Written `>>>>`, the grammar gives up first: the field is left out, nothing hangs.
+    // Written `>>>>`, the same limit is met, not a line left out.
     const shifts = `class A { ${'List<'.repeat(200)}String${'>'.repeat(200)} a; int b; }`;
-    expect(read(shifts).losses).toEqual([{ kind: 'unreadable', line: 1 }]);
+    expect(readError(shifts).code).toBe('too-deep');
     const classes = Array.from({ length: 501 }, (_, index) => `class C${String(index)} {}`);
     expect(readError(classes.join('\n')).code).toBe('too-many-classes');
     const fields = Array.from({ length: 2_001 }, (_, index) => `int f${String(index)};`);

@@ -1,8 +1,8 @@
 import type { SyntaxNode } from '@lezer/common';
 import { parser } from '@lezer/java';
 
-import { LineIndex } from '../../json/LineIndex';
-import { clipped } from '../NameResolver';
+import { LineIndex, type LineColumn } from '../../json/LineIndex';
+import { clipped, MAX_IDENTIFIER, words } from '../NameResolver';
 import type { TypeRef } from '../TypeModel';
 import { DeclarationModelBuilder } from './DeclarationModelBuilder';
 import {
@@ -113,9 +113,33 @@ const OPTIONAL_PRIMITIVES: Readonly<Record<string, TypeRef>> = {
 /** Annotations that say a value may be `null`, whatever their package. */
 const NULLABLE = new Set(['Nullable', 'CheckForNull']);
 
-/** Annotations read, or that change nothing to the JSON: not said in the losses. */
+/**
+ * Annotations read, or that change nothing to the types of the JSON: not said in the
+ * losses. Jackson's others (`@JsonUnwrapped`, `@JsonValue`, `@JsonTypeInfo`…) change its
+ * shape: said.
+ */
 const SILENT = new Set([
   'JsonProperty',
+  'JsonInclude',
+  'JsonIgnoreProperties',
+  'JsonIgnoreType',
+  'JsonPropertyOrder',
+  'JsonPropertyDescription',
+  'JsonClassDescription',
+  'JsonFormat',
+  'JsonAlias',
+  'JsonDeserialize',
+  'JsonSerialize',
+  'JsonCreator',
+  'JsonAutoDetect',
+  'JsonGetter',
+  'JsonSetter',
+  'JsonRootName',
+  'JsonView',
+  'JsonManagedReference',
+  'JsonBackReference',
+  'JsonEnumDefaultValue',
+  'JsonPOJOBuilder',
   'SerializedName',
   'JsonIgnore',
   'Expose',
@@ -185,6 +209,9 @@ export class JavaDeclarationReader implements DeclarationReader {
 class JavaReading {
   private readonly losses = new LossLog();
   private readonly lines: LineIndex;
+  /** The text as parsed: `>>` closing generics written `> >`. */
+  private readonly text: string;
+  private readonly spaces: readonly number[];
   private readonly declarations: Declaration[] = [];
   private readonly counts: Record<DeclarationKind, number> = {
     class: 0,
@@ -194,17 +221,42 @@ class JavaReading {
     enum: 0,
   };
   private firstError: number | undefined;
+  /** The declarations of the input by their qualified name (`Order.Item`), and their names. */
+  private readonly declared = new Map<string, string>();
+  /** The qualified name of each declaration, by where it starts. */
+  private readonly qualified = new Map<number, string>();
+  private readonly names = new UniqueNames();
+  /** The qualified names of the classes being read, the innermost last. */
+  private readonly path: string[] = [];
+  /** `@JsonNaming(SnakeCaseStrategy)` of each class being read. */
+  private readonly snakeCase: boolean[] = [];
 
   constructor(
-    private readonly text: string,
+    written: string,
     private readonly options: SourceReadOptions,
     private readonly limits: SourceReadLimits,
   ) {
-    this.lines = new LineIndex(text);
+    this.lines = new LineIndex(written);
+    const split = splitClosingAngles(written);
+    this.text = split.text;
+    this.spaces = split.spaces;
+  }
+
+  /** The place in the text pasted of a place in the text parsed. */
+  private written(offset: number): LineColumn {
+    let low = 0;
+    let high = this.spaces.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((this.spaces[middle] ?? 0) < offset) low = middle + 1;
+      else high = middle;
+    }
+    return this.lines.at(offset - low);
   }
 
   read(): SourceRead {
     const program = parser.parse(this.text).topNode;
+    this.nameDeclarations(program);
     for (const node of children(program)) {
       if (DECLARATIONS.has(node.name)) this.declaration(node, 0, new Set());
       else this.other(node);
@@ -213,7 +265,7 @@ class JavaReading {
       // Something that looks like a declaration but could not be read: say where.
       if (this.firstError !== undefined && /\b(?:class|record|enum)\b/.test(this.text)) {
         throw new SourceReadError('invalid-source', {
-          position: this.lines.at(this.firstError),
+          position: this.written(this.firstError),
         });
       }
       throw new SourceReadError('no-declaration');
@@ -224,6 +276,61 @@ class JavaReading {
 
   private source(node: SyntaxNode): string {
     return this.text.slice(node.from, node.to);
+  }
+
+  /**
+   * Names every class, record and enum before reading: a nested class keeps its own name,
+   * unless another one has it too (`Order.Item`, `Basket.Item`): then it is qualified by
+   * the class that holds it (`OrderItem`, `BasketItem`). Iterative: nesting has no limit
+   * here, the reading stops at the depth limit.
+   */
+  private nameDeclarations(program: SyntaxNode): void {
+    const found: { node: SyntaxNode; simple: string; outer: number }[] = [];
+    const pending: { node: SyntaxNode; outer: number }[] = [...children(program)]
+      .reverse()
+      .map((node) => ({ node, outer: -1 }));
+    const count = new Map<string, number>();
+    for (let item = pending.pop(); item !== undefined; item = pending.pop()) {
+      const { node, outer } = item;
+      const definition = DECLARATIONS.has(node.name) ? node.getChild('Definition') : null;
+      if (definition === null) continue;
+      const simple = this.source(definition);
+      count.set(simple, (count.get(simple) ?? 0) + 1);
+      found.push({ node, simple, outer });
+      const index = found.length - 1;
+      const body =
+        node.getChild('ClassBody') ??
+        node.getChild('RecordBody') ??
+        node.getChild('EnumBody')?.getChild('EnumBodyDeclarations') ??
+        null;
+      const inner = body === null ? [] : [...children(body)].reverse();
+      for (const member of inner) pending.push({ node: member, outer: index });
+    }
+    const given: string[] = [];
+    const qualifiedNames: string[] = [];
+    for (const [index, { node, simple, outer }] of found.entries()) {
+      const outerName = given[outer];
+      const shared = (count.get(simple) ?? 0) > 1 && outerName !== undefined;
+      const name = this.names.give(shared ? `${outerName}${simple}` : simple);
+      const qualified = outer === -1 ? simple : `${qualifiedNames[outer] ?? ''}.${simple}`;
+      given[index] = name;
+      qualifiedNames[index] = qualified;
+      if (!this.declared.has(qualified)) this.declared.set(qualified, name);
+      this.qualified.set(node.from, qualified);
+    }
+  }
+
+  /**
+   * A class of the input named in a type, seen from the classes being read: `Item` inside
+   * `Basket` is `Basket.Item` before a top-level `Item`; `Order.Item` is that one.
+   */
+  private declaredName(written: string): string | undefined {
+    for (let level = this.path.length; level >= 0; level -= 1) {
+      const outer = this.path[level - 1];
+      const found = this.declared.get(outer === undefined ? written : `${outer}.${written}`);
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   /** Something that is no declaration: skipped, said if Zap does not read it or if broken. */
@@ -243,7 +350,7 @@ class JavaReading {
 
   private unreadable(offset: number): void {
     this.firstError ??= offset;
-    this.losses.add({ kind: 'unreadable', line: this.lines.at(offset).line });
+    this.losses.add({ kind: 'unreadable', line: this.written(offset).line });
   }
 
   /**
@@ -262,8 +369,30 @@ class JavaReading {
       this.unreadable(this.errorIn(node) ?? node.from);
       return;
     }
-    const name = clipped(this.source(definition));
-    this.classAnnotations(node.getChild('Modifiers'));
+    const qualified = this.qualified.get(node.from) ?? this.source(definition);
+    const name = this.declared.get(qualified) ?? clipped(this.source(definition));
+    const snakeCase = this.classAnnotations(node.getChild('Modifiers'));
+    // The parent is looked for from the class that holds this one.
+    const superclass = node.getChild('Superclass');
+    const parentNode = superclass === null ? undefined : this.typeNodeIn(superclass);
+    const parent = parentNode === undefined ? undefined : this.typeName(parentNode);
+    this.path.push(qualified);
+    this.snakeCase.push(snakeCase);
+    try {
+      this.declarationBody(node, name, parent, depth, outer);
+    } finally {
+      this.path.pop();
+      this.snakeCase.pop();
+    }
+  }
+
+  private declarationBody(
+    node: SyntaxNode,
+    name: string,
+    parent: string | undefined,
+    depth: number,
+    outer: ReadonlySet<string>,
+  ): void {
     if (node.name === 'EnumDeclaration') {
       this.enumeration(node, name, depth, outer);
       return;
@@ -283,9 +412,6 @@ class JavaReading {
     } else {
       this.counts.class += 1;
     }
-    const superclass = node.getChild('Superclass');
-    const parentNode = superclass === null ? undefined : this.typeNodeIn(superclass);
-    const parent = parentNode === undefined ? undefined : this.simpleName(parentNode);
     // Declared before the classes it holds, so that it comes first in the model.
     const declaration: Declaration =
       parent === undefined
@@ -314,7 +440,8 @@ class JavaReading {
     this.declarations.push({ kind: 'enum', name, values });
     const declarations = body?.getChild('EnumBodyDeclarations');
     if (declarations !== null && declarations !== undefined) {
-      this.members(declarations, depth, scope, []);
+      // An enum is written as its value: its fields and their accessors are lost too.
+      this.members(declarations, depth, scope, [], false);
     }
   }
 
@@ -323,6 +450,7 @@ class JavaReading {
     depth: number,
     scope: ReadonlySet<string>,
     fields: FieldDeclaration[],
+    written = true,
   ): void {
     const methods: string[] = [];
     for (const member of children(body)) {
@@ -346,9 +474,10 @@ class JavaReading {
         this.other(member);
       }
     }
-    const names = new Set(fields.map((field) => field.sourceName ?? field.key));
+    const names = new Set(written ? fields.map((field) => field.sourceName ?? field.key) : []);
     for (const method of methods) {
-      if (!OBJECT_METHODS.has(method) && !isAccessor(method, names)) {
+      // `name()` of a record, or of a fluent accessor, is the field itself.
+      if (!OBJECT_METHODS.has(method) && !names.has(method) && !isAccessor(method, names)) {
         this.losses.add({ kind: 'method', name: clipped(method) });
       }
     }
@@ -388,7 +517,9 @@ class JavaReading {
         (javaType.optional && !this.options.optionalAsOptional) ||
         (!javaType.primitive && !javaType.optional && this.options.nullableObjects);
       if (mayBeNull) expression = nullable(expression);
-      const key = annotations.key ?? name;
+      const key =
+        annotations.key ??
+        (this.snakeCase[this.snakeCase.length - 1] === true ? snake(name) : name);
       fields.push(
         key === name
           ? { key, type: expression, optional }
@@ -415,21 +546,28 @@ class JavaReading {
         ignored = !/\bfalse\b/.test(this.source(annotation));
       } else if (NULLABLE.has(name)) {
         nullable = true;
-      } else if (!SILENT.has(name) && !name.startsWith('Json')) {
+      } else if (!SILENT.has(name)) {
         this.losses.add({ kind: 'annotation', name: `@${clipped(name)}` });
       }
     }
     return key === undefined ? { ignored, nullable } : { key, ignored, nullable };
   }
 
-  /** Lombok, JPA…: said lost. Jackson's and Gson's change nothing Zap writes. */
-  private classAnnotations(modifiers: SyntaxNode | null): void {
+  /**
+   * Lombok, JPA…: said lost. `@JsonNaming` in snake case gives the keys of the fields
+   * that have no name of their own; any other strategy is said lost.
+   */
+  private classAnnotations(modifiers: SyntaxNode | null): boolean {
+    let snakeCase = false;
     for (const annotation of this.annotationNodes(modifiers)) {
       const name = this.annotationName(annotation);
-      if (!SILENT.has(name) && !name.startsWith('Json')) {
+      if (name === 'JsonNaming' && /\bSnakeCaseStrategy\b/.test(this.source(annotation))) {
+        snakeCase = true;
+      } else if (!SILENT.has(name)) {
         this.losses.add({ kind: 'annotation', name: `@${clipped(name)}` });
       }
     }
+    return snakeCase;
   }
 
   private annotationNodes(modifiers: SyntaxNode | null): SyntaxNode[] {
@@ -466,9 +604,19 @@ class JavaReading {
 
   /** `java.util.List` is `List`; `Map<K, V>` is `Map`. */
   private simpleName(node: SyntaxNode): string {
+    const text = this.writtenName(node);
+    return clipped(text.slice(text.lastIndexOf('.') + 1));
+  }
+
+  /** The name of a type as written, without its arguments: `Order.Item`, `java.util.List`. */
+  private writtenName(node: SyntaxNode): string {
     const base = node.name === 'GenericType' ? (node.firstChild ?? node) : node;
-    const text = this.source(base);
-    return clipped(text.slice(text.lastIndexOf('.') + 1).trim());
+    return this.source(base).replace(/\s+/g, '');
+  }
+
+  /** The model name of a type: a class of the input first, or its simple name. */
+  private typeName(node: SyntaxNode): string {
+    return this.declaredName(this.writtenName(node)) ?? this.simpleName(node);
   }
 
   private javaType(node: SyntaxNode, depth: number, scope: ReadonlySet<string>): JavaType {
@@ -533,6 +681,9 @@ class JavaReading {
       this.losses.add({ kind: 'generic', name });
       return plain(type({ kind: 'unknown', reason: { kind: 'parameter', name } }));
     }
+    // A class of the input is read before a class of the JDK of the same name.
+    const declared = this.declaredName(this.writtenName(node));
+    if (declared !== undefined) return plain({ kind: 'named', name: declared });
     const known = KNOWN.get(name);
     if (known !== undefined) return plain(type(known));
     if (LISTS.has(name)) return plain({ kind: 'array', item: argument(0) });
@@ -546,10 +697,104 @@ class JavaReading {
   }
 }
 
+/** `firstName` in Jackson's snake case: `first_name`. */
+function snake(name: string): string {
+  return words(name)
+    .map((word) => word.toLowerCase())
+    .join('_');
+}
+
 /** `getName`, `setName`, `isActive` of a field `name` or `active`. */
 function isAccessor(method: string, fields: ReadonlySet<string>): boolean {
   const match = /^(?:get|set|is)([A-Z].*)$/.exec(method);
   const property = match?.[1];
   if (property === undefined) return false;
   return fields.has(property.charAt(0).toLowerCase() + property.slice(1));
+}
+
+/**
+ * The grammar reads `>>` and `>>>` as shifts, and loses a type closed by five `>` or more
+ * with the rest of its line. A run of `>` that closes generics is written `> > >` before
+ * parsing; `spaces` holds where each space went, so that places can be given back. A `<`
+ * counts as opening a generic until `;`, `{`, `}`, `(`, `)` or `=`: a shift of a field
+ * value (`1 >> 2`) keeps its `>>`. Strings, characters and comments are left as they are.
+ */
+export function splitClosingAngles(text: string): { text: string; spaces: number[] } {
+  if (!text.includes('>>')) return { text, spaces: [] };
+  const parts: string[] = [];
+  const spaces: number[] = [];
+  let depth = 0;
+  let index = 0;
+  let copied = 0;
+  while (index < text.length) {
+    const char = text[index];
+    const next = text[index + 1];
+    if (char === '/' && next === '/') {
+      const end = text.indexOf('\n', index);
+      index = end === -1 ? text.length : end;
+    } else if (char === '/' && next === '*') {
+      const end = text.indexOf('*/', index + 2);
+      index = end === -1 ? text.length : end + 2;
+    } else if (char === '"' || char === "'") {
+      index = quotedEnd(text, index);
+    } else {
+      if (char === '<') {
+        depth += 1;
+      } else if (char === '>' && depth > 0) {
+        depth -= 1;
+        if (next === '>' && depth > 0) {
+          parts.push(text.slice(copied, index + 1), ' ');
+          copied = index + 1;
+          spaces.push(copied + spaces.length);
+        }
+      } else if (char !== undefined && ';{}()='.includes(char)) {
+        depth = 0;
+      }
+      index += 1;
+    }
+  }
+  parts.push(text.slice(copied));
+  return { text: parts.join(''), spaces };
+}
+
+/** Past a string, a text block or a character, escapes included. */
+function quotedEnd(text: string, start: number): number {
+  const quote = text[start] ?? '"';
+  const closing = quote === '"' && text.startsWith('"""', start) ? '"""' : quote;
+  let index = start + closing.length;
+  while (index < text.length) {
+    if (text[index] === '\\') index += 2;
+    else if (text.startsWith(closing, index)) return index + closing.length;
+    else if (text[index] === '\n' && closing.length === 1) return index;
+    else index += 1;
+  }
+  return index;
+}
+
+/**
+ * Type names given once each, cut at 64 characters: two names that only differ after
+ * the cut are kept apart by a number.
+ */
+export class UniqueNames {
+  private readonly taken = new Set<string>();
+  /** The next number to try for each name: a name asked for again does not count up anew. */
+  private readonly next = new Map<string, number>();
+
+  give(wanted: string): string {
+    const base = clipped(wanted);
+    let name = base;
+    let suffix = this.next.get(base) ?? 2;
+    while (this.taken.has(name)) {
+      const end = String(suffix);
+      name = `${base.slice(0, MAX_IDENTIFIER - end.length)}${end}`;
+      suffix += 1;
+    }
+    this.next.set(base, suffix);
+    this.taken.add(name);
+    return name;
+  }
+
+  has(name: string): boolean {
+    return this.taken.has(name);
+  }
 }
