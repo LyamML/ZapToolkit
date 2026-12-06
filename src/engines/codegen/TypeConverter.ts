@@ -192,6 +192,61 @@ export class CodegenError extends ZapError {
   }
 }
 
+/** The targets that write a declared union as such (`string | number`). */
+const UNION_TARGETS: ReadonlySet<TargetLanguage> = new Set([
+  'typescript',
+  'python',
+  'zod',
+  'json-schema',
+  'json-example',
+]);
+
+/** Unions said in the losses, at most: the page shows three. */
+const MAX_UNION_LOSSES = 100;
+
+/** The unions the code declares, each once, for a target that writes a loose type instead. */
+function declaredUnions(model: TypeModel): ReadLoss[] {
+  const names = new Set<string>();
+  for (const shape of model.shapes) {
+    for (const field of shape.fields) {
+      someType(field.type, (inner) => {
+        if (inner.kind === 'union' && inner.declared === true) {
+          const members = inner.members.filter((member) => member.kind !== 'null');
+          if (members.length > 1 && names.size < MAX_UNION_LOSSES) names.add(unionText(members));
+        }
+        return false;
+      });
+    }
+  }
+  return [...names].map((name) => ({ kind: 'union', name }));
+}
+
+/** `string | Cat[]`: a union as the loss line names it, cut at 40 characters. */
+function unionText(members: readonly TypeRef[]): string {
+  const text = members.map(memberText).join(' | ');
+  return text.length > 40 ? `${text.slice(0, 39)}…` : text;
+}
+
+function memberText(type: TypeRef): string {
+  switch (type.kind) {
+    case 'integer':
+    case 'number':
+      return 'number';
+    case 'object':
+      return type.shape.name;
+    case 'enum':
+      return type.enumeration.name;
+    case 'array':
+      return `${memberText(type.item)}[]`;
+    case 'map':
+      return `Record<string, ${memberText(type.value)}>`;
+    case 'union':
+      return `(${type.members.map(memberText).join(' | ')})`;
+    default:
+      return type.kind;
+  }
+}
+
 /** The targets that write a generic as such (`Page<T>`, spec A10). */
 const GENERIC_TARGETS: ReadonlySet<TargetLanguage> = new Set([
   'typescript',
@@ -291,7 +346,10 @@ export class TypeConverter {
     return {
       files,
       types: model.shapes.length + (model.root.kind === 'object' ? 0 : 1),
-      losses: GENERIC_TARGETS.has(request.target) ? keptParameters(read) : read.losses,
+      losses: [
+        ...(GENERIC_TARGETS.has(request.target) ? keptParameters(read) : read.losses),
+        ...(UNION_TARGETS.has(request.target) ? [] : declaredUnions(model)),
+      ],
       ...(read.counts === undefined ? {} : { counts: read.counts }),
       typeNames: model.shapes.map((shape) => shape.name),
     };

@@ -244,10 +244,25 @@ class PythonWriter {
         this.use('typing', 'Dict');
         return `Dict[str, ${value}]`;
       }
+      case 'union': {
+        // A union the code declares is written as such; values of several types in a
+        // sample stay `Any`, with their note.
+        const { type: plain, nullable } = splitNull(type);
+        if (type.declared !== true || plain.kind !== 'union') break;
+        const members = plain.members.map((member) => this.typeText(member));
+        const text = modern ? members.join(' | ') : this.union(members);
+        return nullable ? this.optional(text) : text;
+      }
       default:
-        this.use('typing', 'Any');
-        return 'Any';
+        break;
     }
+    this.use('typing', 'Any');
+    return 'Any';
+  }
+
+  private union(members: readonly string[]): string {
+    this.use('typing', 'Union');
+    return `Union[${members.join(', ')}]`;
   }
 
   private itemText(type: TypeRef): string {
@@ -262,7 +277,7 @@ function classBlock(head: string, lines: readonly string[]): string {
 }
 
 function noteOf(field: Field): string {
-  const note = typeNote(field.type);
+  const note = typeNote(field.type, false, true);
   return note === undefined ? '' : `  # ${note}`;
 }
 

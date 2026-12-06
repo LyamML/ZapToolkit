@@ -52,7 +52,7 @@ export class ZodEmitter implements CodeEmitter<ZodOptions> {
     }
     for (const shape of dependencyOrder(model.shapes).order) {
       const fields = shape.fields.map((field) => {
-        const note = typeNote(field.type);
+        const note = typeNote(field.type, false, true);
         const comment = note === undefined ? '' : ` // ${note}`;
         const { text, ahead } = writer.field(field.type);
         const schema = `${text}${field.optional ? '.optional()' : ''}`;

@@ -61,7 +61,7 @@ function reasonNote(reason: UnknownReason): string | undefined {
  * same English sentence, never a piece of the data, at most a name of the code read
  * cleaned to an identifier (spec § 5, D-055 § 2).
  */
-export function typeNote(type: TypeRef, generics = false): string | undefined {
+export function typeNote(type: TypeRef, generics = false, unions = false): string | undefined {
   const unknown = unknownInside(type);
   if (unknown?.kind === 'unknown' && unknown.reason !== undefined) {
     return noteOf(unknown.reason, generics);
@@ -72,7 +72,24 @@ export function typeNote(type: TypeRef, generics = false): string | undefined {
   if (mixedInside(type)) {
     return 'Values of several types in the sample.';
   }
+  if (!unions && declaredUnionInside(type)) {
+    return 'Declared as one of several types: written as a loose type.';
+  }
   return undefined;
+}
+
+/** A union the code read declares (`string | number`), `null` aside. */
+function declaredUnionInside(type: TypeRef): boolean {
+  switch (type.kind) {
+    case 'array':
+      return declaredUnionInside(type.item);
+    case 'map':
+      return declaredUnionInside(type.value);
+    case 'union':
+      return splitNull(type).type.kind === 'union' && type.declared === true;
+    default:
+      return false;
+  }
 }
 
 /**

@@ -137,6 +137,7 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
         break;
       case 'annotation':
       case 'unsupported':
+      case 'union':
         dropped.push(loss.name);
         break;
       case 'unknown-type':

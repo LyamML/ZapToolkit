@@ -245,6 +245,35 @@ describe('TypeConverter, from code (lot 2)', () => {
     expect(kept.files[0]?.content).toContain('value: unknown;');
   });
 
+  it('keeps a declared union where the target has unions, and says it lost elsewhere', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'typescript' });
+    const text = `interface A { a: string | number; b: Cat | Dog; c?: string | null }
+      interface Cat { x: string }
+      interface Dog { y: number }`;
+    const convert = (target: TargetLanguage) =>
+      converter.convert({
+        ...request({ target, options: defaultOptions(target) } as TargetChoice, text),
+        source: 'typescript',
+      });
+    const python = convert('python');
+    expect(python.files[0]?.content).toContain('a: str | float');
+    expect(python.files[0]?.content).toContain('b: Cat | Dog');
+    expect(python.losses).toEqual([]);
+    expect(convert('zod').losses).toEqual([]);
+    expect(convert('json-schema').losses).toEqual([]);
+    for (const target of ['java', 'kotlin', 'csharp', 'go'] as const) {
+      const conversion = convert(target);
+      expect(conversion.losses, target).toEqual([
+        { kind: 'union', name: 'string | number' },
+        { kind: 'union', name: 'Cat | Dog' },
+      ]);
+      expect(conversion.files.map((file) => file.content).join('\n'), target).toContain(
+        'Declared as one of several types: written as a loose type.',
+      );
+    }
+  });
+
   it('names the types for the target: Node is the DOM’s in TypeScript', async () => {
     const converter = new TypeConverter();
     await converter.prepare({ source: 'java' });

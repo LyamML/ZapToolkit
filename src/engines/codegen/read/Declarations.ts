@@ -64,6 +64,11 @@ export type ReadLoss =
   | { readonly kind: 'generic'; readonly name: string }
   /** A declaration or a type Zap does not read: a Java interface, `Partial<User>` (A11). */
   | { readonly kind: 'unsupported'; readonly name: string }
+  /**
+   * A union the code declares (`string | number`), by its text, that the target language
+   * writes as a loose type: the converter adds it for such a target only.
+   */
+  | { readonly kind: 'union'; readonly name: string }
   /** A declaration that could not be read, by its first line (spec A12). */
   | { readonly kind: 'unreadable'; readonly line: number };
 

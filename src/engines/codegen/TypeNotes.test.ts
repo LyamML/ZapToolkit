@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { TypeRef } from './TypeModel';
 import { readerNote, typeNote } from './TypeNotes';
 
 const UNKNOWN = 'No value in the sample to tell this type from.';
@@ -47,15 +48,18 @@ describe('typeNote of a type read from code', () => {
     );
   });
 
-  it('says nothing of a type declared as any, or of a declared union', () => {
+  it('says nothing of a type declared as any, and a declared union only where it is lost', () => {
     expect(typeNote({ kind: 'unknown', reason: { kind: 'any' } })).toBeUndefined();
-    expect(
-      typeNote({
-        kind: 'union',
-        members: [{ kind: 'integer' }, { kind: 'string' }],
-        declared: true,
-      }),
-    ).toBeUndefined();
+    const union: TypeRef = {
+      kind: 'union',
+      members: [{ kind: 'integer' }, { kind: 'string' }],
+      declared: true,
+    };
+    expect(typeNote(union)).toBe('Declared as one of several types: written as a loose type.');
+    expect(typeNote({ kind: 'array', item: union })).toBe(
+      'Declared as one of several types: written as a loose type.',
+    );
+    expect(typeNote(union, false, true)).toBeUndefined();
   });
 
   it('gives only the notes of the code read to TypeScript', () => {
