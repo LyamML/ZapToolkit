@@ -1,5 +1,8 @@
-import { NameRegistry, WINDOWS_DEVICE_NAMES } from './NameResolver';
+import { NameRegistry, pascalCase, WINDOWS_DEVICE_NAMES } from './NameResolver';
 import type { EnumType, Field, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+
+/** A name every target accepts as written: ASCII letters, digits and `_`. */
+const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** "Field names" for a model read from code (spec A8): the JSON's, or the code's own. */
 export type FieldNames = 'json' | 'source';
@@ -26,7 +29,9 @@ export function nameModel(
     reserved,
     options.fileSafeNames ? WINDOWS_DEVICE_NAMES : undefined,
   );
-  const free = (name: string): string => {
+  const free = (written: string): string => {
+    // `Foo$Bar` or `données` read from code: an identifier of every target first.
+    const name = PLAIN_NAME.test(written) ? written : pascalCase(written, 'Type');
     let candidate = name;
     for (let suffix = 2; !registry.isFree(candidate); suffix += 1) {
       candidate = `${name}${String(suffix)}`;

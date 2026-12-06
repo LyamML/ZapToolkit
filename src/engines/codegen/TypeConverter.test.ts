@@ -275,3 +275,58 @@ describe('TypeConverter, from code (lot 2)', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('TypeConverter, names read from code', () => {
+  /** The type names a target declares, by the way each language declares them. */
+  const DECLARED: Record<string, RegExp> = {
+    typescript: /(?:interface|type) (\S+?)(?:<| =| \{)/g,
+    java: /(?:class|enum|record) (\S+?)[ <({]/g,
+    kotlin: /(?:class) (\S+?)[ <(]/g,
+    csharp: /(?:class|enum|record) (\S+?)[ <({\n]/g,
+    python: /^class (\w\S*?)[(:]/gm,
+    go: /^type (\S+) /gm,
+    zod: /const (\S+?)Schema/g,
+  };
+  const BUILT_IN: Record<string, readonly string[]> = {
+    go: ['string', 'int', 'int64', 'float64', 'bool', 'byte', 'rune', 'error', 'any', 'uintptr'],
+    python: [
+      'str',
+      'int',
+      'float',
+      'bool',
+      'list',
+      'dict',
+      'set',
+      'tuple',
+      'bytes',
+      'object',
+      'type',
+    ],
+  };
+
+  it('gives every target identifiers it accepts, never one of its built-in types', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'typescript' });
+    const text = [
+      'interface Foo$Bar { a: number; e: error; s: str; }',
+      'interface error { b: number; }',
+      'interface str { c: number; }',
+      'interface any { d: number; }',
+    ].join('\n');
+    for (const target of targetsFor('typescript')) {
+      const pattern = DECLARED[target];
+      if (pattern === undefined) continue;
+      const choice = { target, options: defaultOptions(target) } as TargetChoice;
+      const code = converter
+        .convert({ ...request(choice, text), source: 'typescript' })
+        .files.map((file) => file.content)
+        .join('\n');
+      const names = [...code.matchAll(pattern)].map((match) => match[1] ?? '');
+      expect(names.length, target).toBeGreaterThanOrEqual(4);
+      for (const name of names) {
+        expect(name, `${target}: ${name}`).toMatch(/^[A-Za-z_][A-Za-z0-9_]*$/);
+        expect(BUILT_IN[target] ?? [], `${target}: ${name}`).not.toContain(name);
+      }
+    }
+  });
+});
