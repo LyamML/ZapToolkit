@@ -491,6 +491,39 @@ function Selected({
           {t.tree.query}
         </button>
       </div>
+      <div className="json-button-stack">
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          onClick={() => {
+            w.showInText(node.offset, node.length);
+          }}
+        >
+          <Icon name="type" size={18} />
+          {t.tree.showInText}
+        </button>
+        {isArrayOfObjects(node) && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-small"
+            onClick={() => {
+              w.session.showTable(row.location);
+            }}
+          >
+            <Icon name="table" size={18} />
+            {t.tree.showAsTable}
+          </button>
+        )}
+      </div>
     </>
+  );
+}
+
+/** "View as a table" is offered for a non-empty array of objects only (A12). */
+function isArrayOfObjects(node: JsonNode): boolean {
+  return (
+    node.kind === 'array' &&
+    node.items.length > 0 &&
+    node.items.every((item) => item.kind === 'object')
   );
 }

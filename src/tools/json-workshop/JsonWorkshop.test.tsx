@@ -251,7 +251,7 @@ describe('JsonWorkshop, views', () => {
     expect(screen.getByRole('textbox', { name: 'JSONPath query' })).toHaveValue('$.tools');
   });
 
-  it('shows the first array of objects as a table, across the whole width (A12)', async () => {
+  it('shows the first array of objects as a table, with its path (A12)', async () => {
     setUp({ text: '{"tools": [{"id": "a", "ready": true}, {"id": "b"}]}' });
     await screen.findByText(/^Valid JSON/);
     fireEvent.click(screen.getByRole('tab', { name: 'Table' }));
@@ -263,7 +263,50 @@ describe('JsonWorkshop, views', () => {
         .map((cell) => cell.textContent),
     ).toEqual(['#', 'id', 'ready']);
     expect(within(table).getAllByRole('row')).toHaveLength(3);
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    const panel = screen.getByRole('region', { name: 'Displayed table' });
+    expect(within(panel).getByText('$.tools')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back to the first table' })).toBeNull();
+  });
+
+  it('opens a chosen array as a table, and goes back to the first one (A12)', async () => {
+    const { user } = setUp({
+      preset: 'tree',
+      text: '{"lines": [{"a": 1}], "payments": [{"date": "x", "amount": 600}]}',
+    });
+    const tree = await screen.findByRole('tree', { name: 'Tree of the JSON' });
+    await user.click(within(tree).getByText('"payments"'));
+    await user.click(screen.getByRole('button', { name: 'View as a table' }));
+
+    expect(screen.getByRole('tab', { name: 'Table' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('table', { name: 'Table of $.payments' })).toBeInTheDocument();
+    const panel = screen.getByRole('region', { name: 'Displayed table' });
+    expect(within(panel).getByText('Rows').nextElementSibling).toHaveTextContent('1');
+    expect(within(panel).getByText('Columns').nextElementSibling).toHaveTextContent('2');
+
+    await user.click(screen.getByRole('button', { name: 'Back to the first table' }));
+    expect(await screen.findByRole('table', { name: 'Table of $.lines' })).toBeInTheDocument();
+  });
+
+  it('offers a table only for an array of objects', async () => {
+    const { user } = setUp({ preset: 'tree', text: '{"n": [1, 2], "o": [{"a": 1}]}' });
+    const tree = await screen.findByRole('tree', { name: 'Tree of the JSON' });
+    await user.click(within(tree).getByText('"n"'));
+    expect(screen.queryByRole('button', { name: 'View as a table' })).toBeNull();
+    await user.click(within(tree).getByText('"o"'));
+    expect(screen.getByRole('button', { name: 'View as a table' })).toBeInTheDocument();
+  });
+
+  it('shows the chosen value selected in the text (A13)', async () => {
+    const text = '{"name": "Zap", "n": 1}';
+    const { user } = setUp({ preset: 'tree', text });
+    const tree = await screen.findByRole('tree', { name: 'Tree of the JSON' });
+    await user.click(within(tree).getByText('"name"'));
+    await user.click(screen.getByRole('button', { name: 'View in the text' }));
+
+    expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true');
+    const area = editor();
+    expect(area).toHaveFocus();
+    expect(text.slice(area.selectionStart, area.selectionEnd)).toBe('"Zap"');
   });
 
   it('runs a JSONPath query and counts the results (2.3)', async () => {
@@ -389,15 +432,6 @@ describe('JsonWorkshop, phone', () => {
     expect(settings).toHaveAttribute('aria-expanded', 'true');
     await user.keyboard('{Escape}');
     expect(settings).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('has no settings button on the Table view, which has no settings', async () => {
-    narrowScreen();
-    const { user } = setUp();
-
-    await user.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'table');
-
-    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
   });
 });
 

@@ -17,7 +17,7 @@ import {
   type SchemaValidator,
 } from '../engines/json/SchemaValidator';
 import { LineIndex } from '../engines/json/LineIndex';
-import { tableOf } from '../engines/json/JsonTable';
+import { tableAt, tableOf } from '../engines/json/JsonTable';
 import type {
   AnalysisSummary,
   JsonFailure,
@@ -115,10 +115,8 @@ export class JsonWorkerHost {
       }
       case 'tree':
         return { root: this.root(body.text, 'document') };
-      case 'table': {
-        const table = tableOf(this.root(body.text, 'document'));
-        return table === undefined ? {} : { table };
-      }
+      case 'table':
+        return this.table(body);
       case 'query':
         return this.query(body);
       case 'validate': {
@@ -136,6 +134,18 @@ export class JsonWorkerHost {
     const analysis = this.read(text, 'document');
     const repairable = analysis.status === 'invalid' && repairJson(text) !== undefined;
     return { analysis: summaryOf(analysis), repairable, lineCount: lineCountOf(text) };
+  }
+
+  private table(body: JsonRequestBody & { type: 'table' }): JsonResults['table'] {
+    const root = this.root(body.text, 'document');
+    const first = tableOf(root);
+    const chosen = body.location === undefined ? undefined : tableAt(root, body.location);
+    if (chosen !== undefined) {
+      // The array chosen in the tree may be the first one found: no way back to offer then.
+      const same = JSON.stringify(chosen.location) === JSON.stringify(first?.location);
+      return { table: chosen, first: same };
+    }
+    return first === undefined ? { first: true } : { table: first, first: true };
   }
 
   /** Reads a text once; limits are checked before parsing (spec § 3). */

@@ -31,6 +31,7 @@ interface Sentences {
     readonly results: (count: number) => string;
     /** Declarations written: interfaces, and the alias of a root that is not an object. */
     readonly types: (count: number) => string;
+    readonly rows: (count: string, total: number) => string;
     readonly schemaDraft: (draft: string) => string;
     readonly respects: string;
     readonly breaks: string;
@@ -125,6 +126,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       results: (count) =>
         count === 0 ? 'No result' : `${String(count)} ${plural(count, 'result', 'results')}`,
       types: (count) => `${String(count)} ${plural(count, 'type', 'types')}`,
+      rows: (count, total) => `${count} ${plural(total, 'row', 'rows')}`,
       schemaDraft: (draft) => `Draft ${draft}`,
       respects: 'Follows the schema',
       breaks: 'Does not follow the schema',
@@ -280,6 +282,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
           ? 'Aucun résultat'
           : `${String(count)} ${plural(count, 'résultat', 'résultats')}`,
       types: (count) => `${String(count)} ${plural(count, 'type', 'types')}`,
+      rows: (count, total) => `${count} ${plural(total, 'ligne', 'lignes')}`,
       schemaDraft: (draft) => `Draft ${draft}`,
       respects: 'Respecte le schéma',
       breaks: 'Ne respecte pas le schéma',

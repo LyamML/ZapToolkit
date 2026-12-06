@@ -2,6 +2,7 @@ import type { TypeScriptOptions } from '../engines/codegen/TypeScriptEmitter';
 import type { FlatSeparator } from '../engines/json/JsonFlattener';
 import type { JsonNode } from '../engines/json/JsonNode';
 import type { DuplicateKey, JsonIssue } from '../engines/json/JsonParser';
+import type { PathStep } from '../engines/json/JsonPaths';
 import type { JsonIndent } from '../engines/json/JsonPrinter';
 import type { RepairChange } from '../engines/json/JsonRepair';
 import type { JsonTableData } from '../engines/json/JsonTable';
@@ -43,8 +44,8 @@ export type JsonRequestBody =
   | { readonly type: 'schema'; readonly text: string }
   /** The tree, for the Tree tab only: a large tree costs time to send (U4). */
   | { readonly type: 'tree'; readonly text: string }
-  /** The table of the first array of objects found (U4). */
-  | { readonly type: 'table'; readonly text: string }
+  /** The table of the array at `location`, or of the first array of objects found. */
+  | { readonly type: 'table'; readonly text: string; readonly location?: readonly PathStep[] }
   | {
       readonly type: 'query';
       readonly text: string;
@@ -108,6 +109,8 @@ export interface JsonResults {
   readonly table: {
     /** Missing: the document has no array of objects. */
     readonly table?: JsonTableData;
+    /** The table shown is the first one found (the choice, if any, was not there). */
+    readonly first: boolean;
   };
   readonly query: {
     /** The result as JSON text: an array of values or of paths. */

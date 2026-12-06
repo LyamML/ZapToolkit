@@ -1,7 +1,7 @@
 import type { JsonNode } from './JsonNode';
 import { JSON_LIMITS } from './JsonLimits';
 import { analyzeJson } from './JsonParser';
-import { tableOf } from './JsonTable';
+import { tableAt, tableOf } from './JsonTable';
 
 function parse(text: string): JsonNode {
   const analysis = analyzeJson(text);
@@ -19,7 +19,7 @@ describe('tableOf', () => {
       ),
     );
 
-    expect(table).toEqual({
+    expect(table).toMatchObject({
       location: ['tools'],
       columns: ['id', 'author.name', 'n', 'tags', 'ok'],
       rows: [
@@ -66,5 +66,19 @@ describe('tableOf', () => {
 
     expect(tableOf(parse(JSON.stringify([...empties, [{ a: 1 }]])))).toBeUndefined();
     expect(tableOf(parse(JSON.stringify([...empties.slice(2), [{ a: 1 }]])))).toBeDefined();
+  });
+
+  it('builds the table of a chosen array of objects, or nothing', () => {
+    const root = parse('{"lines": [{"a": 1}], "pay": [{"b": 2}], "n": [1], "e": []}');
+
+    expect(tableAt(root, ['pay'])).toMatchObject({ location: ['pay'], columns: ['b'], total: 1 });
+    expect(tableAt(root, ['n'])).toBeUndefined();
+    expect(tableAt(root, ['e'])).toBeUndefined();
+    expect(tableAt(root, ['missing'])).toBeUndefined();
+  });
+
+  it('gives where the array is in the text', () => {
+    const text = '{"pay": [{"b": 2}]}';
+    expect(tableOf(parse(text))?.range).toEqual({ offset: 8, length: 10 });
   });
 });

@@ -1,6 +1,7 @@
 import type { TypeScriptOptions } from '../../engines/codegen/TypeScriptEmitter';
 import type { FlatSeparator } from '../../engines/json/JsonFlattener';
 import type { DuplicateKey, JsonIssue } from '../../engines/json/JsonParser';
+import type { PathStep } from '../../engines/json/JsonPaths';
 import type { JsonIndent } from '../../engines/json/JsonPrinter';
 import type { RepairChange } from '../../engines/json/JsonRepair';
 import type { Store } from '../../ui/store';
@@ -92,6 +93,8 @@ export interface WorkshopState {
   readonly settings: WorkshopSettings;
   readonly tree: Derived<JsonResults['tree']>;
   readonly table: Derived<JsonResults['table']>;
+  /** The array chosen with "View as a table" (A12); none: the first one found. */
+  readonly tableLocation: readonly PathStep[] | undefined;
   readonly query: Derived<JsonResults['query']> & { readonly expression: string };
   readonly typescript: Derived<JsonResults['typescript']>;
   readonly schemaOut: Derived<JsonResults['schema']>;
@@ -155,6 +158,7 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
       settings: { ...DEFAULT_SETTINGS, ...start.settings },
       tree: {},
       table: {},
+      tableLocation: undefined,
       query: { expression: '$' },
       typescript: {},
       schemaOut: {},
@@ -265,6 +269,13 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
 
   dismissRepair(): void {
     this.update({ repaired: undefined });
+  }
+
+  /** Opens the Table tab on an array chosen in the tree; `undefined`: the first one (A12). */
+  showTable(location: readonly PathStep[] | undefined): void {
+    this.flush();
+    this.update({ tab: 'table', tableLocation: location });
+    this.refresh();
   }
 
   setTab(tab: TabId): void {
@@ -414,7 +425,7 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
     if (tab === 'tree' && valid !== undefined) {
       this.run('tree', [], () => this.worker.request({ type: 'tree', text: valid.text }));
     } else if (tab === 'table' && valid !== undefined) {
-      this.run('table', [], () => this.worker.request({ type: 'table', text: valid.text }));
+      this.refreshTable(valid.text);
     } else if (tab === 'query' && valid !== undefined) {
       const { expression } = this.state.query;
       this.run('query', [settings.queryOutput, expression], () =>
@@ -437,6 +448,21 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
     } else if (tab === 'schema') {
       this.refreshSchema();
     }
+  }
+
+  private refreshTable(text: string): void {
+    const location = this.state.tableLocation;
+    this.run('table', [location === undefined ? '' : JSON.stringify(location)], () =>
+      this.worker
+        .request({ type: 'table', text, ...(location === undefined ? {} : { location }) })
+        .then((result) => {
+          // The array chosen is gone from the document: back to the first one, quietly.
+          if (result.first && this.state.tableLocation === location) {
+            this.update({ tableLocation: undefined });
+          }
+          return result;
+        }),
+    );
   }
 
   private refreshSchema(): void {

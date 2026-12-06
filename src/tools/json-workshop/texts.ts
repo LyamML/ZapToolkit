@@ -71,6 +71,8 @@ export const texts = defineMessages({
       value: 'Value',
       copyValue: 'Copy the value',
       query: 'Query',
+      showInText: 'View in the text',
+      showAsTable: 'View as a table',
       sortKeys: 'Sort keys from A to Z',
       sortHint: 'On screen only: the text does not change.',
       none: 'Choose an item in the tree.',
@@ -80,6 +82,11 @@ export const texts = defineMessages({
     table: {
       label: (path: string) => `Table of ${path}`,
       empty: 'This JSON has no array of objects.',
+      title: 'Table',
+      backToFirst: 'Back to the first table',
+      shown: 'Displayed table',
+      rows: 'Rows',
+      columns: 'Columns',
     },
     query: {
       label: 'JSONPath',
@@ -219,6 +226,8 @@ export const texts = defineMessages({
       value: 'Valeur',
       copyValue: 'Copier la valeur',
       query: 'Requêter',
+      showInText: 'Voir dans le texte',
+      showAsTable: 'Voir en tableau',
       sortKeys: 'Trier les clés de A à Z',
       sortHint: 'À l’affichage seulement\u00a0: le texte ne change pas.',
       none: 'Choisis un élément dans l’arbre.',
@@ -228,6 +237,11 @@ export const texts = defineMessages({
     table: {
       label: (path: string) => `Tableau de ${path}`,
       empty: 'Ce JSON n’a pas de tableau d’objets.',
+      title: 'Tableau',
+      backToFirst: 'Revenir au premier tableau',
+      shown: 'Tableau affiché',
+      rows: 'Lignes',
+      columns: 'Colonnes',
     },
     query: {
       label: 'JSONPath',

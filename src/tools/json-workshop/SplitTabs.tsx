@@ -14,61 +14,121 @@ import type { Workshop } from './workshop';
 /** A result of the query shown up to 1 MB; past it, only copied or saved (spec § 3). */
 export const RESULT_DISPLAY_LIMIT = 1024 * 1024;
 
-/** Table tab (spec A12): the first array of objects, read only, computed in the worker (U4). */
+/**
+ * Table tab (spec A12): the first array of objects, or the one chosen in the tree, read only.
+ * The table is computed in the worker; the side panel says which array is shown.
+ */
 export function TableTab({ w }: { readonly w: Workshop }): React.JSX.Element {
-  const { t, m, state } = w;
+  const { t, m, state, session } = w;
   const result = state.table.result;
   const table = result?.table;
+  const path = table === undefined ? undefined : shortPath(table.location);
   const status = documentStatus(w);
   return (
     <>
       {w.layout(
         <div className="json-stage">
           <FailureBanner w={w} failure={state.table.failure} />
-          {table === undefined ? (
+          {table === undefined || path === undefined ? (
             <p className="json-table-empty">{result === undefined ? '' : t.table.empty}</p>
           ) : (
-            <div className="json-table-wrap">
-              <table className="json-table">
-                <caption className="visually-hidden">
-                  {t.table.label(shortPath(table.location))}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className="json-table-index">
-                      #
-                    </th>
-                    {table.columns.map((column) => (
-                      <th key={column} scope="col">
-                        {column}
+            <>
+              <div className="json-tree-head json-table-head">
+                <span className="json-table-label">{t.table.title}</span>
+                <code className="json-table-path">{path}</code>
+                {!result?.first && (
+                  <button
+                    type="button"
+                    className="json-text-button"
+                    onClick={() => {
+                      session.showTable(undefined);
+                    }}
+                  >
+                    <Icon name="chevron-left" size={16} />
+                    {t.table.backToFirst}
+                  </button>
+                )}
+              </div>
+              <div className="json-table-wrap">
+                <table className="json-table">
+                  <caption className="visually-hidden">{t.table.label(path)}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="json-table-index">
+                        #
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {table.rows.map((row, index) => (
-                    <tr key={index}>
-                      <td className="json-table-index">{index}</td>
-                      {row.map((cell, column) => (
-                        <td key={column}>{cell ?? ''}</td>
+                      {table.columns.map((column) => (
+                        <th key={column} scope="col">
+                          {column}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {table.rows.map((row, index) => (
+                      <tr key={index}>
+                        <td className="json-table-index">{index}</td>
+                        {row.map((cell, column) => (
+                          <td key={column}>{cell ?? ''}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           <StatusLine
             text={status.text}
             bad={status.bad}
             right={
               lastValidNote(w) ??
-              (table !== undefined && table.rows.length < table.total
-                ? m.status.tableRows(m.count(table.rows.length), m.count(table.total))
-                : undefined)
+              (table === undefined
+                ? undefined
+                : table.rows.length < table.total
+                  ? m.status.tableRows(m.count(table.rows.length), m.count(table.total))
+                  : m.status.rows(m.count(table.total), table.total))
             }
           />
         </div>,
+        table === undefined || path === undefined ? undefined : (
+          <SideSection title={t.table.shown}>
+            <div className="json-field">
+              <span className="json-field-head">{t.tree.path}</span>
+              <div className="json-path-box">
+                <code>{path}</code>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={t.tree.copyPath}
+                  onClick={() => {
+                    w.copy(path);
+                  }}
+                >
+                  <Icon name="copy" size={18} />
+                </button>
+              </div>
+            </div>
+            <dl className="json-kv">
+              <dt>{t.table.rows}</dt>
+              <dd>{m.count(table.total)}</dd>
+              <dt>{t.table.columns}</dt>
+              <dd>{m.count(table.columns.length)}</dd>
+            </dl>
+            <div className="json-button-stack">
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => {
+                  w.showInText(table.range.offset, table.range.length);
+                }}
+              >
+                <Icon name="type" size={18} />
+                {t.tree.showInText}
+              </button>
+            </div>
+          </SideSection>
+        ),
       )}
     </>
   );

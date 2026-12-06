@@ -131,6 +131,39 @@ test('gives the TypeScript types of a JSON (2.4)', async ({ page, isMobile }) =>
   await expect(page.getByText('2 types')).toBeVisible();
 });
 
+test('shows a chosen array as a table, then its text selected (A12, A13)', async ({
+  page,
+  isMobile,
+}) => {
+  const payments = '[{"date": "2026-01-02", "amount": 600}]';
+  await page.goto('/data/json');
+  await editor(page).fill(`{"lines": [{"a": 1}], "payments": ${payments}}`);
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+
+  await openView(page, isMobile, 'tree', 'Tree');
+  await page.getByRole('tree', { name: 'Tree of the JSON' }).getByText('"payments"').click();
+  if (isMobile) await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'View as a table' }).click();
+
+  await expect(page.getByRole('table', { name: 'Table of $.payments' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to the first table' })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Settings' }).click();
+  const panel = page.getByRole('region', { name: 'Displayed table' });
+  await expect(panel.getByText('$.payments')).toBeVisible();
+  await panel.getByRole('button', { name: 'View in the text' }).click();
+
+  await expect(editor(page)).toBeFocused();
+  const selected = await editor(page).evaluate((element) => {
+    const area = element as unknown as {
+      value: string;
+      selectionStart: number;
+      selectionEnd: number;
+    };
+    return area.value.slice(area.selectionStart, area.selectionEnd);
+  });
+  expect(selected).toBe(payments);
+});
+
 test('a JSON dropped on the home page opens in the workshop, never in the recent files', async ({
   page,
 }, testInfo) => {

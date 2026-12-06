@@ -76,6 +76,7 @@ const ICONS = {
     <path d="M14.5 5.5a4 4 0 0 0 4.9 4.9l-8.6 8.6a2.1 2.1 0 0 1-3-3l8.6-8.6a4 4 0 0 0-1.9-1.9z" />
   ),
   'chevron-up': <path d="M6 15l6-6 6 6" />,
+  'chevron-left': <path d="M15 6l-6 6 6 6" />,
   'chevron-right': <path d="M9 6l6 6-6 6" />,
   'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
   home: <path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z" />,

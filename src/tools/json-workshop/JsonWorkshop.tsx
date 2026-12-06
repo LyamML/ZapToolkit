@@ -152,7 +152,8 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
     settingsButton.current?.focus();
   }, []);
 
-  const hasSide = state.tab !== 'table';
+  // The table has a panel once there is a table to describe.
+  const hasSide = state.tab !== 'table' || state.table.result?.table !== undefined;
 
   // A change of view closes the drawer: it never opens again by itself (U7).
   const [drawerTab, setDrawerTab] = useState(state.tab);
@@ -196,6 +197,14 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
     } else if ((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) {
       event.preventDefault();
       session.redo();
+    }
+  }
+
+  /** "View in the text" (A13): the Text tab, with the value selected once it is on screen. */
+  function showInText(offset: number, length: number): void {
+    session.setTab('text');
+    if (state.valid?.text === state.text) {
+      editor.select(offset, length);
     }
   }
 
@@ -254,6 +263,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
     copy,
     editor,
     acceptPaste,
+    showInText,
     layout,
   };
 

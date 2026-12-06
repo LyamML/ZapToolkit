@@ -162,10 +162,38 @@ describe('JsonWorkshopSession', () => {
     expect(worker.count('tree')).toBe(1);
   });
 
-  it('gets the table from the worker, for the Table tab (U4)', async () => {
-    const session = start({ text: '{"lines": [{"a": 1}]}', tab: 'table' });
+  it('shows the first table, a chosen one, and goes back to the first (A12)', async () => {
+    const text = '{"lines": [{"a": 1}], "payments": [{"b": 2}, {"b": 3}]}';
+    const session = start({ text, tab: 'table' });
+    await settle();
+    expect(session.getState().table.result).toMatchObject({
+      table: { location: ['lines'] },
+      first: true,
+    });
+    session.showTable(['payments']);
+    await settle();
+    expect(session.getState().tab).toBe('table');
+    expect(session.getState().table.result).toMatchObject({
+      table: { location: ['payments'], total: 2 },
+      first: false,
+    });
+    session.showTable(undefined);
     await settle();
     expect(session.getState().table.result).toMatchObject({ table: { location: ['lines'] } });
+  });
+
+  it('forgets a chosen table that is no longer there, without an error', async () => {
+    const session = start({ text: '{"lines": [{"a": 1}], "payments": [{"b": 2}]}' });
+    await settle();
+    session.showTable(['payments']);
+    await settle();
+    session.replaceText('{"lines": [{"a": 1}], "payments": 3}');
+    await settle();
+    expect(session.getState().tableLocation).toBeUndefined();
+    expect(session.getState().table).toMatchObject({
+      result: { table: { location: ['lines'] }, first: true },
+    });
+    expect(session.getState().table.failure).toBeUndefined();
   });
 
   it('drops the results of an older document (U8)', async () => {

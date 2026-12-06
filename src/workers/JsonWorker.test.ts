@@ -75,10 +75,23 @@ describe('JsonWorkerHost', () => {
     });
   });
 
-  it('builds the table of the first array of objects in the worker (U4)', async () => {
+  it('builds the first table, a chosen one, or the first again when the choice is gone', async () => {
     const text = '{"a": [{"x": 1}], "b": [{"y": 2}], "c": 3}';
-    expect(await result({ type: 'table', text })).toMatchObject({ table: { location: ['a'] } });
-    expect(await result({ type: 'table', text: '[1]' })).toEqual({});
+    expect(await result({ type: 'table', text })).toMatchObject({
+      table: { location: ['a'] },
+      first: true,
+    });
+    expect(await result({ type: 'table', text, location: ['b'] })).toMatchObject({
+      table: { location: ['b'], columns: ['y'] },
+      first: false,
+    });
+    expect(await result({ type: 'table', text, location: ['c'] })).toMatchObject({
+      table: { location: ['a'] },
+      first: true,
+    });
+    expect(await result({ type: 'table', text: '[1]' })).toEqual({ first: true });
+    // The first table, chosen in the tree, is still the first one.
+    expect(await result({ type: 'table', text, location: ['a'] })).toMatchObject({ first: true });
   });
 
   it('says whether an invalid document can be repaired', async () => {
