@@ -233,6 +233,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const infoId = `${baseId}-info`;
   const issueId = `${baseId}-issue`;
   const outputId = `${baseId}-output`;
+  const swapButton = useRef<HTMLButtonElement>(null);
   const tabId = (index: number) => `${baseId}-file-${String(index)}`;
 
   useEffect(
@@ -250,8 +251,9 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
     shownPreset.current = alias.preset;
     const preset = presetOf(alias.preset);
     if (preset === undefined) return;
-    if (preset.source !== undefined && session.getState().source !== preset.source) {
-      session.replaceText(exampleOf(preset.source, locale));
+    const wanted = preset.source ?? 'json';
+    if (session.getState().source !== wanted) {
+      session.replaceText(exampleOf(wanted, locale), wanted);
     }
     session.setTarget(preset.target);
   }, [alias.preset, session, locale]);
@@ -371,16 +373,21 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const plan = swapPlan(state);
   const reverse = source === undefined ? undefined : reverseOf({ source, target: state.target });
   const targetName = t.languages[state.target];
-  const swapLabel =
-    source !== undefined && reverse === undefined
-      ? t.swapUnavailable(targetName)
-      : t.swap(targetName, sourceName ?? t.choose);
+  // A fixed name; the title says where it goes, or why it cannot.
+  const swapTitle =
+    sourceName === undefined
+      ? t.swapName
+      : reverse === undefined
+        ? t.swapUnavailable(targetName)
+        : t.swap(targetName, sourceName);
 
   function swap(): void {
     if (plan === undefined) return;
     // One edit of the browser first, so that Ctrl Z in the source brings the old text back.
     editor.replace(plan.text);
     session.applySwap(plan);
+    // On a phone the editor took the focus: give it back to the button, which stays put.
+    if (narrow) swapButton.current?.focus();
   }
 
   const shownSource = source ?? detectedLanguage(state.detected);
@@ -466,7 +473,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
       <div className="json-split">
         <Pane title={sourceName ?? t.sourceLabel} action={narrow ? openButton : undefined}>
           {infoLine !== '' && (
-            <div className="conv-info-banner" id={infoId} role="alert">
+            <div className="conv-info-banner" id={infoId} role="status">
               <p>{infoLine}</p>
             </div>
           )}
@@ -567,7 +574,11 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
         <p className="visually-hidden" role="status">
           {status}
         </p>
-        <div className="json-bar conv-bar">
+        <div
+          className={`json-bar conv-bar${
+            targetName.length >= (sourceName?.length ?? 0) ? ' is-wide-to' : ' is-wide-from'
+          }`}
+        >
           <label className="conv-pick">
             <span className="conv-pick-label">{t.from}</span>
             <span
@@ -598,7 +609,8 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               </select>
               {detectedShown && (
                 <small className="conv-detected" aria-hidden="true">
-                  {t.detected}
+                  <Icon name="check" size={14} />
+                  <span className="conv-detected-text">{t.detected}</span>
                 </small>
               )}
               <Icon name="chevron-down" size={16} />
@@ -607,9 +619,10 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
           <button
             type="button"
             className="icon-button icon-button-outlined conv-swap"
-            aria-label={swapLabel}
-            title={swapLabel}
-            disabled={plan === undefined}
+            ref={swapButton}
+            aria-label={t.swapName}
+            title={swapTitle}
+            aria-disabled={plan === undefined}
             onClick={swap}
           >
             <Icon name="swap" size={18} />
@@ -735,7 +748,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
               type="button"
               className="btn btn-ghost btn-small"
               onClick={() => {
-                session.replaceText(exampleOf(source ?? 'json', locale));
+                session.replaceText(exampleOf(source ?? 'json', locale), source ?? 'json');
               }}
             >
               {t.help.example}

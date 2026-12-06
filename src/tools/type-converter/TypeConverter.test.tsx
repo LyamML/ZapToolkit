@@ -335,6 +335,15 @@ describe('TypeConverter', () => {
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument();
   });
 
+  it('gives the focus back to ⇄ on a phone once swapped', async () => {
+    narrowScreen();
+    const { user } = setUp({ text: '{"id": 1}' });
+    await screen.findByText(/^Valid JSON/);
+
+    await user.click(screen.getByRole('button', { name: 'Swap' }));
+    expect(screen.getByRole('button', { name: 'Swap' })).toHaveFocus();
+  });
+
   it('puts the options in a drawer on a phone', async () => {
     narrowScreen();
     const { user } = setUp({ text: '{"id": 1}' });
@@ -443,9 +452,11 @@ describe('TypeConverter, from code (lot 2)', () => {
     await user.selectOptions(fromList(), 'typescript');
     expect(fromList()).toHaveAccessibleName('From');
     expect(screen.queryByText('detected')).not.toBeInTheDocument();
+    // Typing keeps it; a file or an example would detect again.
     act(() => {
-      session.replaceText('{"id": 1}');
+      session.setText('{"id": 1}');
     });
+    await new Promise((resolve) => setTimeout(resolve, 300));
     expect(fromList()).toHaveValue('typescript');
   });
 
@@ -453,7 +464,9 @@ describe('TypeConverter, from code (lot 2)', () => {
     const { user } = setUp({ text: '{"id": 1}' });
     await screen.findByText(/^Valid JSON/);
 
-    await user.click(screen.getByRole('button', { name: 'Swap: Java to JSON' }));
+    const swapButton = screen.getByRole('button', { name: 'Swap' });
+    expect(swapButton).toHaveAttribute('title', 'Java to JSON');
+    await user.click(swapButton);
     expect(source().value).toContain('public class Root');
     expect(fromList()).toHaveValue('java');
     expect(toList()).toHaveValue('json-example');
@@ -466,7 +479,9 @@ describe('TypeConverter, from code (lot 2)', () => {
     await screen.findByText(/^Valid JSON/);
 
     await user.selectOptions(toList(), 'kotlin');
-    expect(screen.getByRole('button', { name: 'Zap does not read Kotlin yet.' })).toBeDisabled();
+    const swapButton = screen.getByRole('button', { name: 'Swap' });
+    expect(swapButton).toHaveAttribute('aria-disabled', 'true');
+    expect(swapButton).toHaveAttribute('title', 'Zap does not read Kotlin yet.');
   });
 
   it('says a language is not read yet, with no output', async () => {
@@ -475,8 +490,14 @@ describe('TypeConverter, from code (lot 2)', () => {
     expect(await screen.findByText('Python is not supported yet.')).toBeInTheDocument();
     expect(fromList()).toHaveValue('');
     expect(fromList()).toHaveDisplayValue('Choose');
-    expect(screen.getByRole('button', { name: /^Swap/ })).toBeDisabled();
+    const swapButton = screen.getByRole('button', { name: 'Swap' });
+    expect(swapButton).toHaveAttribute('aria-disabled', 'true');
+    // Never "Java to Choose": no language, no direction.
+    expect(swapButton).toHaveAttribute('title', 'Swap');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(
+      screen.getByText('Python is not supported yet.').closest('[role=status]'),
+    ).not.toBeNull();
   });
 
   it('says a text is no language at all', async () => {
@@ -497,7 +518,7 @@ describe('TypeConverter, from code (lot 2)', () => {
 
   it('says when code holds no class (E8)', async () => {
     setUp({ text: 'export type Id = string;\nexport type Name = string;\n' });
-    expect(await screen.findByText('No class found in this TypeScript.')).toBeInTheDocument();
+    expect(await screen.findByText('No type found in this TypeScript.')).toBeInTheDocument();
   });
 
   it('opens a Java address on the Java example, main type to choose', async () => {
@@ -555,9 +576,10 @@ describe('TypeConverter, from code (lot 2)', () => {
 
     expect(await screen.findByText('Java lu · 1 classe')).toBeInTheDocument();
     expect(fromList()).toHaveAccessibleName('De\u00a0: Java, détecté');
-    expect(
-      screen.getByRole('button', { name: 'Inverser\u00a0: JSON d’exemple vers Java' }),
-    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Inverser' })).toHaveAttribute(
+      'title',
+      'JSON d’exemple vers Java',
+    );
     expect(document.querySelector('.conv-loss')?.textContent).toBe(
       'Non repris\u00a0: 1 méthode (isVip), @Data. Type inconnu\u00a0: Address.',
     );

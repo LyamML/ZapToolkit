@@ -244,7 +244,7 @@ test('detects TypeScript, tells what it loses, and swaps the direction (A13)', a
   await toList(page).selectOption('java');
   const java = page.getByRole('textbox', { name: 'Generated Java' });
   await expect(java).toHaveValue(/public class User/);
-  await page.getByRole('button', { name: 'Swap: Java to TypeScript' }).click();
+  await page.getByRole('button', { name: 'Swap', exact: true }).click();
   await expect(source(page)).toHaveValue(/public class User/);
   await expect(page.getByText('Java read · 1 class')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Generated TypeScript' })).toHaveValue(
@@ -252,7 +252,50 @@ test('detects TypeScript, tells what it loses, and swaps the direction (A13)', a
   );
 
   await toList(page).selectOption('kotlin');
-  await expect(page.getByRole('button', { name: 'Zap does not read Kotlin yet.' })).toBeDisabled();
+  const swap = page.getByRole('button', { name: 'Swap', exact: true });
+  await expect(swap).toHaveAttribute('aria-disabled', 'true');
+  await expect(swap).toHaveAttribute('title', 'Zap does not read Kotlin yet.');
+});
+
+test('keeps the target while a brace of the JSON is missing (review of lot 2, U1)', async ({
+  page,
+}) => {
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  await toList(page).selectOption('kotlin');
+  await expect(page.getByRole('textbox', { name: 'Generated Kotlin' })).toHaveValue(/data class/);
+
+  const editor = source(page);
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('Delete');
+  await expect(page.getByText(/Line \d+, column \d+/)).toBeVisible();
+  await expect(page.locator('.conv-pick select').first()).toHaveValue('json');
+  await expect(toList(page)).toHaveValue('kotlin');
+
+  await page.keyboard.type('{');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('kotlin');
+});
+
+test('brings the text and the pair back with Ctrl Z after ⇄ (U1)', async ({ page }) => {
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  const json = await source(page).inputValue();
+  await toList(page).selectOption('typescript');
+  await expect(page.getByRole('textbox', { name: 'Generated TypeScript' })).toHaveValue(
+    /export interface/,
+  );
+
+  await page.getByRole('button', { name: 'Swap', exact: true }).click();
+  await expect(page.getByText(/^TypeScript read/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('json-example');
+
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(source(page)).toHaveValue(json);
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('typescript');
 });
 
 test('says a language is not read yet, and converts nothing', async ({ page }) => {

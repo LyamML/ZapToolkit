@@ -67,7 +67,15 @@ export interface ConverterState {
   readonly detected: DetectedSource;
   /** "From" chosen by hand: it holds, without detection, until the text is emptied. */
   readonly sourceChosen: boolean;
+  /** The target shown: the one preferred, or the source's own when it cannot have it. */
   readonly target: TargetLanguage;
+  /**
+   * The target chosen in "To", by an alias or by ⇄: a source that passes by (a JSON missing
+   * a brace, a paste of code) does not change it.
+   */
+  readonly preferred: TargetLanguage;
+  /** The direction before ⇄: back to its source (Ctrl Z), the text gets its target back. */
+  readonly beforeSwap?: Direction | undefined;
   readonly options: AllOptions;
   readonly rootName: string;
   readonly read: ReadOptions;
@@ -165,6 +173,19 @@ function sourceOf(detected: DetectedSource): SourceLanguage | undefined {
   return detected.kind === 'source' ? detected.language : undefined;
 }
 
+/** A line that starts a declaration of code: `interface`, `public class`, `import`… */
+const CODE_LINE =
+  /^[ \t]*(?:(?:export|declare|default|public|private|protected|abstract|final|static|sealed)[ \t]+){0,4}(?:interface|type|class|enum|record|import|package)\b/m;
+
+/**
+ * A JSON being typed, a brace or a bracket missing: it starts or ends like one, and no
+ * line declares code. A source already JSON stays so, and its fault is shown.
+ */
+function looksLikeJson(text: string): boolean {
+  const trimmed = text.trim();
+  return /^[[{"]/.test(trimmed) || (/[\]}]$/.test(trimmed) && !CODE_LINE.test(trimmed));
+}
+
 /**
  * The state of the type converter: the source and its language, the target and its
  * options. It asks the worker for a conversion after a pause in typing, or at once when a
@@ -192,6 +213,7 @@ export class TypeConverterSession implements Store<ConverterState> {
       detected,
       sourceChosen: false,
       target: targetFor(source ?? 'json', start.target),
+      preferred: start.target,
       options: ALL_DEFAULTS,
       rootName: 'Root',
       read: READ_DEFAULTS,
@@ -230,9 +252,24 @@ export class TypeConverterSession implements Store<ConverterState> {
     this.convertLater();
   }
 
-  /** A file opened, an example, a JSON from the workshop: converted at once. */
-  replaceText(text: string): void {
-    this.update({ text, notice: undefined });
+  /**
+   * A file opened, an example, a JSON from the workshop: converted at once. A "From"
+   * chosen by hand no longer holds: the language is detected again, starting from the
+   * one given (a `.json` file stays a JSON while it looks like one).
+   */
+  replaceText(text: string, source?: SourceLanguage): void {
+    this.update(
+      source === undefined
+        ? { text, notice: undefined, sourceChosen: false }
+        : {
+            text,
+            notice: undefined,
+            source,
+            detected: { kind: 'source', language: source },
+            sourceChosen: false,
+            target: targetFor(source, this.state.preferred),
+          },
+    );
     this.convert();
   }
 
@@ -241,14 +278,17 @@ export class TypeConverterSession implements Store<ConverterState> {
     this.update({
       source,
       sourceChosen: true,
-      target: targetFor(source, this.state.target),
+      target: targetFor(source, this.state.preferred),
+      beforeSwap: undefined,
     });
     this.convert();
   }
 
+  /** "To", or an alias; a target the source cannot have is refused. */
   setTarget(target: TargetLanguage): void {
-    if (target === this.state.target) return;
-    this.update({ target });
+    if (!targetsFor(this.state.source ?? 'json').includes(target)) return;
+    if (target === this.state.target && target === this.state.preferred) return;
+    this.update({ target, preferred: target, beforeSwap: undefined });
     this.convert();
   }
 
@@ -258,12 +298,15 @@ export class TypeConverterSession implements Store<ConverterState> {
    * follows the text, as after a paste.
    */
   applySwap(plan: SwapPlan): void {
+    const { source, target } = this.state;
     this.update({
+      beforeSwap: source === undefined ? undefined : { source, target },
       text: plan.text,
       source: plan.source,
       detected: { kind: 'source', language: plan.source },
       sourceChosen: false,
       target: plan.target,
+      preferred: plan.target,
       notice: undefined,
     });
     this.convert();
@@ -322,16 +365,31 @@ export class TypeConverterSession implements Store<ConverterState> {
 
   /** Looks at the text again, unless "From" was chosen; an empty text forgets the choice. */
   private detect(): void {
-    const { text, sourceChosen, target } = this.state;
+    const { text, sourceChosen, preferred } = this.state;
     if (text.trim() === '') {
       this.update({ sourceChosen: false, detected: { kind: 'empty' } });
       return;
     }
     if (sourceChosen) return;
-    const detected = detectSource(text);
+    const detected: DetectedSource =
+      this.state.source === 'json' && looksLikeJson(text)
+        ? { kind: 'source', language: 'json' }
+        : detectSource(text);
     const source = sourceOf(detected);
+    const back = this.state.beforeSwap;
+    if (back !== undefined && source === back.source) {
+      // The text before ⇄ again: its direction with it.
+      this.update({
+        detected,
+        source,
+        target: back.target,
+        preferred: back.target,
+        beforeSwap: undefined,
+      });
+      return;
+    }
     // A text Zap does not read shows the targets of a JSON (mockup, "Language not recognised").
-    this.update({ detected, source, target: targetFor(source ?? 'json', target) });
+    this.update({ detected, source, target: targetFor(source ?? 'json', preferred) });
   }
 
   private convert(): void {
@@ -353,6 +411,7 @@ export class TypeConverterSession implements Store<ConverterState> {
     const ticket = this.ticket;
     const choice = { target, options: options[target] } as TargetChoice;
     this.update({ pending: true });
+    // The example JSON writes the keys of the JSON: "Field names" is for the types.
     this.worker
       .request({
         type: 'convert',
@@ -362,7 +421,7 @@ export class TypeConverterSession implements Store<ConverterState> {
         read,
         source,
         sourceRead,
-        fieldNames,
+        fieldNames: target === 'json-example' ? 'json' : fieldNames,
       })
       .then(
         (result) => {

@@ -1064,6 +1064,12 @@
     padding-bottom: 68px;
   }
 
+  /* The help below makes the room for the bar (92 px): no second, empty one above it. */
+  .json-tool.has-bottom:has(+ .json-help),
+  .json-tool:has(.json-bottom):has(+ .json-help) {
+    padding-bottom: 0;
+  }
+
   .json-bar {
     gap: 6px;
     min-height: 56px;

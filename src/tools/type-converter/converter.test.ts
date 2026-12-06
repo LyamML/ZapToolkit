@@ -11,7 +11,7 @@ import {
   writesClasses,
   ZIP_NAME,
 } from './converter';
-import { openConverterFiles } from './openFiles';
+import { openConverterFiles, sourceOfName } from './openFiles';
 import { texts } from './texts';
 
 const en = texts.en;
@@ -34,15 +34,17 @@ describe('failureText', () => {
     expect(failureText({ code: 'too-large', bytes: 3 * 1024 * 1024 }, fr, 'fr', 'JSON')).toContain(
       ' : Zap s’arrête à 2 Mo.',
     );
-    expect(failureText({ code: 'too-deep' }, en, 'en', 'JSON')).toBe(en.failures.tooDeep);
-    expect(failureText({ code: 'too-many-classes', count: 600 }, fr, 'fr', 'JSON')).toBe(
-      fr.failures.tooManyClasses,
+    expect(failureText({ code: 'too-deep' }, en, 'en', 'JSON')).toBe(
+      'This JSON is nested more than 64 levels deep.',
     );
-    expect(failureText({ code: 'too-many-fields', count: 3000 }, en, 'en', 'JSON')).toBe(
-      en.failures.tooManyFields,
+    expect(failureText({ code: 'too-many-classes', count: 600 }, fr, 'fr', 'Java')).toBe(
+      'Ce Java donnerait plus de 500 classes.',
     );
-    expect(failureText({ code: 'output-too-large', bytes: 6e6 }, en, 'en', 'JSON')).toBe(
-      en.failures.outputTooLarge,
+    expect(failureText({ code: 'too-many-fields', count: 3000 }, en, 'en', 'TypeScript')).toBe(
+      'This TypeScript would give more than 2,000 fields.',
+    );
+    expect(failureText({ code: 'output-too-large', bytes: 6e6 }, en, 'en', 'Java')).toBe(
+      'This Java would give more than 5 MB of code.',
     );
     expect(failureText({ code: 'timeout', kind: 'convert' }, en, 'en', 'JSON')).toBe(
       en.failures.timeout,
@@ -56,6 +58,9 @@ describe('failureText', () => {
   it('names the language read when it finds no class or cannot load', () => {
     expect(failureText({ code: 'no-declaration' }, en, 'en', 'Java')).toBe(
       'No class found in this Java.',
+    );
+    expect(failureText({ code: 'no-declaration' }, fr, 'fr', 'TypeScript')).toBe(
+      'Aucun type trouvé dans ce TypeScript.',
     );
     expect(failureText({ code: 'reader-unavailable' }, fr, 'fr', 'TypeScript')).toBe(
       'Le lecteur TypeScript n’a pas pu se charger.',
@@ -129,8 +134,17 @@ describe('openConverterFiles', () => {
   it('opens the first file and says the others are ignored', async () => {
     const open = target();
     await openConverterFiles([new File(['{"a": 1}'], 'a.json'), new File(['{}'], 'b.json')], open);
-    expect(open.replaceText).toHaveBeenCalledWith('{"a": 1}');
+    expect(open.replaceText).toHaveBeenCalledWith('{"a": 1}', 'json');
     expect(open.showNotice).toHaveBeenCalledWith({ code: 'first-only' });
+  });
+
+  it('takes the language from the extension, when it is one Zap reads', () => {
+    expect(sourceOfName('a.json')).toBe('json');
+    expect(sourceOfName('Order.JAVA')).toBe('java');
+    expect(sourceOfName('types.d.ts')).toBe('typescript');
+    expect(sourceOfName('App.tsx')).toBe('typescript');
+    expect(sourceOfName('model.py')).toBeUndefined();
+    expect(sourceOfName('README')).toBeUndefined();
   });
 
   it('opens one file without a notice, and nothing for no file', async () => {

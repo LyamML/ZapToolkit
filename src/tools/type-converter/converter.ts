@@ -54,13 +54,13 @@ export function failureText(
     case 'too-large':
       return t.failures.tooLarge(formatSize(failure.bytes, locale));
     case 'too-deep':
-      return t.failures.tooDeep;
+      return t.failures.tooDeep(source);
     case 'too-many-classes':
-      return t.failures.tooManyClasses;
+      return t.failures.tooManyClasses(source);
     case 'too-many-fields':
-      return t.failures.tooManyFields;
+      return t.failures.tooManyFields(source);
     case 'output-too-large':
-      return t.failures.outputTooLarge;
+      return t.failures.outputTooLarge(source);
     case 'timeout':
       return t.failures.timeout;
     case 'not-text':

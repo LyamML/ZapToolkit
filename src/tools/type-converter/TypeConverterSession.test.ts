@@ -272,6 +272,8 @@ describe('TypeConverterSession', () => {
 
 const JAVA = 'public record Point(int x, int y) {}';
 
+const EXAMPLE_TS = 'interface A { a: string }';
+
 describe('TypeConverterSession, from code (lot 2)', () => {
   it('detects the language of the text, and starts from code on an example JSON', async () => {
     const session = start(JAVA);
@@ -302,10 +304,90 @@ describe('TypeConverterSession, from code (lot 2)', () => {
     await settle();
   });
 
+  it('keeps the target chosen while another source passes by (review of lot 2, U1)', async () => {
+    const session = start();
+    session.setTarget('python');
+    session.replaceText(JAVA);
+    expect(session.getState().target).toBe('python');
+    session.replaceText(EXAMPLE_TS);
+    expect(session.getState()).toMatchObject({ source: 'typescript', target: 'python' });
+    session.setTarget('java');
+    session.replaceText(JAVA);
+    expect(session.getState().target).toBe('json-example');
+    session.replaceText(JSON_TEXT);
+    expect(session.getState()).toMatchObject({ source: 'json', target: 'java' });
+    await settle();
+  });
+
+  it('keeps a JSON a JSON while a brace is missing, with its fault (U1)', async () => {
+    const session = start();
+    session.setTarget('kotlin');
+    await settle();
+    session.setText(JSON_TEXT.slice(1));
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await settle();
+    expect(session.getState()).toMatchObject({ source: 'json', target: 'kotlin', stale: true });
+    expect(session.getState().issue).toMatchObject({ line: 1 });
+    session.setText(JSON_TEXT);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await settle();
+    expect(session.getState()).toMatchObject({ source: 'json', target: 'kotlin', stale: false });
+    // Code is still told from a JSON.
+    session.replaceText('interface A { a: string }');
+    expect(session.getState().source).toBe('typescript');
+  });
+
+  it('brings the pair back when the text goes back after ⇄ (Ctrl Z, U1)', async () => {
+    const session = start();
+    session.setTarget('typescript');
+    await settle();
+    const plan = swapPlan(session.getState());
+    if (plan === undefined) throw new Error('no plan');
+    session.applySwap(plan);
+    expect(session.getState()).toMatchObject({ source: 'typescript', target: 'json-example' });
+    await settle();
+    session.setText(JSON_TEXT);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    expect(session.getState()).toMatchObject({ source: 'json', target: 'typescript' });
+    await settle();
+  });
+
+  it('refuses a target the source cannot have (U2)', async () => {
+    const session = start();
+    session.setTarget('json-example');
+    expect(session.getState().target).toBe('java');
+    session.replaceText(JAVA);
+    session.setTarget('java');
+    expect(session.getState().target).toBe('json-example');
+    await settle();
+  });
+
+  it('lets an example, a file or an alias give the source, detection after (U2)', async () => {
+    const session = start(JAVA);
+    session.setSource('typescript');
+    session.replaceText(JSON_TEXT);
+    expect(session.getState()).toMatchObject({ source: 'json', sourceChosen: false });
+    session.setSource('typescript');
+    session.replaceText('"a": 1', 'json');
+    expect(session.getState()).toMatchObject({ source: 'json', sourceChosen: false });
+    await settle();
+  });
+
+  it('writes the example JSON with the keys of the JSON, whatever "Field names" says (U3)', async () => {
+    const session = start(JAVA);
+    session.setFieldNames('source');
+    await settle();
+    expect(worker.requests.at(-1)).toMatchObject({ target: 'json-example', fieldNames: 'json' });
+    session.setTarget('typescript');
+    await settle();
+    expect(worker.requests.at(-1)).toMatchObject({ target: 'typescript', fieldNames: 'source' });
+  });
+
   it('holds a source chosen by hand until the text is emptied', async () => {
     const session = start(JAVA);
     session.setSource('typescript');
-    session.replaceText('{"a": 1}');
+    session.setText('{"a": 1}');
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
     expect(session.getState()).toMatchObject({ source: 'typescript', sourceChosen: true });
     session.replaceText('');
     expect(session.getState()).toMatchObject({ sourceChosen: false, detected: { kind: 'empty' } });
@@ -331,6 +413,7 @@ describe('TypeConverterSession, from code (lot 2)', () => {
 
   it('passes the reading options and the field names on', async () => {
     const session = start(JAVA);
+    session.setTarget('typescript');
     await settle();
     session.changeSourceRead({ nullableObjects: true });
     session.setFieldNames('source');

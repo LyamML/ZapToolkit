@@ -31,6 +31,8 @@
 }
 
 .conv-detected {
+  display: flex;
+  align-items: center;
   position: absolute;
   right: 36px;
   padding: 2px 7px;
@@ -40,6 +42,11 @@
   font-size: 12px;
   font-weight: 700;
   pointer-events: none;
+}
+
+/* The check mark stands for the word on a narrow phone only. */
+.conv-detected svg {
+  display: none;
 }
 
 .conv-pick .json-select.is-empty select {
@@ -53,7 +60,8 @@
   height: 42px;
 }
 
-.conv-swap:disabled {
+/* Off without `disabled`: the button keeps the focus while the swap is under way. */
+.conv-swap[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.4;
 }
@@ -200,5 +208,37 @@
 
   .conv-file-tab {
     min-height: 44px;
+  }
+}
+
+/*
+ * A narrow phone (320 px, or a zoom of 200 %): "detected" becomes a check mark, its name
+ * kept by the list's label, and "To" gets the room its longer names need.
+ */
+@media (max-width: 419px) {
+  /* The list showing the longer name gets more of the row: "TypeScript", "JSON d’exemple". */
+  .conv-bar.is-wide-from > .conv-pick:first-child,
+  .conv-bar.is-wide-to > .conv-pick + .conv-swap + .conv-pick {
+    flex: 1.4;
+  }
+
+  .conv-pick .json-select.has-pill select {
+    padding-right: 52px;
+  }
+
+  .conv-detected {
+    right: 30px;
+    padding: 2px 3px;
+  }
+
+  /* In the pill's flow, not at the list's arrow like the other icons of a list. */
+  .conv-detected svg {
+    display: block;
+    position: static;
+    color: inherit;
+  }
+
+  .conv-detected-text {
+    display: none;
   }
 }
