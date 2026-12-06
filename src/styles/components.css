@@ -226,8 +226,10 @@ input[type='file']:focus-visible + .button,
   white-space: nowrap;
 }
 
+/* The description takes what the name leaves: the name is cut only once it is narrow. */
 .tool-band p {
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 16ch;
   margin: 0;
   color: var(--zap-header-soft);
   font-size: 14px;
