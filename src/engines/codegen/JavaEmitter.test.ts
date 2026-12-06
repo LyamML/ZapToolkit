@@ -51,11 +51,13 @@ describe('JavaEmitter', () => {
     expect(files(EXAMPLE)).toEqual([
       {
         name: 'Root.java',
-        content: `import com.fasterxml.jackson.annotation.JsonInclude;
+        content: `import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDate;
 import java.util.List;
 
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE, isGetterVisibility = JsonAutoDetect.Visibility.NONE, setterVisibility = JsonAutoDetect.Visibility.NONE)
 public class Root {
     private String project;
     private String version;
@@ -86,6 +88,7 @@ public class Root {
     public List<Tool> getTools() { return tools; }
     public void setTools(List<Tool> tools) { this.tools = tools; }
 
+    @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE, isGetterVisibility = JsonAutoDetect.Visibility.NONE, setterVisibility = JsonAutoDetect.Visibility.NONE)
     public static class Author {
         private String name;
         private String site;
@@ -100,6 +103,7 @@ public class Root {
         public void setSite(String site) { this.site = site; }
     }
 
+    @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE, isGetterVisibility = JsonAutoDetect.Visibility.NONE, setterVisibility = JsonAutoDetect.Visibility.NONE)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class Tool {
         private String id;
@@ -137,6 +141,7 @@ public class Root {
     ]);
     expect(result[2]?.content).toBe(`package fr.lyamml.zap;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -148,6 +153,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE, isGetterVisibility = JsonAutoDetect.Visibility.NONE, setterVisibility = JsonAutoDetect.Visibility.NONE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Tool {
     private String id;
@@ -160,6 +166,7 @@ public class Tool {
   it('lets each Lombok annotation be left out', () => {
     const code = emit('{"a": 1}', {
       style: 'lombok',
+      annotations: 'none',
       lombokBuilder: false,
       lombokConstructors: false,
     });
@@ -260,19 +267,23 @@ public class Root {
         this.ratio = ratio;
         this.tags = tags;
     }`);
-    expect(code).toContain(`        return Objects.deepEquals(name, other.name)
-            && count == other.count
-            && Double.compare(ratio, other.ratio) == 0
-            && Objects.deepEquals(tags, other.tags);`);
-    expect(code).toContain('return Arrays.deepHashCode(new Object[] {name, count, ratio, tags});');
+    expect(code).toContain(`        return Objects.deepEquals(this.name, other.name)
+            && this.count == other.count
+            && Double.compare(this.ratio, other.ratio) == 0
+            && Objects.deepEquals(this.tags, other.tags);`);
     expect(code).toContain(
-      'return "Root{name=" + name + ", count=" + count + ", ratio=" + ratio + ", tags=" + Arrays.toString(tags) + "}";',
+      'return Arrays.deepHashCode(new Object[] {this.name, this.count, this.ratio, this.tags});',
+    );
+    expect(code).toContain(
+      'return "Root{name=" + this.name + ", count=" + this.count + ", ratio=" + this.ratio + ", tags=" + Arrays.deepToString(this.tags) + "}";',
     );
     expect(code).toContain('    public static Builder builder() { return new Builder(); }');
     expect(code).toContain(
       '        public Builder name(String name) { this.name = name; return this; }',
     );
-    expect(code).toContain('            return new Root(name, count, ratio, tags);');
+    expect(code).toContain(
+      '            return new Root(this.name, this.count, this.ratio, this.tags);',
+    );
     expect(code).toContain('import java.util.Arrays;');
     expect(code).toContain('import java.util.Objects;');
   });
@@ -281,11 +292,11 @@ public class Root {
     const code = emit('{"a": 1}', { accessors: false, builder: true, objectMethods: true });
     expect(code).toContain(`        public Root build() {
             Root result = new Root();
-            result.a = a;
+            result.a = this.a;
             return result;
         }`);
-    expect(code).toContain('return Objects.hash(a);');
-    expect(code).toContain('return "Root{a=" + a + "}";');
+    expect(code).toContain('return Objects.hash(this.a);');
+    expect(code).toContain('return "Root{a=" + this.a + "}";');
   });
 
   it('writes the object methods and the builder of a class without fields', () => {
@@ -365,5 +376,107 @@ public class Root {
     const [file] = files('{"a": 1}', { packageName: 'Fr.My-App/../class.9x' });
     expect(file?.name).toBe('Fr/MyApp/class_/_9x/Root.java');
     expect(file?.content.split('\n')[0]).toBe('package Fr.MyApp.class_._9x;');
+  });
+
+  it('never names a record component after a method of Object (JLS 8.10.1)', () => {
+    const keys = [
+      'hashCode',
+      'toString',
+      'getClass',
+      'wait',
+      'notify',
+      'notifyAll',
+      'clone',
+      'finalize',
+    ];
+    const json = JSON.stringify(Object.fromEntries(keys.map((key) => [key, 1])));
+    const code = emit(json, { style: 'record' });
+    for (const key of keys) {
+      expect(code).not.toMatch(new RegExp(`\bint ${key}[,\n]`));
+      expect(code).toContain(`int ${key}_`);
+      expect(code).toContain(`@JsonProperty("${key}")`);
+    }
+  });
+
+  it('refers to its own fields with this., whatever the keys are called', () => {
+    const code = emit('{"result": 1, "other": "a", "o": [1]}', {
+      builder: true,
+      objectMethods: true,
+    });
+    expect(code).toContain('result.result = this.result;');
+    expect(code).toContain('result.other = this.other;');
+    expect(code).toContain('this.result == other.result');
+    expect(code).toContain('Objects.deepEquals(this.other, other.other)');
+    expect(code).toContain('Objects.deepEquals(this.o, other.o)');
+    expect(code).toContain('Objects.hash(this.result, this.other, this.o)');
+    expect(code).toContain('"Root{result=" + this.result + ", other=" + this.other');
+    expect(code).not.toMatch(/\bresult\.result = result;/);
+  });
+
+  it('builds with the constructor, its fields read through this.', () => {
+    const code = emit('{"a": 1}', { builder: true, allArgsConstructor: true });
+    expect(code).toContain('return new Root(this.a);');
+  });
+
+  it('never names a class after a type it imports', () => {
+    const emitter = new JavaEmitter();
+    const reserved = emitter.naming(JAVA_DEFAULTS).reserved;
+    for (const name of [
+      'Arrays',
+      'Objects',
+      'List',
+      'Map',
+      'BigInteger',
+      'BigDecimal',
+      'LocalDate',
+      'OffsetDateTime',
+      'JsonProperty',
+      'JsonInclude',
+      'JsonAutoDetect',
+      'SerializedName',
+      'Set',
+      'Optional',
+      'UUID',
+      'URI',
+    ]) {
+      expect(reserved.has(name)).toBe(true);
+    }
+    const nested = emit('{"arrays": {"a": [1]}, "objects": {"b": 1}}', {
+      objectMethods: true,
+      lists: 'array',
+    });
+    expect(nested).not.toMatch(/class (Arrays|Objects) /);
+    expect(nested).toContain('public static class RootArrays {');
+    const separate = files('{"arrays": {"a": 1}}', { files: 'separate' }).map((file) => file.name);
+    expect(separate).toEqual(['Root.java', 'RootArrays.java']);
+  });
+
+  it('tells Jackson to read and write the fields, not the accessors', () => {
+    const autoDetect =
+      '@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE, isGetterVisibility = JsonAutoDetect.Visibility.NONE, setterVisibility = JsonAutoDetect.Visibility.NONE)';
+    const json = '{"eTag": "x", "xValue": 1, "aB": true, "isOpen": false}';
+    for (const style of ['class', 'lombok'] as const) {
+      const code = emit(json, { style });
+      expect(code).toContain('import com.fasterxml.jackson.annotation.JsonAutoDetect;');
+      expect(code).toContain(`${autoDetect}\npublic class Root {`);
+      expect(code).not.toContain('@JsonProperty');
+    }
+    expect(emit(json, { style: 'record' })).not.toContain('JsonAutoDetect');
+    expect(emit(json, { annotations: 'gson' })).not.toContain('JsonAutoDetect');
+    expect(emit(json, { annotations: 'none' })).not.toContain('JsonAutoDetect');
+  });
+
+  it('boxes the items of an array that holds null, and prints nested arrays deeply', () => {
+    const code = emit('{"a": [1, null], "b": [[1]], "c": [2], "d": ["x"]}', {
+      lists: 'array',
+      objectMethods: true,
+    });
+    expect(code).toContain('private Integer[] a;');
+    expect(code).toContain('private int[][] b;');
+    expect(code).toContain('private int[] c;');
+    expect(code).toContain('a=" + Arrays.deepToString(this.a)');
+    expect(code).toContain('b=" + Arrays.deepToString(this.b)');
+    expect(code).toContain('c=" + Arrays.toString(this.c)');
+    expect(code).toContain('d=" + Arrays.deepToString(this.d)');
   });
 });

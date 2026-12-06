@@ -60,10 +60,29 @@ const IMPORTS = {
   bigDecimal: 'java.math.BigDecimal',
   jsonProperty: 'com.fasterxml.jackson.annotation.JsonProperty',
   jsonInclude: 'com.fasterxml.jackson.annotation.JsonInclude',
+  jsonAutoDetect: 'com.fasterxml.jackson.annotation.JsonAutoDetect',
   serializedName: 'com.google.gson.annotations.SerializedName',
 } as const;
 
+/** The simple names of the imported types: a class of that name would hide one of them. */
+const IMPORTED_NAMES: readonly string[] = Object.values(IMPORTS).map(
+  (name) => name.split('.').pop() ?? name,
+);
+
 const LOMBOK = ['Data', 'Builder', 'NoArgsConstructor', 'AllArgsConstructor'] as const;
+
+/**
+ * Jackson reads and writes the fields, never the accessors: it would read `getETag()` as
+ * `etag` and `isOpen()` as `open`, a second key next to the field's own.
+ */
+const JACKSON_FIELDS =
+  '@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, ' +
+  'getterVisibility = JsonAutoDetect.Visibility.NONE, ' +
+  'isGetterVisibility = JsonAutoDetect.Visibility.NONE, ' +
+  'setterVisibility = JsonAutoDetect.Visibility.NONE)';
+
+/** Arrays `Arrays.toString` prints; arrays of objects or of arrays need `deepToString`. */
+const PRIMITIVE_ARRAY = /^(?:int|long|double|boolean)\[\]$/;
 
 const BOXED: Readonly<Record<string, string>> = {
   int: 'Integer',
@@ -93,7 +112,7 @@ export class JavaEmitter implements CodeEmitter<JavaOptions> {
   readonly defaults = JAVA_DEFAULTS;
 
   naming(options: JavaOptions): EmitterNaming {
-    const reserved = new Set(RESERVED_NAMES.java);
+    const reserved = new Set([...RESERVED_NAMES.java, ...IMPORTED_NAMES]);
     if (options.style === 'lombok') LOMBOK.forEach((name) => reserved.add(name));
     if (options.style === 'class' && options.builder) reserved.add('Builder');
     return {
@@ -222,6 +241,10 @@ class JavaFile {
       lombok.forEach((name) => this.imports.add(`lombok.${name}`));
       annotations.push(...lombok.map((name) => `@${name}`));
     }
+    if (this.options.annotations === 'jackson') {
+      this.imports.add(IMPORTS.jsonAutoDetect);
+      annotations.push(JACKSON_FIELDS);
+    }
     annotations.push(...this.includeAnnotation(fields));
     const declaration = `public ${nested ? 'static ' : ''}class ${shape.name} {`;
     const lines = [...annotations, declaration].map((line) => `${pad}${line}`);
@@ -265,19 +288,27 @@ class JavaFile {
     const hasArray = fields.some((field) => field.array);
     this.imports.add(IMPORTS.objects);
     if (hasArray) this.imports.add(IMPORTS.arrays);
+    // `this.` everywhere: a field may be called `other` or `o` like the locals.
     const compared = fields.map((field) => {
-      if (field.type === 'double') return `Double.compare(${field.name}, other.${field.name}) == 0`;
-      if (field.primitive) return `${field.name} == other.${field.name}`;
-      return `Objects.deepEquals(${field.name}, other.${field.name})`;
+      const mine = `this.${field.name}`;
+      const theirs = `other.${field.name}`;
+      if (field.type === 'double') return `Double.compare(${mine}, ${theirs}) == 0`;
+      if (field.primitive) return `${mine} == ${theirs}`;
+      return `Objects.deepEquals(${mine}, ${theirs})`;
     });
-    const names = fields.map((field) => field.name).join(', ');
+    const names = fields.map((field) => `this.${field.name}`).join(', ');
     const hash = hasArray
       ? `Arrays.deepHashCode(new Object[] {${names}})`
       : `Objects.hash(${names})`;
-    const shown = fields.map(
-      (field, index) =>
-        `${index === 0 ? '' : ', '}${field.name}=" + ${field.array ? `Arrays.toString(${field.name})` : field.name}`,
-    );
+    const shown = fields.map((field, index) => {
+      const value = `this.${field.name}`;
+      const text = !field.array
+        ? value
+        : PRIMITIVE_ARRAY.test(field.type)
+          ? `Arrays.toString(${value})`
+          : `Arrays.deepToString(${value})`;
+      return `${index === 0 ? '' : ', '}${field.name}=" + ${text}`;
+    });
     const toString =
       fields.length === 0 ? `"${shape.name}{}"` : `"${shape.name}{${shown.join(' + "')} + "}"`;
     return [
@@ -350,7 +381,9 @@ class JavaFile {
         return type.shape.name;
       case 'array': {
         if (options.lists === 'array') {
-          return `${this.typeText(splitNull(type.item).type, false)}[]`;
+          // `[1, null]` needs `Integer[]`: an `int[]` cannot hold the null.
+          const item = splitNull(type.item);
+          return `${this.typeText(item.type, item.nullable)}[]`;
         }
         this.imports.add(IMPORTS.list);
         return `List<${this.typeText(splitNull(type.item).type, true)}>`;
@@ -400,10 +433,13 @@ function builder(
 ): string[][] {
   const body = `${pad}${INDENT}`;
   const build = withConstructor
-    ? [`${body}${INDENT}return new ${shape.name}(${fields.map((f) => f.name).join(', ')});`]
+    ? [
+        `${body}${INDENT}return new ${shape.name}(${fields.map((f) => `this.${f.name}`).join(', ')});`,
+      ]
     : [
+        // `this.` on the right: a field may be called `result` like the local.
         `${body}${INDENT}${shape.name} result = new ${shape.name}();`,
-        ...fields.map((field) => `${body}${INDENT}result.${field.name} = ${field.name};`),
+        ...fields.map((field) => `${body}${INDENT}result.${field.name} = this.${field.name};`),
         `${body}${INDENT}return result;`,
       ];
   return [
