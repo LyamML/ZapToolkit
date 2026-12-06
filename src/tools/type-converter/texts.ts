@@ -10,10 +10,31 @@ const LANGUAGES = {
   go: 'Go',
   'json-schema': 'JSON Schema',
   zod: 'Zod',
-} as const satisfies Record<TargetLanguage, string>;
+} as const satisfies Record<Exclude<TargetLanguage, 'json-example'>, string>;
 
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
+}
+
+/** The kinds of declaration of the status line, in this order. */
+const KINDS = ['class', 'record', 'interface', 'type', 'enum'] as const;
+
+type KindCounts = Readonly<Record<(typeof KINDS)[number], number>>;
+
+/** "2 records, 1 enum": the kinds read, none at zero. */
+function countList(
+  counts: KindCounts,
+  words: Readonly<Record<(typeof KINDS)[number], readonly [string, string]>>,
+): string {
+  return KINDS.filter((kind) => counts[kind] > 0)
+    .map((kind) => `${String(counts[kind])} ${plural(counts[kind], ...words[kind])}`)
+    .join(', ');
+}
+
+/** "a, b and c": the last two joined by the word given. */
+function listOf(items: readonly string[], and: string): string {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} ${and} ${items[items.length - 1] ?? ''}`;
 }
 
 /** The interface texts of the type converter (D-042), English first, as on the mockup. */
@@ -25,7 +46,16 @@ export const texts = defineMessages({
     to: 'To',
     json: 'JSON',
     typesGroup: 'Types',
-    languages: LANGUAGES,
+    dataGroup: 'Data',
+    languages: { ...LANGUAGES, 'json-example': 'Example JSON' },
+    detected: 'detected',
+    choose: 'Choose',
+    fromLabel: (language: string) => `From: ${language}, detected`,
+    swapName: 'Swap',
+    swap: (from: string, to: string) => `${from} to ${to}`,
+    swapUnavailable: (language: string) => `Zap does not read ${language} yet.`,
+    unsupported: (language: string) => `${language} is not supported yet.`,
+    unknownLanguage: 'Language not recognised.',
     open: 'Open',
     openFile: 'Open a file',
     copy: 'Copy',
@@ -44,27 +74,71 @@ export const texts = defineMessages({
           classes ? plural(count, 'class', 'classes') : plural(count, 'type', 'types')
         }`,
       invalid: 'Invalid JSON',
+      read: (language: string, counts: KindCounts) =>
+        `${language} read · ${countList(counts, {
+          class: ['class', 'classes'],
+          record: ['record', 'records'],
+          interface: ['interface', 'interfaces'],
+          type: ['type', 'types'],
+          enum: ['enum', 'enums'],
+        })}`,
       zip: (count: number) => `${String(count)} ${plural(count, 'file', 'files')} in the ZIP`,
       lastValid: 'Last valid version',
     },
     goTo: 'Go to the error',
     failures: {
       tooLarge: (size: string) => `This text weighs ${size}: Zap stops at 2 MB.`,
-      tooDeep: 'This JSON is nested more than 64 levels deep.',
-      tooManyClasses: 'This JSON would give more than 500 classes.',
-      tooManyFields: 'This JSON would give more than 2,000 fields.',
-      outputTooLarge: 'This JSON would give more than 5 MB of code.',
+      tooDeep: (language: string) => `This ${language} is nested more than 64 levels deep.`,
+      tooManyClasses: (language: string) => `This ${language} would give more than 500 classes.`,
+      tooManyFields: (language: string) => `This ${language} would give more than 2,000 fields.`,
+      outputTooLarge: (language: string) => `This ${language} would give more than 5 MB of code.`,
       timeout: 'The conversion took too long.',
       notText: 'This file is not a text.',
       firstOnly: 'Only the first file is open: the others are ignored.',
       noWorker: 'Your browser cannot run this processing here.',
       workerFailed: 'The processing stopped on an unexpected error.',
+      noDeclaration: (language: string) =>
+        language === 'TypeScript'
+          ? 'No type found in this TypeScript.'
+          : `No class found in this ${language}.`,
+      readerUnavailable: (language: string) => `The ${language} reader could not load.`,
+      invalidSource: 'This declaration cannot be read.',
+    },
+    losses: {
+      notCarried: 'Not carried over: ',
+      methods: (count: number) => `${String(count)} ${plural(count, 'method', 'methods')}`,
+      unknown: (count: number) => `${plural(count, 'Unknown type', 'Unknown types')}: `,
+      unreadable: (lines: readonly number[]) =>
+        `${plural(lines.length, 'Line', 'Lines')} ${listOf(lines.map(String), 'and')} could not be read, skipped.`,
+      others: (count: number) => `and ${String(count)} more`,
     },
     read: {
       title: 'Reading the JSON',
       dates: 'Recognise dates',
       dictionaries: 'Recognise dictionaries',
       merge: 'Merge the classes of the same shape',
+    },
+    readJava: {
+      title: 'Reading the Java',
+      optional: 'Optional<T> → optional field',
+      nullable: 'Nullable object types (| null)',
+    },
+    fieldNames: {
+      legend: 'Field names',
+      json: 'As in the JSON',
+      source: (language: string) => `As in the ${language}`,
+    },
+    example: {
+      mainType: 'Main type',
+      items: 'Items per list',
+      optional: 'Optional fields',
+      withNull: 'With null',
+      omitted: 'Left out',
+      indent: 'Indentation',
+      tab: 'Tab',
+      values: 'Values',
+      valuesIntro: 'Guessed from the name and the type of each field, always the same: ',
+      enumValue: 'enumeration → first value.',
     },
     rootName: 'Main type name',
     writeWith: 'Write with',
@@ -125,7 +199,7 @@ export const texts = defineMessages({
     help: {
       example: 'Try with the example',
       steps: [
-        'Paste a JSON sample, type it, drop a file on it or click Open.',
+        'Paste a JSON sample or Java or TypeScript types, type them, drop a file on it or click Open.',
         'Choose the language in To: the types appear on the right, with the options of that language in the panel.',
         'Copy the code, or save it: one file, or a ZIP when Java or C# classes go in separate files.',
       ],
@@ -142,7 +216,16 @@ export const texts = defineMessages({
     to: 'Vers',
     json: 'JSON',
     typesGroup: 'Types',
-    languages: LANGUAGES,
+    dataGroup: 'Données',
+    languages: { ...LANGUAGES, 'json-example': 'JSON d’exemple' },
+    detected: 'détecté',
+    choose: 'Choisir',
+    fromLabel: (language: string) => `De\u00a0: ${language}, détecté`,
+    swapName: 'Inverser',
+    swap: (from: string, to: string) => `${from} vers ${to}`,
+    swapUnavailable: (language: string) => `Zap ne lit pas encore le ${language}.`,
+    unsupported: (language: string) => `Le ${language} n’est pas encore pris en charge.`,
+    unknownLanguage: 'Langage non reconnu.',
     open: 'Ouvrir',
     openFile: 'Ouvrir un fichier',
     copy: 'Copier',
@@ -161,6 +244,14 @@ export const texts = defineMessages({
           classes ? plural(count, 'classe', 'classes') : plural(count, 'type', 'types')
         }`,
       invalid: 'JSON invalide',
+      read: (language: string, counts: KindCounts) =>
+        `${language} lu · ${countList(counts, {
+          class: ['classe', 'classes'],
+          record: ['record', 'records'],
+          interface: ['interface', 'interfaces'],
+          type: ['type', 'types'],
+          enum: ['enum', 'enums'],
+        })}`,
       zip: (count: number) =>
         `${String(count)} ${plural(count, 'fichier', 'fichiers')} dans le ZIP`,
       lastValid: 'Dernière version valide',
@@ -168,21 +259,59 @@ export const texts = defineMessages({
     goTo: 'Aller à l’erreur',
     failures: {
       tooLarge: (size: string) => `Ce texte pèse ${size}\u00a0: Zap s’arrête à 2\u00a0Mo.`,
-      tooDeep: 'Ce JSON est imbriqué sur plus de 64 niveaux.',
-      tooManyClasses: 'Ce JSON donnerait plus de 500 classes.',
-      tooManyFields: 'Ce JSON donnerait plus de 2\u00a0000 champs.',
-      outputTooLarge: 'Ce JSON donnerait plus de 5\u00a0Mo de code.',
+      tooDeep: (language: string) => `Ce ${language} est imbriqué sur plus de 64 niveaux.`,
+      tooManyClasses: (language: string) => `Ce ${language} donnerait plus de 500 classes.`,
+      tooManyFields: (language: string) => `Ce ${language} donnerait plus de 2\u00a0000 champs.`,
+      outputTooLarge: (language: string) => `Ce ${language} donnerait plus de 5\u00a0Mo de code.`,
       timeout: 'La conversion a pris trop de temps.',
       notText: 'Ce fichier n’est pas un texte.',
       firstOnly: 'Seul le premier fichier est ouvert\u00a0: les autres sont ignorés.',
       noWorker: 'Ton navigateur ne sait pas lancer ce traitement ici.',
       workerFailed: 'Le traitement s’est arrêté sur une erreur inattendue.',
+      noDeclaration: (language: string) =>
+        language === 'TypeScript'
+          ? 'Aucun type trouvé dans ce TypeScript.'
+          : `Aucune classe trouvée dans ce ${language}.`,
+      readerUnavailable: (language: string) => `Le lecteur ${language} n’a pas pu se charger.`,
+      invalidSource: 'Cette déclaration est illisible.',
+    },
+    losses: {
+      notCarried: 'Non repris\u00a0: ',
+      methods: (count: number) => `${String(count)} ${plural(count, 'méthode', 'méthodes')}`,
+      unknown: (count: number) => `${plural(count, 'Type inconnu', 'Types inconnus')}\u00a0: `,
+      unreadable: (lines: readonly number[]) =>
+        lines.length === 1
+          ? `Ligne ${listOf(lines.map(String), 'et')} illisible, ignorée.`
+          : `Lignes ${listOf(lines.map(String), 'et')} illisibles, ignorées.`,
+      others: (count: number) => `et ${String(count)} ${plural(count, 'autre', 'autres')}`,
     },
     read: {
       title: 'Lecture du JSON',
       dates: 'Reconnaître les dates',
       dictionaries: 'Reconnaître les dictionnaires',
       merge: 'Fusionner les classes de même forme',
+    },
+    readJava: {
+      title: 'Lecture du Java',
+      optional: 'Optional<T> → champ facultatif',
+      nullable: 'Types objet nullables (| null)',
+    },
+    fieldNames: {
+      legend: 'Noms des champs',
+      json: 'Ceux du JSON',
+      source: (language: string) => `Ceux du ${language}`,
+    },
+    example: {
+      mainType: 'Type principal',
+      items: 'Éléments par liste',
+      optional: 'Champs facultatifs',
+      withNull: 'Avec null',
+      omitted: 'Retirés',
+      indent: 'Indentation',
+      tab: 'Tab',
+      values: 'Valeurs',
+      valuesIntro: 'Devinées d’après le nom et le type de chaque champ, toujours les mêmes\u00a0: ',
+      enumValue: 'énumération → première valeur.',
     },
     rootName: 'Nom du type principal',
     writeWith: 'Écrire avec',
@@ -243,7 +372,7 @@ export const texts = defineMessages({
     help: {
       example: 'Essayer avec l’exemple',
       steps: [
-        'Colle un exemple JSON, tape-le, dépose un fichier dessus ou clique sur Ouvrir.',
+        'Colle un exemple JSON ou des types Java ou TypeScript, tape-les, dépose un fichier dessus ou clique sur Ouvrir.',
         'Choisis le langage dans Vers\u00a0: les types s’affichent à droite, avec les options de ce langage dans le panneau.',
         'Copie le code, ou enregistre-le\u00a0: un fichier, ou un ZIP quand les classes Java ou C# vont dans des fichiers séparés.',
       ],

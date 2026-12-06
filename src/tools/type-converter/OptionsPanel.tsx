@@ -1,9 +1,17 @@
 import { useId } from 'react';
 
-import type { TargetLanguage, TargetOptions } from '../../engines/codegen/TypeConverter';
+import {
+  usesFieldNames,
+  type TargetLanguage,
+  type TargetOptions,
+} from '../../engines/codegen/TypeConverter';
+import { Icon } from '../../ui/icons';
 import { Check, Segmented, SideSection } from '../json-workshop/parts';
 import type { ConverterState, TypeConverterSession } from './TypeConverterSession';
-import type { ConverterTexts } from './converter';
+import { languageName, type ConverterTexts } from './converter';
+
+/** Items of each list in the example JSON (spec 2.4). */
+const MAX_ITEMS = 5;
 
 interface PanelProps {
   readonly session: TypeConverterSession;
@@ -45,22 +53,162 @@ function TextField({
 
 /**
  * The settings panel (mockup): the options of the language chosen in "To", the main type
- * name first, then "Reading the JSON", the same for every language.
+ * name first for a JSON, then how the source is read. From code, the names of the types
+ * are those of the code; an example JSON has its own options and the table of its values.
  */
 export function OptionsPanel({ session, state, t }: PanelProps): React.JSX.Element {
   const target = state.target;
+  const source = state.source;
+  const fromCode = source === 'java' || source === 'typescript';
+  if (target === 'json-example') return <ExampleOptions session={session} state={state} t={t} />;
   return (
     <>
       <SideSection title={t.languages[target]}>
-        <TextField
-          label={t.rootName}
-          value={state.rootName}
-          onChange={(rootName) => {
-            session.setRootName(rootName);
+        {!fromCode && (
+          <TextField
+            label={t.rootName}
+            value={state.rootName}
+            onChange={(rootName) => {
+              session.setRootName(rootName);
+            }}
+          />
+        )}
+        <LanguageOptions session={session} state={state} t={t} />
+        {fromCode && usesFieldNames(target) && (
+          <Segmented
+            legend={t.fieldNames.legend}
+            options={[
+              { value: 'json', label: t.fieldNames.json },
+              { value: 'source', label: t.fieldNames.source(languageName(source)) },
+            ]}
+            value={state.fieldNames}
+            onChange={(fieldNames) => {
+              session.setFieldNames(fieldNames);
+            }}
+          />
+        )}
+      </SideSection>
+      {source === 'java' && <JavaReadOptions session={session} state={state} t={t} />}
+      {!fromCode && <JsonReadOptions session={session} state={state} t={t} />}
+    </>
+  );
+}
+
+/** "Reading the Java" (D-055 § 3): `Optional` and nullable object types. */
+function JavaReadOptions({ session, state, t }: PanelProps): React.JSX.Element {
+  return (
+    <SideSection title={t.readJava.title}>
+      <Check
+        label={t.readJava.optional}
+        checked={state.sourceRead.optionalAsOptional}
+        onChange={(optionalAsOptional) => {
+          session.changeSourceRead({ optionalAsOptional });
+        }}
+      />
+      <Check
+        label={t.readJava.nullable}
+        checked={state.sourceRead.nullableObjects}
+        onChange={(nullableObjects) => {
+          session.changeSourceRead({ nullableObjects });
+        }}
+      />
+    </SideSection>
+  );
+}
+
+/**
+ * The example JSON (mockup, "Java to example JSON"): its main type among those read, the
+ * items of each list, optional fields, indentation, and how the values are chosen.
+ */
+function ExampleOptions({ session, state, t }: PanelProps): React.JSX.Element {
+  const options = state.options['json-example'];
+  const itemsId = useId();
+  const typeId = useId();
+  const names = state.output?.source === state.source ? (state.output?.typeNames ?? []) : [];
+  const mainType = names.includes(options.mainType) ? options.mainType : (names[0] ?? '');
+  function set(change: Partial<TargetOptions['json-example']>): void {
+    session.changeOptions('json-example', change);
+  }
+  return (
+    <>
+      <SideSection title={t.languages['json-example']}>
+        <div className="json-field">
+          <label htmlFor={typeId}>{t.example.mainType}</label>
+          <span className="json-select">
+            <select
+              id={typeId}
+              value={mainType}
+              disabled={names.length === 0}
+              onChange={(event) => {
+                set({ mainType: event.target.value });
+              }}
+            >
+              {names.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevron-down" size={16} />
+          </span>
+        </div>
+        <div className="json-field">
+          <label htmlFor={itemsId}>{t.example.items}</label>
+          <input
+            id={itemsId}
+            className="json-input"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_ITEMS}
+            value={options.arrayItems}
+            onChange={(event) => {
+              const value = Math.round(Number(event.target.value));
+              if (Number.isFinite(value)) {
+                set({ arrayItems: Math.min(MAX_ITEMS, Math.max(0, value)) });
+              }
+            }}
+          />
+        </div>
+        <Segmented
+          legend={t.example.optional}
+          options={[
+            { value: 'null', label: t.example.withNull },
+            { value: 'omit', label: t.example.omitted },
+          ]}
+          value={options.optionalFields}
+          onChange={(optionalFields) => {
+            set({ optionalFields });
           }}
         />
-        <LanguageOptions session={session} state={state} t={t} />
+        <Segmented
+          legend={t.example.indent}
+          options={[
+            { value: '2', label: '2' },
+            { value: '4', label: '4' },
+            { value: 'tab', label: t.example.tab },
+          ]}
+          value={options.indent}
+          onChange={(indent) => {
+            set({ indent });
+          }}
+        />
       </SideSection>
+      <SideSection title={t.example.values}>
+        <p className="json-hint">
+          {t.example.valuesIntro}
+          <code>email</code> → <code>jeanne@example.com</code>, <code>id</code> → <code>1</code>,{' '}
+          {t.example.enumValue}
+        </p>
+      </SideSection>
+    </>
+  );
+}
+
+/** "Reading the JSON": the same for every language. */
+function JsonReadOptions({ session, state, t }: PanelProps): React.JSX.Element {
+  return (
+    <>
       <SideSection title={t.read.title}>
         <Check
           label={t.read.dates}
@@ -335,6 +483,8 @@ function LanguageOptions({ session, state, t }: PanelProps): React.JSX.Element {
         </>
       );
     }
+    case 'json-example':
+      return <></>;
     case 'json-schema': {
       const options = state.options['json-schema'];
       const set = change('json-schema');

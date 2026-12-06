@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { converterHandoff } from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolPageProps } from '../../app/registry/ToolRegistry';
-import { TARGET_LANGUAGES } from '../../engines/codegen/TypeConverter';
 import { CodegenWorkerClient, CodegenWorkerError } from '../../workers/CodegenWorkerClient';
-import { exampleJson } from './example';
+import { presetOf } from './aliases';
+import { exampleOf } from './example';
 import { TypeConverter } from './TypeConverter';
 import { TypeConverterSession, type CodegenRequester } from './TypeConverterSession';
 
@@ -17,7 +17,7 @@ const NO_WORKER: CodegenRequester & { dispose(): void } = {
 
 /**
  * Wires the converter to its worker. The page opens on the JSON handed over by the JSON
- * workshop ("Other languages"), or on the example; when it closes, the worker ends.
+ * workshop ("Other languages"), or on the example of the address; when it closes, the worker ends.
  */
 export default function TypeConverterPage({ alias }: ToolPageProps): React.JSX.Element {
   const locale = useLocale();
@@ -25,10 +25,16 @@ export default function TypeConverterPage({ alias }: ToolPageProps): React.JSX.E
   // starts with the first request, made by the effect below.
   const [wiring] = useState(() => {
     const worker = typeof Worker === 'function' ? CodegenWorkerClient.forBrowser() : NO_WORKER;
-    const target = TARGET_LANGUAGES.find((name) => name === alias.preset) ?? 'java';
+    const preset = presetOf(alias.preset);
+    const handed = converterHandoff.take();
+    // A JSON handed over is converted as it is; an address from code opens its example.
+    const text =
+      preset?.source === undefined
+        ? (handed ?? exampleOf('json', locale))
+        : exampleOf(preset.source, locale);
     const session = new TypeConverterSession(worker, {
-      text: converterHandoff.take() ?? exampleJson(locale),
-      target,
+      text,
+      target: preset?.target ?? 'java',
     });
     return { worker, session, closing: undefined as ReturnType<typeof setTimeout> | undefined };
   });

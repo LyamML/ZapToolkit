@@ -9,10 +9,24 @@ import type { CodegenFailure, CodegenRequest, CodegenResponse } from './codegenP
 export class CodegenWorkerHost {
   constructor(private readonly converter = new TypeConverter()) {}
 
-  handle(request: CodegenRequest): CodegenResponse {
+  /**
+   * Loads the reader of the source first, if it is code: its grammar is a separate file.
+   * `started` is called once it is loaded: the time limit is for the conversion only, not
+   * for a slow network.
+   */
+  async handle(
+    request: CodegenRequest,
+    started: () => void = () => undefined,
+  ): Promise<CodegenResponse> {
     try {
-      const { files, types } = this.converter.convert(request);
-      return { id: request.id, ok: true, result: { files, types } };
+      await this.converter.prepare(request);
+      started();
+      const { files, types, losses, counts, typeNames } = this.converter.convert(request);
+      const result =
+        counts === undefined
+          ? { files, types, losses, typeNames }
+          : { files, types, losses, counts, typeNames };
+      return { id: request.id, ok: true, result };
     } catch (error) {
       return { id: request.id, ok: false, failure: failureOf(error) };
     }
@@ -41,5 +55,11 @@ function failureOf(error: unknown): CodegenFailure {
       return { code: 'too-many-fields', count: details.count ?? 0 };
     case 'output-too-large':
       return { code: 'output-too-large', bytes: details.bytes ?? 0 };
+    case 'no-declaration':
+      return { code: 'no-declaration' };
+    case 'invalid-source':
+      return { code: 'invalid-source', position: details.position ?? { line: 1, column: 1 } };
+    case 'reader-unavailable':
+      return { code: 'reader-unavailable' };
   }
 }

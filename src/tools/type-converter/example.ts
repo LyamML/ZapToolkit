@@ -1,4 +1,5 @@
 import type { Locale } from '../../app/i18n/Locale';
+import type { SourceLanguage } from '../../engines/codegen/read/SourceDetector';
 
 /**
  * The JSON the page opens with (D-047, mockup): Zap's own tools, keys in English, values in
@@ -32,4 +33,55 @@ export function exampleJson(locale: Locale): string {
     }
   ]
 }`;
+}
+
+/** The Java example (mockup, screen "Java to example JSON"): records, an enum, Jackson. */
+export const EXAMPLE_JAVA = `import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+public record Order(
+    long id,
+    @JsonProperty("created_at") OffsetDateTime createdAt,
+    String customerEmail,
+    Status status,
+    BigDecimal total,
+    List<Line> lines,
+    @Nullable String note
+) {}
+
+public record Line(String sku, int quantity, BigDecimal unitPrice) {}
+
+public enum Status { PENDING, PAID, SHIPPED }
+`;
+
+/** The TypeScript example: the same order, with an optional field and a literal union. */
+export const EXAMPLE_TYPESCRIPT = `export interface Order {
+  id: number;
+  createdAt: string;
+  customerEmail: string;
+  status: 'pending' | 'paid' | 'shipped';
+  total: number;
+  lines: Line[];
+  note?: string | null;
+}
+
+export interface Line {
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+}
+`;
+
+/** The example of a source language: the one the page and "Try an example" open. */
+export function exampleOf(source: SourceLanguage, locale: Locale): string {
+  switch (source) {
+    case 'json':
+      return exampleJson(locale);
+    case 'java':
+      return EXAMPLE_JAVA;
+    case 'typescript':
+      return EXAMPLE_TYPESCRIPT;
+  }
 }

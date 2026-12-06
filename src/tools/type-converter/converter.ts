@@ -1,5 +1,10 @@
 import type { Locale } from '../../app/i18n/Locale';
 import { ZipBundle } from '../../engines/archive/ZipBundle';
+import type { ReadLoss } from '../../engines/codegen/read/Declarations';
+import type {
+  SourceLanguage,
+  UnsupportedLanguage,
+} from '../../engines/codegen/read/SourceDetector';
 import type { TargetLanguage } from '../../engines/codegen/TypeConverter';
 import { formatSize } from '../json-workshop/messages';
 import type { ConverterFailure, ConverterOutput } from './TypeConverterSession';
@@ -19,19 +24,43 @@ export function writesClasses(target: TargetLanguage): boolean {
   return CLASS_LANGUAGES.has(target);
 }
 
-/** The sentence of a failure; an invalid JSON is told by its banner, not here. */
-export function failureText(failure: ConverterFailure, t: ConverterTexts, locale: Locale): string {
+/** The names of the languages the detection knows: the same in every language. */
+const LANGUAGE_NAMES: Readonly<Record<SourceLanguage | UnsupportedLanguage, string>> = {
+  json: 'JSON',
+  java: 'Java',
+  typescript: 'TypeScript',
+  python: 'Python',
+  kotlin: 'Kotlin',
+  go: 'Go',
+  csharp: 'C#',
+  sql: 'SQL',
+};
+
+export function languageName(language: SourceLanguage | UnsupportedLanguage): string {
+  return LANGUAGE_NAMES[language];
+}
+
+/**
+ * The sentence of a failure, `source` being the name of the language read; an invalid JSON
+ * or declaration is told by its banner, not here.
+ */
+export function failureText(
+  failure: ConverterFailure,
+  t: ConverterTexts,
+  locale: Locale,
+  source: string,
+): string {
   switch (failure.code) {
     case 'too-large':
       return t.failures.tooLarge(formatSize(failure.bytes, locale));
     case 'too-deep':
-      return t.failures.tooDeep;
+      return t.failures.tooDeep(source);
     case 'too-many-classes':
-      return t.failures.tooManyClasses;
+      return t.failures.tooManyClasses(source);
     case 'too-many-fields':
-      return t.failures.tooManyFields;
+      return t.failures.tooManyFields(source);
     case 'output-too-large':
-      return t.failures.outputTooLarge;
+      return t.failures.outputTooLarge(source);
     case 'timeout':
       return t.failures.timeout;
     case 'not-text':
@@ -42,8 +71,13 @@ export function failureText(failure: ConverterFailure, t: ConverterTexts, locale
       return t.failures.noWorker;
     case 'worker-failed':
       return t.failures.workerFailed;
+    case 'no-declaration':
+      return t.failures.noDeclaration(source);
+    case 'reader-unavailable':
+      return t.failures.readerUnavailable(source);
     case 'empty':
     case 'invalid-json':
+    case 'invalid-source':
     case 'superseded':
       return '';
   }
@@ -74,4 +108,54 @@ export function savedFile(output: ConverterOutput): {
     ),
     type: 'application/zip',
   };
+}
+
+/** Names shown in the loss line before "and N more". */
+export const SHOWN_NAMES = 3;
+
+/** What the loss line says, grouped (spec 2.2, point 4; mockup "Java to TypeScript"). */
+export interface LossParts {
+  /** Methods, by name: "2 methods (isVip, displayName)". */
+  readonly methods: readonly string[];
+  /** Annotations and declarations Zap does not use: `@Data`, `Partial<User>`. */
+  readonly dropped: readonly string[];
+  /** Types named but not declared, and type parameters. */
+  readonly unknown: readonly string[];
+  /** Lines of the declarations that could not be read. */
+  readonly lines: readonly number[];
+}
+
+export function lossParts(losses: readonly ReadLoss[]): LossParts {
+  const methods: string[] = [];
+  const dropped: string[] = [];
+  const unknown: string[] = [];
+  const lines: number[] = [];
+  for (const loss of losses) {
+    switch (loss.kind) {
+      case 'method':
+        methods.push(loss.name);
+        break;
+      case 'annotation':
+      case 'unsupported':
+      case 'union':
+        dropped.push(loss.name);
+        break;
+      case 'unknown-type':
+      case 'generic':
+        unknown.push(loss.name);
+        break;
+      case 'unreadable':
+        lines.push(loss.line);
+        break;
+    }
+  }
+  return { methods, dropped, unknown, lines };
+}
+
+/** The first names of a list and how many are not shown. */
+export function shownNames(names: readonly string[]): {
+  readonly shown: readonly string[];
+  readonly more: number;
+} {
+  return { shown: names.slice(0, SHOWN_NAMES), more: Math.max(0, names.length - SHOWN_NAMES) };
 }

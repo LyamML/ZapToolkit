@@ -125,6 +125,7 @@ describe('JsonSchemaEmitter', () => {
     const model: TypeModel = {
       root: { kind: 'object', shape: node },
       shapes: [node],
+      enums: [],
       rootName: 'Node',
     };
     expect(JSON.parse(new JsonSchemaEmitter().emit(model))).toEqual({

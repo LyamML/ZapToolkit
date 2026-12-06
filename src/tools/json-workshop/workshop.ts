@@ -37,6 +37,11 @@ export class EditorControl {
   goToLine(line: number): void {
     this.handle?.goToLine(line);
   }
+
+  /** See `CodeEditorHandle.replace`; false while no editor is shown. */
+  replace(text: string): boolean {
+    return this.handle?.replace(text) ?? false;
+  }
 }
 
 /** What every tab of the workshop needs from the page around it. */
