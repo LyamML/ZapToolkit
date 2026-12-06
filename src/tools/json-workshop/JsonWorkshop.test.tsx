@@ -9,6 +9,7 @@ import { saveFile } from '../../ui/saveFile';
 import { JsonWorkerError } from '../../workers/JsonWorkerClient';
 import { jsonWorkshop } from './definition';
 import { EXAMPLE_SCHEMA, exampleText } from './examples';
+import { HIGHLIGHT_LIMIT } from './CodeEditor';
 import { JsonWorkshop } from './JsonWorkshop';
 import { JsonWorkshopSession, type JsonRequester } from './JsonWorkshopSession';
 import { outputOf } from './output';
@@ -118,6 +119,8 @@ describe('JsonWorkshop, text', () => {
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent('Line 2, column 8');
     expect(banner).toHaveTextContent('Texts are written between double quotes');
+    // The place and the fault are read apart, not run together (U10).
+    expect(within(banner).getByText(/Texts are written/)).not.toHaveTextContent('Line 2');
     expect(screen.getByText('Invalid JSON')).toBeInTheDocument();
     expect(editor()).toHaveAttribute('aria-invalid', 'true');
 
@@ -356,7 +359,7 @@ describe('JsonWorkshop, phone', () => {
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     const views = screen.getByRole('combobox', { name: 'Vue' });
-    expect(within(views).getByRole('option', { name: 'Vue : Texte' })).toBeInTheDocument();
+    expect(within(views).getByRole('option', { name: 'Vue\u00a0: Texte' })).toBeInTheDocument();
 
     const settings = screen.getByRole('button', { name: 'Réglages' });
     expect(settings).toHaveAttribute('aria-expanded', 'false');
@@ -375,6 +378,19 @@ describe('JsonWorkshop, phone', () => {
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument();
   });
 
+  it('closes the drawer with Escape, also after a change of view (U7)', async () => {
+    narrowScreen();
+    const { user } = setUp();
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    await user.click(settings);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'tree');
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+    await user.click(settings);
+    expect(settings).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('has no settings button on the Table view, which has no settings', async () => {
     narrowScreen();
     const { user } = setUp();
@@ -382,6 +398,101 @@ describe('JsonWorkshop, phone', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'table');
 
     expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+});
+
+describe('JsonWorkshop, accessibility', () => {
+  it.each(['query', 'schema-example', 'text', 'typescript'])(
+    'names every group of choices (%s)',
+    async (preset) => {
+      const { session } = setUp({ preset, text: '{"a": 1}' });
+      await vi.waitFor(() => {
+        expect(session.getState().valid).toBeDefined();
+      });
+      for (const group of screen.queryAllByRole('radiogroup')) {
+        expect(group).toHaveAccessibleName();
+      }
+    },
+  );
+
+  it('reaches "Show all" of a long array with the keyboard', async () => {
+    setUp({ preset: 'tree', text: JSON.stringify(Array.from({ length: 150 }, (_, n) => n)) });
+    const showAll = await screen.findByRole('button', { name: 'Show all' });
+    expect(showAll).not.toHaveAttribute('tabindex', '-1');
+  });
+});
+
+describe('JsonWorkshop, large documents', () => {
+  it('shows a large text plain, numbered from the count of the worker (U3)', async () => {
+    const items = Array.from({ length: HIGHLIGHT_LIMIT / 4 }, (_, n) => String(n));
+    const text = ['[', items.join(',' + String.fromCharCode(10)), ']'].join(
+      String.fromCharCode(10),
+    );
+    const { session, view } = setUp({ text });
+    await vi.waitFor(() => {
+      expect(session.getState().doc.lineCount).toBe(items.length + 2);
+    });
+    expect(view.container.querySelector('.json-line')).toBeNull();
+    const gutter = view.container.querySelector('.json-code-gutter');
+    expect(gutter?.textContent.endsWith(String(items.length + 2))).toBe(true);
+  });
+});
+
+describe('JsonWorkshop, keys and drops', () => {
+  it('undoes and redoes with the keyboard from anywhere in the tool but a field (U2)', async () => {
+    const { user, session } = setUp({ text: '{"a": 1}' });
+    await screen.findByText(/^Valid JSON/);
+    await user.click(screen.getByRole('button', { name: 'Minify' }));
+    await screen.findByDisplayValue('{"a":1}');
+    screen.getByRole('button', { name: 'Format' }).focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(session.getState().text).toBe('{"a": 1}');
+    await user.keyboard('{Control>}y{/Control}');
+    expect(session.getState().text).toBe('{"a":1}');
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(session.getState().text).toBe('{"a":1}');
+  });
+
+  it('leaves Ctrl+Z to the other fields', async () => {
+    const { user, session } = setUp({ preset: 'query', text: '{"a": 1}' });
+    await vi.waitFor(() => {
+      expect(session.getState().valid).toBeDefined();
+    });
+    session.replaceText('{"b": 2}');
+    const query = screen.getByRole('textbox', { name: 'JSONPath query' });
+    query.focus();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(session.getState().text).toBe('{"b": 2}');
+  });
+
+  it('opens the first of several files, and says the others are left (U12)', async () => {
+    const { session, view } = setUp({ text: '{}' });
+    const files = [
+      new File(['{"first": 1}'], 'a.json', { type: 'application/json' }),
+      new File(['{"second": 2}'], 'b.json', { type: 'application/json' }),
+    ];
+    const panel = view.container.querySelector('.json-panel');
+    if (panel === null) throw new Error('No panel');
+    fireEvent.drop(panel, { dataTransfer: { files, types: ['Files'] } });
+    expect(
+      await screen.findByText('Only the first file is open: the others are ignored.'),
+    ).toBeInTheDocument();
+    expect(session.getState().text).toBe('{"first": 1}');
+  });
+
+  it('reads a file dropped on the schema as the schema (U5)', async () => {
+    const { session } = setUp({ preset: 'schema-validate', text: '{"a": 1}' });
+    await vi.waitFor(() => {
+      expect(session.getState().valid).toBeDefined();
+    });
+    const file = new File(['{"type": "object"}'], 's.json', { type: 'application/json' });
+    const zone = screen.getByRole('textbox', { name: 'JSON Schema' }).closest('.json-pane');
+    if (zone === null) throw new Error('No schema pane');
+    fireEvent.drop(zone, { dataTransfer: { files: [file], types: ['Files'] } });
+    await vi.waitFor(() => {
+      expect(session.getState().schemaText).toBe('{"type": "object"}');
+    });
+    expect(session.getState().text).toBe('{"a": 1}');
   });
 });
 

@@ -12,6 +12,8 @@ import type { Workshop } from './workshop';
 
 /** Height of a line of the tree, in CSS pixels: the same as the stylesheet's. */
 const ROW_HEIGHT = 28;
+/** On a phone, 44 px to touch (the stylesheet's mobile rule). */
+const TOUCH_ROW_HEIGHT = 44;
 /** Lines drawn above and below the visible ones. */
 const OVERSCAN = 20;
 /** Lines drawn when the browser cannot tell the height (tests). */
@@ -19,7 +21,7 @@ const FALLBACK_ROWS = 200;
 
 /** Tree tab (spec 2.2): the tree in the work area, the chosen item in the panel. */
 export function TreeTab({ w }: { readonly w: Workshop }): React.JSX.Element {
-  const root = w.state.valid?.root;
+  const root = w.state.tree.result?.root;
   const status = documentStatus(w);
   return (
     <>
@@ -192,8 +194,9 @@ function TreeList({
   const baseId = useId();
   const list = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, height: 0 });
-  const visibleRows = scroll.height > 0 ? Math.ceil(scroll.height / ROW_HEIGHT) : FALLBACK_ROWS;
-  const first = Math.max(0, Math.floor(scroll.top / ROW_HEIGHT) - OVERSCAN);
+  const rowHeight = w.narrow ? TOUCH_ROW_HEIGHT : ROW_HEIGHT;
+  const visibleRows = scroll.height > 0 ? Math.ceil(scroll.height / rowHeight) : FALLBACK_ROWS;
+  const first = Math.max(0, Math.floor(scroll.top / rowHeight) - OVERSCAN);
   const last = Math.min(rows.length, first + visibleRows + 2 * OVERSCAN);
   const rowDomId = (index: number) => `${baseId}-row-${String(index)}`;
 
@@ -203,13 +206,13 @@ function TreeList({
     onActivate(row);
     const element = list.current;
     if (element !== null) {
-      const top = rows.indexOf(row) * ROW_HEIGHT;
+      const top = rows.indexOf(row) * rowHeight;
       if (top < element.scrollTop) element.scrollTop = top;
       else if (
-        top + ROW_HEIGHT > element.scrollTop + element.clientHeight &&
+        top + rowHeight > element.scrollTop + element.clientHeight &&
         element.clientHeight > 0
       )
-        element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
+        element.scrollTop = top + rowHeight - element.clientHeight;
     }
   }
 
@@ -281,7 +284,7 @@ function TreeList({
       {first > 0 && (
         <div
           className="json-tree-spacer"
-          style={{ height: first * ROW_HEIGHT }}
+          style={{ height: first * rowHeight }}
           aria-hidden="true"
         />
       )}
@@ -302,7 +305,7 @@ function TreeList({
       {last < rows.length && (
         <div
           className="json-tree-spacer"
-          style={{ height: (rows.length - last) * ROW_HEIGHT }}
+          style={{ height: (rows.length - last) * rowHeight }}
           aria-hidden="true"
         />
       )}
@@ -350,7 +353,6 @@ function TreeLine({
         <button
           type="button"
           className="json-text-button"
-          tabIndex={-1}
           onClick={() => {
             onMore(row, false);
           }}
@@ -361,7 +363,6 @@ function TreeLine({
           <button
             type="button"
             className="json-text-button"
-            tabIndex={-1}
             onClick={() => {
               onMore(row, true);
             }}
@@ -395,7 +396,7 @@ function TreeLine({
         ) : (
           <span className="json-k">{JSON.stringify(row.step)}</span>
         ))}
-      {row.step !== undefined && <span className="json-p">{' : '}</span>}
+      {row.step !== undefined && <span className="json-p">{'\u00a0:\u00a0'}</span>}
       <NodeValue node={row.node} expanded={row.expanded} />
       {container && <span className="json-node-meta">{sizeText(w, row.node)}</span>}
     </div>

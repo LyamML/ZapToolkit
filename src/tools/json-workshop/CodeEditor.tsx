@@ -16,8 +16,11 @@ import {
 import { LineIndex } from '../../engines/json/LineIndex';
 import type { EditorControl } from './workshop';
 
-/** Above this size the text is not coloured: plain text, line numbers kept (spec § 3). */
-export const HIGHLIGHT_LIMIT = 200 * 1024;
+/**
+ * Above this size the text is not coloured, as one element per line would slow typing down:
+ * plain text, line numbers kept (spec § 3).
+ */
+export const HIGHLIGHT_LIMIT = 64 * 1024;
 
 /** Height of a line, in CSS pixels: the same as the stylesheet's. */
 const LINE_HEIGHT = 18;
@@ -62,6 +65,8 @@ interface CodeEditorProps {
   readonly onRedo?: () => void;
   /** A paste the editor must refuse (too large): return false to stop it. */
   readonly onPasteText?: (text: string) => boolean;
+  /** Lines of the text, when the worker counted them (the document): not counted again here. */
+  readonly lineCount?: number | undefined;
   /** Where "Go to the error" reaches this editor; only the document's editor has one. */
   readonly control?: EditorControl;
 }
@@ -84,6 +89,7 @@ export function CodeEditor({
   onUndo,
   onRedo,
   onPasteText,
+  lineCount,
   control,
 }: CodeEditorProps): React.JSX.Element {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -91,7 +97,16 @@ export function CodeEditor({
   const shown = useDeferredValue(value);
   const large = value.length > HIGHLIGHT_LIMIT;
   const lines = useMemo(() => (large ? [] : highlightLines(shown)), [shown, large]);
-  const lineCount = useMemo(() => (large ? new LineIndex(value).lineCount : 0), [value, large]);
+  // The document's count comes from the worker: nothing is counted here while typing (U3).
+  const ownCount = useMemo(
+    () => (large && lineCount === undefined ? new LineIndex(value).lineCount : 0),
+    [value, large, lineCount],
+  );
+  const count = lineCount ?? ownCount;
+  const gutter = useMemo(
+    () => (large ? Array.from({ length: count }, (_, index) => String(index + 1)).join('\n') : ''),
+    [count, large],
+  );
 
   useEffect(() => {
     if (control === undefined) return undefined;
@@ -164,7 +179,7 @@ export function CodeEditor({
       autoComplete="off"
       autoCorrect="off"
       wrap={wrap && !large ? 'soft' : 'off'}
-      rows={large ? lineCount : undefined}
+      rows={large ? count : undefined}
     />
   );
 
@@ -173,7 +188,7 @@ export function CodeEditor({
       <div ref={scroller} className="json-code is-plain">
         <div className="json-code-inner">
           <pre className="json-code-gutter" aria-hidden="true">
-            {Array.from({ length: lineCount }, (_, index) => String(index + 1)).join('\n')}
+            {gutter}
           </pre>
           {textarea}
         </div>

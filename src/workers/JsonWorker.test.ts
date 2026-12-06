@@ -56,7 +56,29 @@ describe('JsonWorkerHost', () => {
     expect(await result({ type: 'analyze', text: '{"a": 1}' })).toMatchObject({
       analysis: { status: 'valid', bytes: 8, duplicates: [] },
       repairable: false,
+      lineCount: 1,
     });
+  });
+
+  it('sends the tree only when asked for it (U4)', async () => {
+    const analysis = (await result({
+      type: 'analyze',
+      text: ['[1,', '2]'].join(String.fromCharCode(10)),
+    })) as {
+      analysis: object;
+      lineCount: number;
+    };
+    expect(analysis.analysis).not.toHaveProperty('root');
+    expect(analysis.lineCount).toBe(2);
+    expect(await result({ type: 'tree', text: '[1]' })).toMatchObject({
+      root: { kind: 'array', items: [{ kind: 'number', raw: '1' }] },
+    });
+  });
+
+  it('builds the table of the first array of objects in the worker (U4)', async () => {
+    const text = '{"a": [{"x": 1}], "b": [{"y": 2}], "c": 3}';
+    expect(await result({ type: 'table', text })).toMatchObject({ table: { location: ['a'] } });
+    expect(await result({ type: 'table', text: '[1]' })).toEqual({});
   });
 
   it('says whether an invalid document can be repaired', async () => {
@@ -216,6 +238,25 @@ describe('JsonWorkerHost', () => {
     expect(
       await failure({ type: 'transform', text: ' ', transform: 'escape', options: OPTIONS }),
     ).toEqual({ code: 'empty', which: 'document' });
+  });
+
+  it('counts the alias of a root that is not an object among the types', async () => {
+    expect(
+      await result({
+        type: 'typescript',
+        text: '[{"a": 1}]',
+        rootName: 'Root',
+        options: TYPESCRIPT_DEFAULTS,
+      }),
+    ).toMatchObject({ count: 2 });
+    expect(
+      await result({
+        type: 'typescript',
+        text: '1',
+        rootName: 'Root',
+        options: TYPESCRIPT_DEFAULTS,
+      }),
+    ).toMatchObject({ count: 1 });
   });
 
   it('writes TypeScript and counts the interfaces', async () => {

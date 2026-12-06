@@ -6,6 +6,7 @@ import type { JsonIssue, JsonIssueCode } from '../../engines/json/JsonParser';
 import type { RepairKind } from '../../engines/json/JsonRepair';
 import { formatCount, formatSize, WorkshopMessages, type PageFailure } from './messages';
 import { presetFor, PRESETS } from './presets';
+import { texts } from './texts';
 
 const ISSUES: readonly JsonIssueCode[] = [
   'single-quotes',
@@ -36,12 +37,18 @@ const FAILURES: readonly PageFailure[] = [
   { code: 'query-syntax', column: 3 },
   { code: 'external-ref', ref: 'https://example.com/a.json' },
   { code: 'schema-invalid' },
+  { code: 'schema-loop' },
+  { code: 'flat-ambiguous', key: 'a.b' },
+  { code: 'flat-ambiguous', key: '' },
   { code: 'timeout', kind: 'analyze' },
+  { code: 'timeout', kind: 'sample' },
+  { code: 'timeout', kind: 'tree' },
   { code: 'timeout', kind: 'query' },
   { code: 'timeout', kind: 'validate' },
   { code: 'worker-failed' },
   { code: 'no-worker' },
   { code: 'not-text' },
+  { code: 'first-only' },
 ];
 
 const REPAIRS: readonly RepairKind[] = [
@@ -136,6 +143,51 @@ describe.each(LOCALES)('WorkshopMessages (%s)', (locale) => {
     expect(m.queryColumn(4)).toContain('4');
     expect(m.type('object')).not.toBe('');
     expect(m.type('unknown-kind')).toBe('unknown-kind');
+  });
+});
+
+/** Every text a value leads to: strings, and functions called with sample arguments. */
+function textsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value === 'function') {
+    const call = value as (...args: unknown[]) => unknown;
+    return [...textsOf(call(2, 3)), ...textsOf(call('x', 'y'))];
+  }
+  if (Array.isArray(value)) return value.flatMap(textsOf);
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(textsOf);
+  return [];
+}
+
+describe('French typography (U11)', () => {
+  const m = new WorkshopMessages('fr');
+  const written = [
+    ...textsOf(texts.fr).filter((text) => !/[{}]/.test(text)),
+    ...FAILURES.map((failure) => m.failure(failure)),
+    ...ISSUES.map((code) => m.issue(issue(code, { text: 'x', expected: '}' }))),
+    m.position(issue('comment')),
+    m.duplicate('id', [2, 5]),
+    m.queryColumn(4),
+    m.schemaPrefix,
+  ];
+
+  it('puts a no-break space before a colon, inside guillemets, never a plain one', () => {
+    for (const text of written) {
+      expect(text, text).not.toMatch(/ [:;!?»]|« /);
+    }
+  });
+
+  it('writes no backtick, and says what failed', () => {
+    for (const text of [...written, ...textsOf(texts.en)]) {
+      expect(text, text).not.toContain('`');
+    }
+    expect(m.failure({ code: 'worker-failed' })).not.toMatch(/mal passé/);
+    expect(new WorkshopMessages('en').failure({ code: 'worker-failed' })).not.toMatch(/went wrong/);
+  });
+
+  it('counts the TypeScript types, the alias of the root included', () => {
+    expect(m.status.types(1)).toBe('1 type');
+    expect(m.status.types(3)).toBe('3 types');
+    expect(new WorkshopMessages('en').status.types(2)).toBe('2 types');
   });
 });
 

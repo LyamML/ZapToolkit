@@ -28,3 +28,27 @@ export async function readJsonFile(
   }
   return { text: text.charCodeAt(0) === BOM ? text.slice(1) : text };
 }
+
+/** What opening files changes in the workshop. */
+interface OpenTarget {
+  replaceText(text: string, fileName?: string): void;
+  showNotice(notice: PageFailure | undefined): void;
+}
+
+/**
+ * Opens dropped or chosen files: one document at a time, so the first one only, and a line
+ * says the others are ignored (U12).
+ */
+export async function openJsonFiles(files: readonly File[], target: OpenTarget): Promise<void> {
+  const first = files[0];
+  if (first === undefined) return;
+  const read = await readJsonFile(first);
+  if ('failure' in read) {
+    target.showNotice(read.failure);
+    return;
+  }
+  target.replaceText(read.text, first.name);
+  if (files.length > 1) {
+    target.showNotice({ code: 'first-only' });
+  }
+}

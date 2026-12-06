@@ -1,6 +1,5 @@
 import { useId, useMemo, type ChangeEvent } from 'react';
 
-import { tableOf } from '../../engines/json/JsonTable';
 import { shortPath } from '../../engines/json/JsonPaths';
 import { LineIndex } from '../../engines/json/LineIndex';
 import { Icon } from '../../ui/icons';
@@ -15,18 +14,19 @@ import type { Workshop } from './workshop';
 /** A result of the query shown up to 1 MB; past it, only copied or saved (spec § 3). */
 export const RESULT_DISPLAY_LIMIT = 1024 * 1024;
 
-/** Table tab (spec A12): the first array of objects, read only, across the whole width. */
+/** Table tab (spec A12): the first array of objects, read only, computed in the worker (U4). */
 export function TableTab({ w }: { readonly w: Workshop }): React.JSX.Element {
-  const root = w.state.valid?.root;
-  const table = useMemo(() => (root === undefined ? undefined : tableOf(root)), [root]);
+  const { t, m, state } = w;
+  const result = state.table.result;
+  const table = result?.table;
   const status = documentStatus(w);
-  const { t, m } = w;
   return (
     <>
       {w.layout(
         <div className="json-stage">
+          <FailureBanner w={w} failure={state.table.failure} />
           {table === undefined ? (
-            <p className="json-table-empty">{root === undefined ? '' : t.table.empty}</p>
+            <p className="json-table-empty">{result === undefined ? '' : t.table.empty}</p>
           ) : (
             <div className="json-table-wrap">
               <table className="json-table">
@@ -176,6 +176,7 @@ export function QueryTab({ w }: { readonly w: Workshop }): React.JSX.Element {
         <>
           <SideSection title={t.query.output}>
             <Segmented
+              label={t.query.output}
               options={[
                 { value: 'values', label: t.query.values },
                 { value: 'paths', label: t.query.paths },
@@ -257,7 +258,7 @@ export function TypeScriptTab({ w }: { readonly w: Workshop }): React.JSX.Elemen
             </Pane>
           </div>
           <StatusLine
-            text={result === undefined ? '' : m.status.interfaces(result.count)}
+            text={result === undefined ? '' : m.status.types(result.count)}
             right={lastValidNote(w)}
           />
         </div>,
@@ -323,9 +324,7 @@ export function SchemaTab({ w }: { readonly w: Workshop }): React.JSX.Element {
     [report, state.valid, state.text],
   );
 
-  async function openSchema(event: ChangeEvent<HTMLInputElement>): Promise<void> {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  async function openSchema(file: File | undefined): Promise<void> {
     if (file === undefined) return;
     const read = await readJsonFile(file, 'schema');
     if ('text' in read) {
@@ -338,13 +337,18 @@ export function SchemaTab({ w }: { readonly w: Workshop }): React.JSX.Element {
   const schemaEditorPane = (
     <Pane
       title={t.schema.pane}
+      onFiles={(files) => void openSchema(files[0])}
       action={
         <label className="icon-button" aria-label={t.schema.openSchema}>
           <input
             type="file"
             accept=".json,application/json,application/schema+json"
             className="visually-hidden"
-            onChange={(event) => void openSchema(event)}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              void openSchema(file);
+            }}
           />
           <Icon name="folder" size={18} />
         </label>
@@ -458,6 +462,7 @@ export function SchemaTab({ w }: { readonly w: Workshop }): React.JSX.Element {
         : {
             text: sample.report.valid ? m.status.exampleValid : m.status.exampleInvalid,
             bad: !sample.report.valid,
+            right: sample.truncated ? t.schema.truncated : undefined,
           };
   }
 
@@ -484,6 +489,7 @@ export function SchemaTab({ w }: { readonly w: Workshop }): React.JSX.Element {
           <SideSection title={t.schema.title}>
             <Segmented
               stacked
+              label={t.schema.title}
               options={[
                 { value: 'create', label: t.schema.create },
                 { value: 'validate', label: t.schema.validate },

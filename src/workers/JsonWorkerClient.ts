@@ -32,6 +32,8 @@ export const TIME_LIMITS: Readonly<Record<JsonRequestType, number>> = {
   transform: JSON_LIMITS.parseTimeoutMs,
   typescript: JSON_LIMITS.parseTimeoutMs,
   schema: JSON_LIMITS.parseTimeoutMs,
+  tree: JSON_LIMITS.parseTimeoutMs,
+  table: JSON_LIMITS.parseTimeoutMs,
   query: JSON_LIMITS.queryTimeoutMs,
   validate: JSON_LIMITS.validateTimeoutMs,
   sample: JSON_LIMITS.validateTimeoutMs,

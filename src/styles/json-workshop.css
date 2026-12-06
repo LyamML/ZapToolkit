@@ -12,7 +12,8 @@
   --json-literal: light-dark(#6b3fa0, #c9b8ff);
   --json-punct: light-dark(#5e5a4e, #a0a3ad);
   --json-error-bg: light-dark(#fbe9e6, #3a1f1c);
-  --json-match-bg: light-dark(#fff1a8, #4a4210);
+  /* Dark: punctuation #a0a3ad keeps 4.8:1 on it. */
+  --json-match-bg: light-dark(#fff1a8, #3d360d);
   --json-on-danger: light-dark(#ffffff, #16140f);
   --json-line: 18px;
 
@@ -20,6 +21,7 @@
   flex-direction: column;
   height: calc(100dvh - 61px);
   min-height: 560px;
+  container: json-tool / inline-size;
 }
 
 .json-tool > .tool-band {
@@ -38,17 +40,23 @@
   background: var(--zap-surface);
 }
 
+/* The views scroll rather than push the buttons out of a narrow tool. */
 .json-tabs {
   display: inline-flex;
+  flex: 0 1 auto;
   gap: 2px;
+  min-width: 0;
   padding: 3px;
+  overflow-x: auto;
   border: 1px solid var(--zap-line);
   border-radius: 12px;
   background: var(--zap-bg);
+  scrollbar-width: none;
 }
 
 .json-tab {
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-height: 38px;
   padding: 0 12px;
@@ -71,6 +79,27 @@
 
 .json-spacer {
   flex: 1;
+}
+
+/*
+ * Not enough room for the views and three labelled buttons (a laptop with the sidebar
+ * open): Open, Copy and Save keep their icon, and their name for screen readers.
+ */
+@container json-tool (max-width: 900px) {
+  .json-bar .json-bar-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .json-bar .btn-small {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
 }
 
 .json-open {
@@ -99,7 +128,8 @@
   min-height: 0;
 }
 
-.json-panel.is-dragging {
+.json-panel.is-dragging,
+.json-pane.is-dragging {
   outline: 3px dashed var(--zap-ink);
   outline-offset: -6px;
 }
@@ -401,14 +431,16 @@
   font-size: 14px;
 }
 
-.json-banner p {
+.json-banner-text {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: 0 6px;
   min-width: 16ch;
-  margin: 0;
 }
 
-.json-banner strong {
-  margin-right: 6px;
+.json-banner p {
+  margin: 0;
 }
 
 .json-banner .btn-ghost {
@@ -1141,5 +1173,19 @@
 
   .json-help {
     padding: 16px 16px 24px;
+  }
+
+  /* 44 px to touch (WCAG 2.5.8, mock-up's mobile screen). */
+  .json-seg label,
+  .json-tool .btn-small,
+  .json-check,
+  .json-hint button,
+  .json-text-button,
+  .json-node-more .json-text-button {
+    min-height: 44px;
+  }
+
+  .json-node {
+    height: 44px;
   }
 }

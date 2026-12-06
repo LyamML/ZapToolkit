@@ -17,7 +17,9 @@ import {
   type SchemaValidator,
 } from '../engines/json/SchemaValidator';
 import { LineIndex } from '../engines/json/LineIndex';
+import { tableOf } from '../engines/json/JsonTable';
 import type {
+  AnalysisSummary,
   JsonFailure,
   JsonRequest,
   JsonRequestBody,
@@ -103,12 +105,19 @@ export class JsonWorkerHost {
         const model = new TypeInferrer().infer(this.root(body.text, 'document'), body.rootName);
         return {
           code: new TypeScriptEmitter().emit(model, body.options),
-          count: model.shapes.length,
+          // The alias of a root that is not an object (`type Root = Tool[]`) counts too.
+          count: model.shapes.length + (model.root.kind === 'object' ? 0 : 1),
         };
       }
       case 'schema': {
         const model = new TypeInferrer().infer(this.root(body.text, 'document'), 'Root');
         return { code: new JsonSchemaEmitter().emit(model) };
+      }
+      case 'tree':
+        return { root: this.root(body.text, 'document') };
+      case 'table': {
+        const table = tableOf(this.root(body.text, 'document'));
+        return table === undefined ? {} : { table };
       }
       case 'query':
         return this.query(body);
@@ -126,7 +135,7 @@ export class JsonWorkerHost {
   private analyze(text: string): JsonResults['analyze'] {
     const analysis = this.read(text, 'document');
     const repairable = analysis.status === 'invalid' && repairJson(text) !== undefined;
-    return { analysis, repairable };
+    return { analysis: summaryOf(analysis), repairable, lineCount: lineCountOf(text) };
   }
 
   /** Reads a text once; limits are checked before parsing (spec § 3). */
@@ -236,6 +245,28 @@ export class JsonWorkerHost {
     const report = view(validator.validate(analysis.root, schema), new LineIndex(text));
     return { text, report, truncated };
   }
+}
+
+/** The analysis without its tree. */
+function summaryOf(analysis: JsonAnalysis): AnalysisSummary {
+  switch (analysis.status) {
+    case 'valid':
+      return { status: 'valid', bytes: analysis.bytes, duplicates: analysis.duplicates };
+    case 'invalid':
+      return { status: 'invalid', issue: analysis.issue, bytes: analysis.bytes };
+    case 'empty':
+      return { status: 'empty' };
+  }
+}
+
+const NEWLINE = 10;
+
+function lineCountOf(text: string): number {
+  let lines = 1;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text.charCodeAt(index) === NEWLINE) lines += 1;
+  }
+  return lines;
 }
 
 function stringValue(value: string): JsonNode {

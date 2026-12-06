@@ -115,6 +115,69 @@ describe('JsonWorkshopSession', () => {
     expect(session.getState().text).toBe(START.text);
   });
 
+  it('formats a text fixed less than a pause ago (U9)', async () => {
+    const session = start({ text: '{"a' });
+    await settle();
+    session.setText('{"a": 1}');
+    expect(session.getState().doc.status).toBe('invalid');
+    await session.rewrite('format');
+    expect(session.getState().text).toBe(['{', '  "a": 1', '}'].join('\n'));
+  });
+
+  it('forgets the old fault as soon as the typing pause ends', async () => {
+    const session = start({ text: '{"a' });
+    await settle();
+    expect(session.getState().doc.issue).toBeDefined();
+    session.setText('{"a": }');
+    vi.advanceTimersByTime(TYPING_PAUSE_MS);
+    expect(session.getState().doc).toMatchObject({ status: 'pending' });
+    expect(session.getState().doc.issue).toBeUndefined();
+    await settle();
+    expect(session.getState().doc.status).toBe('invalid');
+  });
+
+  it('counts the lines at analysis, in the worker', async () => {
+    const session = start({ text: ['{', '"a": 1', '}'].join('\n') });
+    await settle();
+    expect(session.getState().doc.lineCount).toBe(3);
+    // While the next text waits for its analysis, the margin keeps the last count.
+    session.setText('{}');
+    vi.advanceTimersByTime(TYPING_PAUSE_MS);
+    expect(session.getState().doc).toMatchObject({ status: 'pending', lineCount: 3 });
+    await settle();
+    expect(session.getState().doc.lineCount).toBe(1);
+  });
+
+  it('gets the tree only for the Tree tab, once per document (U4)', async () => {
+    const session = start();
+    await settle();
+    expect(worker.count('tree')).toBe(0);
+    expect(session.getState().tree.result).toBeUndefined();
+    session.setTab('tree');
+    await settle();
+    expect(session.getState().tree.result?.root.kind).toBe('object');
+    session.setTab('text');
+    session.setTab('tree');
+    await settle();
+    expect(worker.count('tree')).toBe(1);
+  });
+
+  it('gets the table from the worker, for the Table tab (U4)', async () => {
+    const session = start({ text: '{"lines": [{"a": 1}]}', tab: 'table' });
+    await settle();
+    expect(session.getState().table.result).toMatchObject({ table: { location: ['lines'] } });
+  });
+
+  it('drops the results of an older document (U8)', async () => {
+    const session = start({ tab: 'typescript' });
+    await settle();
+    expect(session.getState().typescript.result).toBeDefined();
+    session.setTab('text');
+    session.replaceText('{"x": 1}');
+    await settle();
+    expect(session.getState().typescript.result).toBeUndefined();
+  });
+
   it('does not rewrite a broken text, except to unescape or repair it', async () => {
     const session = start({ text: '{"a' });
     await settle();

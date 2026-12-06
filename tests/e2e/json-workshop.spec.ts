@@ -128,7 +128,7 @@ test('gives the TypeScript types of a JSON (2.4)', async ({ page, isMobile }) =>
   await expect(page.getByRole('textbox', { name: 'Generated TypeScript' })).toHaveValue(
     /export interface Root \{\n {2}id: number;\n {2}tags: string\[\];\n {2}owner: Owner;\n\}/,
   );
-  await expect(page.getByText('2 interfaces')).toBeVisible();
+  await expect(page.getByText('2 types')).toBeVisible();
 });
 
 test('a JSON dropped on the home page opens in the workshop, never in the recent files', async ({

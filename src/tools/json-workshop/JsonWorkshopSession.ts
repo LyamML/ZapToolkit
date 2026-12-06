@@ -1,6 +1,5 @@
 import type { TypeScriptOptions } from '../../engines/codegen/TypeScriptEmitter';
 import type { FlatSeparator } from '../../engines/json/JsonFlattener';
-import type { JsonNode } from '../../engines/json/JsonNode';
 import type { DuplicateKey, JsonIssue } from '../../engines/json/JsonParser';
 import type { JsonIndent } from '../../engines/json/JsonPrinter';
 import type { RepairChange } from '../../engines/json/JsonRepair';
@@ -62,6 +61,8 @@ export interface DocumentState {
   readonly issue?: JsonIssue;
   readonly duplicates: readonly DuplicateKey[];
   readonly repairable: boolean;
+  /** Lines of the text at its last analysis, for the editor's margin. */
+  readonly lineCount?: number;
   /** Too large, too deep, too long, or the worker failed. */
   readonly failure?: PageFailure;
 }
@@ -79,7 +80,7 @@ export interface WorkshopState {
   readonly tab: TabId;
   readonly doc: DocumentState;
   /** The last valid document: the other tabs show it while the text is broken (E1). */
-  readonly valid: { readonly root: JsonNode; readonly text: string } | undefined;
+  readonly valid: { readonly text: string } | undefined;
   /** Grows each time `valid` changes: the tree starts again from it. */
   readonly validVersion: number;
   readonly canUndo: boolean;
@@ -89,6 +90,8 @@ export interface WorkshopState {
   /** Why the last rewrite or file did not go through. */
   readonly notice: PageFailure | undefined;
   readonly settings: WorkshopSettings;
+  readonly tree: Derived<JsonResults['tree']>;
+  readonly table: Derived<JsonResults['table']>;
   readonly query: Derived<JsonResults['query']> & { readonly expression: string };
   readonly typescript: Derived<JsonResults['typescript']>;
   readonly schemaOut: Derived<JsonResults['schema']>;
@@ -109,7 +112,8 @@ export interface SessionStart {
 /** Rewrites still allowed while the text is not valid JSON (mockup, invalid JSON). */
 const ALWAYS_ALLOWED: ReadonlySet<JsonTransform> = new Set(['unescape', 'repair']);
 
-type DerivedKind = 'query' | 'typescript' | 'schemaOut' | 'validation' | 'sample';
+type DerivedKind =
+  'tree' | 'table' | 'query' | 'typescript' | 'schemaOut' | 'validation' | 'sample';
 
 /**
  * The JSON workshop's state: the text and its undo history, its analysis, and the result
@@ -128,6 +132,8 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
   /** What each tab's result was computed from, to skip computing it again. */
   private readonly computed = new Map<DerivedKind, string>();
   private disposed = false;
+  /** The analysis on its way, awaited by a rewrite (U9). */
+  private analyzing: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly worker: JsonRequester,
@@ -147,6 +153,8 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
       repaired: undefined,
       notice: undefined,
       settings: { ...DEFAULT_SETTINGS, ...start.settings },
+      tree: {},
+      table: {},
       query: { expression: '$' },
       typescript: {},
       schemaOut: {},
@@ -154,7 +162,7 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
       validation: {},
       sample: {},
     };
-    void this.analyze();
+    this.analyze();
   }
 
   subscribe(listener: () => void): () => void {
@@ -192,7 +200,7 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
       notice: undefined,
       ...this.undoState(),
     });
-    void this.analyze();
+    this.analyze();
   }
 
   /** Something the page found wrong before the text came in (a file too large, not text). */
@@ -203,6 +211,11 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
   /** Format, Minify, Flatten…: one undo step each (A5). */
   async rewrite(transform: JsonTransform): Promise<void> {
     this.flush();
+    // Typing just committed: its analysis says whether the text is valid now.
+    await this.analyzing;
+    if (this.disposed) {
+      return;
+    }
     const { doc, text, settings } = this.state;
     if (doc.status !== 'valid' && !ALWAYS_ALLOWED.has(transform)) {
       return;
@@ -228,7 +241,7 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
         notice: undefined,
         ...this.undoState(),
       });
-      void this.analyze();
+      this.analyze();
     } catch (error) {
       this.fail(error, (failure) => {
         this.update({ notice: failure });
@@ -307,32 +320,50 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
 
   private commit(): void {
     this.history.push(this.state.text);
-    this.update(this.undoState());
-    void this.analyze();
+    // The fault shown was found in an older text: it goes until the new analysis. The line
+    // count stays, so that the margin does not jump.
+    const { lineCount } = this.state.doc;
+    this.update({
+      ...this.undoState(),
+      doc: {
+        status: 'pending',
+        duplicates: [],
+        repairable: false,
+        ...(lineCount === undefined ? {} : { lineCount }),
+      },
+    });
+    this.analyze();
   }
 
   private moveTo(text: string): void {
     this.update({ text, repaired: undefined, notice: undefined, ...this.undoState() });
-    void this.analyze();
+    this.analyze();
   }
 
   private undoState(): Pick<WorkshopState, 'canUndo' | 'canRedo'> {
     return { canUndo: this.history.canUndo, canRedo: this.history.canRedo };
   }
 
-  private async analyze(): Promise<void> {
+  private analyze(): void {
+    this.analyzing = this.runAnalysis();
+  }
+
+  private async runAnalysis(): Promise<void> {
     if (this.disposed) {
       return;
     }
     const text = this.state.text;
     try {
-      const { analysis, repairable } = await this.worker.request({ type: 'analyze', text });
+      const { analysis, repairable, lineCount } = await this.worker.request({
+        type: 'analyze',
+        text,
+      });
       if (this.isStale(text)) {
         return;
       }
       switch (analysis.status) {
         case 'empty':
-          this.update({ doc: { status: 'empty', duplicates: [], repairable: false } });
+          this.update({ doc: { status: 'empty', duplicates: [], repairable: false, lineCount } });
           break;
         case 'invalid':
           this.update({
@@ -342,6 +373,7 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
               issue: analysis.issue,
               duplicates: [],
               repairable,
+              lineCount,
             },
           });
           break;
@@ -352,9 +384,17 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
               bytes: analysis.bytes,
               duplicates: analysis.duplicates,
               repairable: false,
+              lineCount,
             },
-            valid: { root: analysis.root, text },
+            valid: { text },
             validVersion: this.state.validVersion + 1,
+            // Results of the older document go: a tab never shows them for this one (U8).
+            tree: {},
+            table: {},
+            query: { expression: this.state.query.expression },
+            typescript: {},
+            schemaOut: {},
+            validation: {},
           });
           this.refresh();
           break;
@@ -371,7 +411,11 @@ export class JsonWorkshopSession implements Store<WorkshopState> {
   /** Computes the result of the tab on screen, if what it depends on changed. */
   private refresh(): void {
     const { tab, settings, valid } = this.state;
-    if (tab === 'query' && valid !== undefined) {
+    if (tab === 'tree' && valid !== undefined) {
+      this.run('tree', [], () => this.worker.request({ type: 'tree', text: valid.text }));
+    } else if (tab === 'table' && valid !== undefined) {
+      this.run('table', [], () => this.worker.request({ type: 'table', text: valid.text }));
+    } else if (tab === 'query' && valid !== undefined) {
       const { expression } = this.state.query;
       this.run('query', [settings.queryOutput, expression], () =>
         this.worker.request({

@@ -27,7 +27,7 @@ import type { JsonWorkshopSession } from './JsonWorkshopSession';
 import { WorkshopMessages } from './messages';
 import { outputOf } from './output';
 import { presetFor, TABS, type TabId } from './presets';
-import { readJsonFile } from './readJsonFile';
+import { openJsonFiles } from './readJsonFile';
 import { QueryTab, SchemaTab, TableTab, TypeScriptTab } from './SplitTabs';
 import { TextTab } from './TextTab';
 import { texts } from './texts';
@@ -67,7 +67,6 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
   const [drawerOpen, setDrawerOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
-  const drawer = useRef<HTMLElement>(null);
   const tabRefs = useRef(new Map<TabId, HTMLButtonElement>());
   const baseId = useId();
   const drawerId = `${baseId}-drawer`;
@@ -126,25 +125,15 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
     [session],
   );
 
-  async function openFile(file: File): Promise<void> {
-    const read = await readJsonFile(file);
-    if ('text' in read) {
-      session.replaceText(read.text, file.name);
-    } else {
-      session.showNotice(read.failure);
-    }
-  }
-
   function onFileInput(event: ChangeEvent<HTMLInputElement>): void {
-    const file = event.target.files?.[0];
+    const files = [...(event.target.files ?? [])];
     event.target.value = '';
-    if (file !== undefined) void openFile(file);
+    void openJsonFiles(files, session);
   }
 
-  const drop = useFileDrop((files) => {
-    const first = files[0];
-    if (first !== undefined) void openFile(first);
-  }, false);
+  // In example mode the document is not shown: only the schema pane takes a file (U5).
+  const exampleMode = state.tab === 'schema' && state.settings.schemaMode === 'example';
+  const drop = useFileDrop((files) => void openJsonFiles(files, session), exampleMode);
 
   const output = outputOf(state);
 
@@ -164,6 +153,13 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
   }, []);
 
   const hasSide = state.tab !== 'table';
+
+  // A change of view closes the drawer: it never opens again by itself (U7).
+  const [drawerTab, setDrawerTab] = useState(state.tab);
+  if (drawerTab !== state.tab) {
+    setDrawerTab(state.tab);
+    setDrawerOpen(false);
+  }
   // On a wide screen, or on a view without settings, there is no drawer to show.
   const drawerShown = narrow && hasSide && drawerOpen;
 
@@ -171,21 +167,37 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
     if (drawerShown) drawerClose.current?.focus();
   }, [drawerShown]);
 
-  // Escape pressed on any control of the drawer closes it (the keys reach the section).
-  useEffect(() => {
-    const element = drawer.current;
-    if (element === null || !drawerShown) return undefined;
-    function handleKey(event: globalThis.KeyboardEvent): void {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeDrawer();
-      }
+  /** Escape pressed on any control of the drawer closes it. */
+  function onDrawerKey(event: KeyboardEvent<HTMLElement>): void {
+    if (event.key === 'Escape' && drawerShown) {
+      event.preventDefault();
+      closeDrawer();
     }
-    element.addEventListener('keydown', handleKey);
-    return () => {
-      element.removeEventListener('keydown', handleKey);
-    };
-  }, [drawerShown, closeDrawer]);
+  }
+
+  /**
+   * Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere in the tool undo and redo the document (U2);
+   * a field keeps its own undo.
+   */
+  function onToolKey(event: KeyboardEvent<HTMLElement>): void {
+    const target = event.target;
+    if (
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      (target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)))
+    ) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      session.undo();
+    } else if ((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) {
+      event.preventDefault();
+      session.redo();
+    }
+  }
 
   function layout(stage: ReactNode, side?: ReactNode): ReactNode {
     if (narrow) {
@@ -193,11 +205,12 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
         <>
           {stage}
           {side !== undefined && (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape from the controls inside
             <section
-              ref={drawer}
               id={drawerId}
               className="json-drawer"
               aria-labelledby={drawerTitle}
+              onKeyDown={onDrawerKey}
               hidden={!drawerShown}
             >
               <span className="json-drawer-handle" aria-hidden="true" />
@@ -290,7 +303,8 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
 
   return (
     <>
-      <div className={`json-tool${narrow && hasSide ? ' has-bottom' : ''}`}>
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- undo keys from the controls inside */}
+      <div className={`json-tool${narrow && hasSide ? ' has-bottom' : ''}`} onKeyDown={onToolKey}>
         <ToolBand
           toolId={JSON_WORKSHOP_ID}
           toolName={t.toolName}
@@ -362,7 +376,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
               onChange={onFileInput}
             />
             <Icon name="folder" size={18} />
-            {!narrow && t.open}
+            {!narrow && <span className="json-bar-text">{t.open}</span>}
           </label>
           <button
             type="button"
@@ -374,7 +388,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
             }}
           >
             <Icon name="copy" size={18} />
-            {!narrow && t.copy}
+            {!narrow && <span className="json-bar-text">{t.copy}</span>}
           </button>
           {!narrow && (
             <button
@@ -384,7 +398,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
               onClick={save}
             >
               <Icon name="download" size={18} />
-              {t.save}
+              <span className="json-bar-text">{t.save}</span>
             </button>
           )}
         </div>

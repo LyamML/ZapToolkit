@@ -8,8 +8,12 @@ import type { JsonFailure, JsonRequestType, SchemaIssueView } from '../../worker
 const KB = 1024;
 const MB = 1024 * 1024;
 
-/** A file that is not UTF-8 text (spec E6): found by the page, not by the worker. */
-export type PageFailure = JsonFailure | { readonly code: 'not-text' };
+/**
+ * Found by the page, not by the worker: a file that is not UTF-8 text (spec E6), or several
+ * files dropped at once, of which only the first is open (U12).
+ */
+export type PageFailure =
+  JsonFailure | { readonly code: 'not-text' } | { readonly code: 'first-only' };
 
 interface Sentences {
   readonly quote: (text: string) => string;
@@ -25,7 +29,8 @@ interface Sentences {
     readonly empty: string;
     readonly lastValid: string;
     readonly results: (count: number) => string;
-    readonly interfaces: (count: number) => string;
+    /** Declarations written: interfaces, and the alias of a root that is not an object. */
+    readonly types: (count: number) => string;
     readonly schemaDraft: (draft: string) => string;
     readonly respects: string;
     readonly breaks: string;
@@ -119,8 +124,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       lastValid: 'Last valid version',
       results: (count) =>
         count === 0 ? 'No result' : `${String(count)} ${plural(count, 'result', 'results')}`,
-      interfaces: (count) =>
-        count === 0 ? '1 type' : `${String(count)} ${plural(count, 'interface', 'interfaces')}`,
+      types: (count) => `${String(count)} ${plural(count, 'type', 'types')}`,
       schemaDraft: (draft) => `Draft ${draft}`,
       respects: 'Follows the schema',
       breaks: 'Does not follow the schema',
@@ -161,8 +165,9 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       'schema-invalid': () => 'This schema is not a valid JSON Schema.',
       'schema-loop': () => 'This schema refers to itself without end ($ref).',
       timeout: () => 'This took too long.',
-      'worker-failed': () => 'Something went wrong.',
+      'worker-failed': () => 'The processing stopped on an unexpected error.',
       'not-text': () => 'This file is not a JSON text.',
+      'first-only': () => 'Only the first file is open: the others are ignored.',
       'no-worker': () => 'Your browser cannot run this processing here.',
     },
     timeouts: {
@@ -170,9 +175,11 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       transform: 'The analysis took too long.',
       typescript: 'The analysis took too long.',
       schema: 'The analysis took too long.',
+      tree: 'The analysis took too long.',
+      table: 'The analysis took too long.',
       query: 'The query took too long.',
-      validate: 'The check took too long (a `pattern` expression, perhaps).',
-      sample: 'The check took too long (a `pattern` expression, perhaps).',
+      validate: 'The check took too long: a pattern of the schema may be too slow.',
+      sample: 'The check took too long: a pattern of the schema may be too slow.',
     },
     repairs: {
       'single-quotes': (n) => `${String(n)} ${plural(n, 'single quote', 'single quotes')} replaced`,
@@ -231,7 +238,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
     },
   },
   fr: {
-    quote: (text) => `« ${text} »`,
+    quote: (text) => `«\u00a0${text}\u00a0»`,
     list: (items) =>
       items.length <= 1
         ? items.join('')
@@ -252,14 +259,16 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       'unexpected-end': (issue, q) =>
         issue.expected === undefined
           ? 'Le JSON s’arrête avant la fin.'
-          : `Le JSON s’arrête avant la fin : il manque ${q(issue.expected)}.`,
-      unexpected: (issue, q) => `Caractère inattendu : ${q(issue.text ?? '')}.`,
+          : `Le JSON s’arrête avant la fin\u00a0: il manque ${q(issue.expected)}.`,
+      unexpected: (issue, q) => `Caractère inattendu\u00a0: ${q(issue.text ?? '')}.`,
       'trailing-text': () => 'Du texte suit la fin du JSON.',
-      'bad-number': (issue, q) => `Nombre mal écrit : ${q(issue.text ?? '')}.`,
-      'bad-literal': (issue, q) => `${q(issue.text ?? '')} n’est pas une valeur JSON : écris null.`,
+      'bad-number': (issue, q) => `Nombre mal écrit\u00a0: ${q(issue.text ?? '')}.`,
+      'bad-literal': (issue, q) =>
+        `${q(issue.text ?? '')} n’est pas une valeur JSON\u00a0: écris null.`,
       'control-character': () =>
         'Retour à la ligne ou tabulation non échappé dans un texte (écris \\n ou \\t).',
-      'bad-escape': (issue, q) => `Échappement inconnu dans un texte : ${q(issue.text ?? '')}.`,
+      'bad-escape': (issue, q) =>
+        `Échappement inconnu dans un texte\u00a0: ${q(issue.text ?? '')}.`,
     },
     status: {
       valid: (size) => `JSON valide · ${size}`,
@@ -270,8 +279,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
         count === 0
           ? 'Aucun résultat'
           : `${String(count)} ${plural(count, 'résultat', 'résultats')}`,
-      interfaces: (count) =>
-        count === 0 ? '1 type' : `${String(count)} ${plural(count, 'interface', 'interfaces')}`,
+      types: (count) => `${String(count)} ${plural(count, 'type', 'types')}`,
       schemaDraft: (draft) => `Draft ${draft}`,
       respects: 'Respecte le schéma',
       breaks: 'Ne respecte pas le schéma',
@@ -284,36 +292,38 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
     errors: (count) => `${String(count)} ${plural(count, 'erreur', 'erreurs')}`,
     more: (count) => `et ${count} autres`,
     duplicate: (key, first, last) =>
-      `Clé en double : « ${key} », lignes ${String(first)} et ${String(last)}. La seconde valeur l’emporte.`,
-    schemaPrefix: 'Schéma :',
-    queryColumn: (column) => `Colonne ${String(column)} : cette requête JSONPath n’est pas valide.`,
-    resultTooLarge: 'Le résultat dépasse 1 Mo : copie-le ou enregistre-le pour le lire.',
+      `Clé en double\u00a0: «\u00a0${key}\u00a0», lignes ${String(first)} et ${String(last)}. La seconde valeur l’emporte.`,
+    schemaPrefix: 'Schéma\u00a0:',
+    queryColumn: (column) =>
+      `Colonne ${String(column)}\u00a0: cette requête JSONPath n’est pas valide.`,
+    resultTooLarge: 'Le résultat dépasse 1 Mo\u00a0: copie-le ou enregistre-le pour le lire.',
     failures: {
       'too-large': (f) =>
-        `Ce JSON pèse ${f.code === 'too-large' ? formatSize(f.bytes, 'fr') : ''} : Zap s’arrête à 10 Mo.`,
+        `Ce JSON pèse ${f.code === 'too-large' ? formatSize(f.bytes, 'fr') : ''}\u00a0: Zap s’arrête à 10 Mo.`,
       'too-deep': () => 'Ce JSON est imbriqué sur plus de 512 niveaux.',
       empty: () => 'Le document est vide.',
       'forbidden-key': (f) =>
-        `La clé « ${f.code === 'forbidden-key' ? f.key : ''} » ne peut pas être reconstruite.`,
+        `La clé «\u00a0${f.code === 'forbidden-key' ? f.key : ''}\u00a0» ne peut pas être reconstruite.`,
       'flat-conflict': (f) =>
         f.code === 'flat-conflict'
-          ? `« ${f.key} » est à la fois une valeur et un objet (lignes ${f.lines.join(' et ')}).`
+          ? `«\u00a0${f.key}\u00a0» est à la fois une valeur et un objet (lignes ${f.lines.join(' et ')}).`
           : '',
       'flat-ambiguous': (f) =>
         f.code === 'flat-ambiguous' && f.key !== ''
-          ? `La clé « ${f.key} » contient déjà le séparateur : l’aplatir la changerait.`
+          ? `La clé «\u00a0${f.key}\u00a0» contient déjà le séparateur\u00a0: l’aplatir la changerait.`
           : 'Une clé vide ne peut pas être aplatie.',
       'not-flat': () => 'Seul un objet de clés aplaties peut être reconstruit.',
       'not-escaped': () => 'Ce texte n’est pas une chaîne JSON échappée.',
       'not-repairable': () => 'Zap ne peut pas réparer ce JSON sans deviner.',
       'query-syntax': () => 'Cette requête JSONPath n’est pas valide.',
       'external-ref': (f) =>
-        `Référence externe non suivie : ${f.code === 'external-ref' ? f.ref : ''}`,
+        `Référence externe non suivie\u00a0: ${f.code === 'external-ref' ? f.ref : ''}`,
       'schema-invalid': () => 'Ce schéma n’est pas un schéma JSON valide.',
       'schema-loop': () => 'Ce schéma renvoie à lui-même sans fin ($ref).',
       timeout: () => 'Le traitement a pris trop de temps.',
-      'worker-failed': () => 'Quelque chose s’est mal passé.',
+      'worker-failed': () => 'Le traitement s’est arrêté sur une erreur inattendue.',
       'not-text': () => 'Ce fichier n’est pas un texte JSON.',
+      'first-only': () => 'Seul le premier fichier est ouvert : les autres sont ignorés.',
       'no-worker': () => 'Ton navigateur ne sait pas lancer ce traitement ici.',
     },
     timeouts: {
@@ -321,9 +331,13 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       transform: 'L’analyse a pris trop de temps.',
       typescript: 'L’analyse a pris trop de temps.',
       schema: 'L’analyse a pris trop de temps.',
+      tree: 'L’analyse a pris trop de temps.',
+      table: 'L’analyse a pris trop de temps.',
       query: 'La requête a pris trop de temps.',
-      validate: 'La vérification a pris trop de temps (une expression `pattern` peut-être).',
-      sample: 'La vérification a pris trop de temps (une expression `pattern` peut-être).',
+      validate:
+        'La vérification a pris trop de temps\u00a0: un pattern du schéma est peut-être trop lent.',
+      sample:
+        'La vérification a pris trop de temps\u00a0: un pattern du schéma est peut-être trop lent.',
     },
     repairs: {
       'single-quotes': (n) =>
@@ -362,7 +376,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
     schemaIssues: {
       type: (p) => typed(sentences.fr, p),
       enum: (p, q) =>
-        `${q(p.value ?? '')} n’est pas une valeur permise : ${sentences.fr.list(p.values ?? [])}.`,
+        `${q(p.value ?? '')} n’est pas une valeur permise\u00a0: ${sentences.fr.list(p.values ?? [])}.`,
       const: (p, q) => `La valeur doit être ${q(p.values?.[0] ?? '')}, pas ${q(p.value ?? '')}.`,
       required: (p, q) => `Il manque la clé ${q(p.key ?? '')}.`,
       additional: (p, q) => `La clé ${q(p.key ?? '')} n’est pas permise ici.`,

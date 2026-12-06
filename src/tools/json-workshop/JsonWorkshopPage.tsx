@@ -8,7 +8,7 @@ import { EXAMPLE_SCHEMA, exampleText } from './examples';
 import { JsonWorkshop } from './JsonWorkshop';
 import { JsonWorkshopSession, type JsonRequester } from './JsonWorkshopSession';
 import { presetFor } from './presets';
-import { readJsonFile } from './readJsonFile';
+import { openJsonFiles } from './readJsonFile';
 import { texts } from './texts';
 
 /** Without Web Workers nothing is computed: every request says so (spec E9). */
@@ -36,21 +36,13 @@ export default function JsonWorkshopPage({ alias }: ToolPageProps): React.JSX.El
     return {
       worker,
       session,
-      dropped: fileHandoff.take()[0],
+      dropped: fileHandoff.take(),
       closing: undefined as ReturnType<typeof setTimeout> | undefined,
     };
   });
 
   useEffect(() => {
-    const file = wiring.dropped;
-    if (file === undefined) return;
-    void readJsonFile(file).then((read) => {
-      if ('text' in read) {
-        wiring.session.replaceText(read.text, file.name);
-      } else {
-        wiring.session.showNotice(read.failure);
-      }
-    });
+    void openJsonFiles(wiring.dropped, wiring.session);
   }, [wiring]);
 
   // Closed a moment later: React's development check mounts the page twice in a row.

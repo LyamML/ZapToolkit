@@ -125,6 +125,7 @@ export function DocumentEditor({
     <CodeEditor
       control={w.editor}
       value={state.text}
+      lineCount={state.doc.lineCount}
       onChange={(text) => {
         session.setText(text);
       }}
