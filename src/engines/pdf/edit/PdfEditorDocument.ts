@@ -23,7 +23,6 @@ import { PdfError } from '../PdfError';
 import { PdfSignature } from '../PdfSignature';
 import { union, type Rect } from '../content/Geometry';
 import type { FieldValue, FontSelection } from './EditPlan';
-import { winAnsiCovers } from './TextPainter';
 
 /** Limits of the editor (spec § 5): one PDF at a time. */
 export const EDITOR_LIMITS = { fileBytes: 100 * 1024 * 1024, pages: 500 } as const;
@@ -230,10 +229,12 @@ export class PdfEditorDocument {
     const layout = layoutText(visible);
     const words = layout.words.map((word) => {
       const facts = this.fonts.get(word.fontKey)?.facts;
+      const font = this.fonts.get(word.fontKey);
       const replaceable =
         facts !== undefined &&
         !facts.type3 &&
         !facts.unsupportedEncoding &&
+        font?.vertical !== true &&
         word.text.trim() !== '';
       return { ...word, replaceable };
     });
@@ -291,12 +292,13 @@ export class PdfEditorDocument {
 
   /**
    * The font a text will be written in (spec § 3.1), and the characters in the way.
-   * `zapMissing` gives the characters Liberation Sans has no glyph for.
+   * `zapMissing` gives the characters a Liberation family has no glyph for. A family that
+   * lacks one gives way to Liberation Sans, and the answer names the family really used.
    */
   check(
     selection: FontSelection,
     text: string,
-    zapMissing: (text: string) => readonly string[],
+    zapMissing: (family: ZapFamily, text: string) => readonly string[],
   ): FontCheck {
     const content = text.replace(/[\r\n]/g, '');
     let fallback: { family: ZapFamily; bold: boolean; italic: boolean };
@@ -320,14 +322,15 @@ export class PdfEditorDocument {
     } else {
       fallback = { family: selection.family, bold: selection.bold, italic: selection.italic };
     }
-    if (fallback.family !== 'sans' && winAnsiCovers(content)) {
+    const lacking = zapMissing(fallback.family, content);
+    if (lacking.length === 0) {
       return { kind: 'zap', ...fallback, reason, missing };
     }
-    const impossible = zapMissing(content);
+    const impossible = fallback.family === 'sans' ? lacking : zapMissing('sans', content);
     if (impossible.length > 0) {
       return { kind: 'impossible', missing: impossible };
     }
-    return { kind: 'zap', ...fallback, reason, missing };
+    return { kind: 'zap', ...fallback, family: 'sans', reason, missing };
   }
 
   private font(key: string): PdfFont | undefined {

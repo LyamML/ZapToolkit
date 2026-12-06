@@ -1,6 +1,8 @@
+import { zlibSync } from 'fflate';
 import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 
 import { PdfError } from '../PdfError';
+import { PdfContentLimitError } from '../pdfObjects';
 import { formPdf, quotePdf, scannedPdf } from './fixtures';
 import { EDITOR_LIMITS, PdfEditorDocument } from './PdfEditorDocument';
 
@@ -150,21 +152,43 @@ describe('PdfEditorDocument: font of a text (spec § 3)', () => {
     );
   });
 
-  it('uses Times or Courier for Latin text, Liberation Sans beyond, and says when nothing can', async () => {
+  it('writes in the Liberation family chosen, falls back to Sans, and says when nothing can', async () => {
     const document = await open(quotePdf());
     const serif = { kind: 'zap', family: 'serif', bold: false, italic: true } as const;
-    expect(document.check(serif, 'Été', () => ['x'])).toMatchObject({
+    expect(document.check(serif, 'Été', noneMissing)).toMatchObject({
       kind: 'zap',
       family: 'serif',
       reason: undefined,
     });
-    expect(document.check(serif, 'Привет', noneMissing)).toMatchObject({
+    // Serif lacks a character Sans has: the answer names Sans, the family really used.
+    const serifLacks = (family: string, text: string): string[] =>
+      family === 'serif' ? Array.from(text).filter((char) => char === 'Ж') : [];
+    expect(document.check(serif, 'Жук', serifLacks)).toMatchObject({
       kind: 'zap',
-      family: 'serif',
+      family: 'sans',
+      italic: true,
     });
-    expect(document.check(serif, '東京', (text) => Array.from(text))).toEqual({
+    expect(document.check(serif, '東京', (_family, text) => Array.from(text))).toEqual({
       kind: 'impossible',
       missing: ['東', '京'],
     });
   });
+});
+
+describe('PdfEditorDocument: hostile pages (review H)', () => {
+  it('refuses to read a page whose content inflates past the limit', async () => {
+    const source = await PDFDocument.create();
+    const page = source.addPage([200, 200]);
+    const packed = Uint8Array.from(
+      zlibSync(new Uint8Array(70 * 1024 * 1024).fill(0x20), { level: 9 }),
+    );
+    page.node.set(
+      PDFName.of('Contents'),
+      source.context.register(
+        source.context.stream(packed, { Filter: 'FlateDecode', Length: packed.length }),
+      ),
+    );
+    const document = await PdfEditorDocument.open(await source.save(), 'bomb.pdf');
+    expect(() => document.text(0)).toThrow(PdfContentLimitError);
+  }, 30_000);
 });

@@ -1,6 +1,6 @@
 import type { EncodeResult, FontFacts } from './PdfFont';
 
-/** The three families Zap serves (D-058 § 4): Liberation Sans, then Times and Courier metrics. */
+/** The three families Zap serves (D-058 § 4): Liberation Sans, Serif and Mono. */
 export type ZapFamily = 'sans' | 'serif' | 'mono';
 
 export interface ZapFontStyle {
@@ -25,6 +25,7 @@ export type FontChoice =
 /** Licence bits of `OS/2.fsType` (OpenType specification). */
 const RESTRICTED = 0x0002;
 const PREVIEW_AND_PRINT = 0x0004;
+const EDITABLE = 0x0008;
 const BITMAP_ONLY = 0x0200;
 
 /**
@@ -35,7 +36,11 @@ export function licenceAllowsEditing(fsType: number | undefined): boolean {
   if (fsType === undefined) {
     return true;
   }
-  return (fsType & (RESTRICTED | PREVIEW_AND_PRINT | BITMAP_ONLY)) === 0;
+  if ((fsType & BITMAP_ONLY) !== 0) {
+    return false;
+  }
+  // Several usage bits: the most permissive one applies (OpenType, OS/2 fsType).
+  return (fsType & EDITABLE) !== 0 || (fsType & (RESTRICTED | PREVIEW_AND_PRINT)) === 0;
 }
 
 /** The closest Zap family, from the flags of the descriptor, then from the name. */

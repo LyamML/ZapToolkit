@@ -2,7 +2,7 @@ import type { PDFDict } from '@cantoo/pdf-lib';
 import { PDFDocument, PDFName, type PDFContext } from '@cantoo/pdf-lib';
 
 import { PdfFont } from './PdfFont';
-import { liberationSans } from './testing';
+import { cffProgram, liberationSans } from './testing';
 
 const TO_UNICODE = [
   '1 begincodespacerange <0000> <FFFF> endcodespacerange',
@@ -229,5 +229,100 @@ describe('PdfFont', () => {
     expect(font.key).toBe('inline:Courier');
     expect(font.facts.fixedPitch).toBe(true);
     expect(font.dict.get(PDFName.of('BaseFont'))).toBeDefined();
+  });
+
+  it('only trusts the codes the PDF names when Zap cannot read the program (review J)', async () => {
+    const context = await contextOf();
+    const program = context.register(
+      context.stream('not a real Type 1 program', { Length1: 10, Length2: 0, Length3: 0 }),
+    );
+    const font = fontOf(context, {
+      Subtype: 'Type1',
+      BaseFont: 'ABCDEF+CMR10',
+      FirstChar: 32,
+      LastChar: 126,
+      Widths: new Array<number>(95).fill(500),
+      Encoding: { Type: 'Encoding', Differences: [97, 'a', 'b'] },
+      FontDescriptor: context.register(
+        context.obj({ Type: 'FontDescriptor', Flags: 34, FontFile: program }),
+      ),
+    });
+    expect(font.encode('Zebra!')).toEqual({ ok: false, missing: ['Z', 'e', 'r', '!'] });
+    expect(font.encode('ab')).toMatchObject({ ok: true });
+  });
+
+  it('checks the glyph names of an embedded CFF program', async () => {
+    const context = await contextOf();
+    // .notdef, A, B, eacute (SIDs 34, 35, 207).
+    const cff = cffProgram({ charset: [0, 0, 34, 0, 35, 0, 207], glyphs: 4 });
+    const font = fontOf(context, {
+      Subtype: 'Type1',
+      BaseFont: 'ABCDEF+Serif',
+      FirstChar: 32,
+      Widths: new Array<number>(224).fill(500),
+      Encoding: 'WinAnsiEncoding',
+      FontDescriptor: context.register(
+        context.obj({
+          Type: 'FontDescriptor',
+          Flags: 34,
+          FontFile3: context.register(context.flateStream(cff, { Subtype: 'Type1C' })),
+        }),
+      ),
+    });
+    expect(font.facts.embedded).toBe(true);
+    expect(font.encode('ABé')).toMatchObject({ ok: true });
+    expect(font.encode('C')).toEqual({ ok: false, missing: ['C'] });
+    // WinAnsi 0x81 has no glyph name: nothing to write it with.
+    expect(font.encode('')).toMatchObject({ ok: false });
+  });
+
+  it('writes only the characters a ToUnicode map lists, never a guess from the encoding', async () => {
+    const context = await contextOf();
+    const font = fontOf(context, {
+      Subtype: 'Type1',
+      BaseFont: 'Helvetica',
+      Encoding: 'WinAnsiEncoding',
+      ToUnicode: context.register(
+        context.stream(
+          '1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <41> <0041> endbfchar',
+        ),
+      ),
+    });
+    expect(font.encode('A')).toMatchObject({ ok: true, bytes: Uint8Array.from([0x41]) });
+    expect(font.encode('B')).toEqual({ ok: false, missing: ['B'] });
+  });
+
+  it('measures a simple font without Widths by its program, and flags vertical writing', async () => {
+    const context = await contextOf();
+    const program = context.register(context.flateStream(liberationSans(false)));
+    const font = fontOf(context, {
+      Subtype: 'TrueType',
+      BaseFont: 'Liberation',
+      Encoding: 'WinAnsiEncoding',
+      FontDescriptor: { Type: 'FontDescriptor', Flags: 32, FontFile2: program },
+    });
+    const [space, letter] = font.decode(Uint8Array.from([0x20, 0x41]));
+    expect(space?.width).toBeCloseTo(278, -1);
+    expect(letter?.width).toBeCloseTo(667, -1);
+    expect(font.vertical).toBe(false);
+    const vertical = fontOf(context, {
+      Subtype: 'Type0',
+      BaseFont: 'Mincho',
+      Encoding: 'Identity-V',
+      DescendantFonts: [{ Type: 'Font', Subtype: 'CIDFontType2', DW: 1000 }],
+    });
+    expect(vertical.vertical).toBe(true);
+  });
+
+  it('reads a huge W range up to its cap, without hanging', async () => {
+    const context = await contextOf();
+    const font = fontOf(context, {
+      Subtype: 'Type0',
+      BaseFont: 'Huge',
+      Encoding: 'Identity-H',
+      DescendantFonts: [{ Type: 'Font', Subtype: 'CIDFontType2', W: [0, 0xffffff, 500] }],
+    });
+    expect(font.decode(Uint8Array.from([0, 5]))[0]?.width).toBe(500);
+    expect(font.decode(Uint8Array.from([0xff, 0xff]))[0]?.width).toBe(500);
   });
 });

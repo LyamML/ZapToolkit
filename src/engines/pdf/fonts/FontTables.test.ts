@@ -52,6 +52,15 @@ describe('ToUnicodeMap', () => {
     expect(huge.size).toBe(0x10001);
   });
 
+  it('caps the codes of all the bfranges together, overlapping ones included', () => {
+    const ranges = Array.from({ length: 40 }, () => '<0000> <FFFF> <0041>').join(' ');
+    const started = performance.now();
+    const map = ToUnicodeMap.parse(encoder.encode(`40 beginbfrange ${ranges} endbfrange`));
+    expect(map.size).toBe(0x10000);
+    expect(map.textOf(0x0001)).toBe('B');
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('decodes UTF-16BE, surrogate pairs included', () => {
     expect(utf16(Uint8Array.from([0xd8, 0x3d, 0xde, 0x00]))).toBe('\u{1F600}');
   });
@@ -150,6 +159,14 @@ describe('FontChooser (spec § 3.1, § 3.2)', () => {
     expect(licenceAllowsEditing(undefined)).toBe(true);
     expect(licenceAllowsEditing(0x0008)).toBe(true);
     expect(licenceAllowsEditing(0x0100)).toBe(true);
+  });
+
+  it('lets the most permissive usage bit win, and refuses bitmap-only fonts', () => {
+    expect(licenceAllowsEditing(0x0002)).toBe(false);
+    expect(licenceAllowsEditing(0x0004)).toBe(false);
+    expect(licenceAllowsEditing(0x0004 | 0x0008)).toBe(true);
+    expect(licenceAllowsEditing(0x0002 | 0x0008)).toBe(true);
+    expect(licenceAllowsEditing(0x0008 | 0x0200)).toBe(false);
   });
 
   it('picks the closest family', () => {

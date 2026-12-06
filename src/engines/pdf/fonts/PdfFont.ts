@@ -1,6 +1,6 @@
 import { Font as StandardFontMetrics, type IFontNames } from '@cantoo/pdf-lib/standard-fonts';
 import type { PDFRef } from '@cantoo/pdf-lib';
-import { PDFArray, PDFDict, PDFName, type PDFContext } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFContext } from '@cantoo/pdf-lib';
 
 import {
   arrayAt,
@@ -12,6 +12,7 @@ import {
   resolve,
   streamAt,
 } from '../pdfObjects';
+import { cffGlyphs, type1Glyphs, type ProgramGlyphs } from './FontPrograms';
 import { SimpleEncoding, type BaseEncodingName } from './SimpleEncoding';
 import { ToUnicodeMap } from './ToUnicodeMap';
 import { TrueTypeFont } from './TrueTypeFont';
@@ -98,6 +99,9 @@ function isWhiteText(text: string): boolean {
   return /^\s+$/u.test(text);
 }
 
+/** A `W` array may not give widths to more codes than this. */
+const MAX_WIDTHS = 0x20000;
+
 /** Splits a text into characters (code points), the unit codes are looked up by. */
 export function charactersOf(text: string): string[] {
   return Array.from(text);
@@ -114,7 +118,15 @@ export class PdfFont {
   /** Ascent and descent, in thousandths of the text size. */
   readonly ascent: number;
   readonly descent: number;
+  /** Vertical writing (`Identity-V` or another `-V` CMap). */
+  readonly vertical: boolean;
+  /** The glyph boxes can be trusted (spec § 4.4); see `GlyphDecoder.reliable`. */
+  readonly reliable: boolean;
   private readonly composite: boolean;
+  /** Glyph names or CIDs of a Type 1 or CFF program, when it could be read. */
+  private readonly glyphList: ProgramGlyphs | undefined;
+  /** The font has a `Widths` (or `W`) array. */
+  private readonly declaredWidths: boolean;
   private readonly toUnicode: ToUnicodeMap | undefined;
   private readonly encoding: SimpleEncoding | undefined;
   private readonly program: TrueTypeFont | undefined;
@@ -148,6 +160,10 @@ export class PdfFont {
     this.symbolic = (flags & SYMBOLIC) !== 0;
     this.toUnicode = this.readToUnicode();
     this.program = descriptor === undefined ? undefined : this.readProgram(descriptor);
+    this.glyphList =
+      descriptor === undefined || this.program !== undefined
+        ? undefined
+        : this.readGlyphList(descriptor);
     const embedded =
       descriptor !== undefined &&
       ['FontFile', 'FontFile2', 'FontFile3'].some(
@@ -158,6 +174,7 @@ export class PdfFont {
 
     if (this.composite) {
       this.defaultWidth = numberAt(context, fontDict, 'DW') ?? 1000;
+      this.declaredWidths = true;
       this.readCidWidths(fontDict);
       this.cidToGid = this.readCidToGid(fontDict);
       this.encoding = undefined;
@@ -165,6 +182,7 @@ export class PdfFont {
     } else {
       this.defaultWidth =
         descriptor === undefined ? 0 : (numberAt(context, descriptor, 'MissingWidth') ?? 0);
+      this.declaredWidths = arrayAt(context, dict, 'Widths') !== undefined;
       this.readSimpleWidths();
       this.encoding = this.readEncoding(subtype, embedded);
       this.cidToGid = undefined;
@@ -176,6 +194,7 @@ export class PdfFont {
     }
 
     const encodingName = nameAt(context, dict, 'Encoding');
+    this.vertical = this.composite && encodingName !== undefined && /-V$/.test(encodingName);
     const name = baseFont.replace(/^[A-Z]{6}\+/, '');
     const weight =
       descriptor === undefined ? undefined : numberAt(context, descriptor, 'FontWeight');
@@ -200,6 +219,10 @@ export class PdfFont {
     };
     const ascent = descriptor === undefined ? undefined : numberAt(context, descriptor, 'Ascent');
     const descent = descriptor === undefined ? undefined : numberAt(context, descriptor, 'Descent');
+    const diagonal = subtype !== 'Type3' || ((matrix[1] ?? 0) === 0 && (matrix[2] ?? 0) === 0);
+    const widthsKnown =
+      this.declaredWidths || this.standard !== undefined || this.program?.hasTable('hmtx') === true;
+    this.reliable = widthsKnown && diagonal && !this.facts.unsupportedEncoding;
     const fromStandard = this.standard;
     this.ascent =
       ascent !== undefined && ascent > 0 ? ascent : (fromStandard?.Ascender ?? undefined) || 800;
@@ -249,6 +272,13 @@ export class PdfFont {
     if (width !== undefined) {
       return width * this.widthScale;
     }
+    if (!this.declaredWidths && this.program?.hasTable('hmtx') === true) {
+      // No `Widths`: the advance of the glyph in the program itself.
+      const glyph = this.glyphIdOf(code, this.textOf(code));
+      if (glyph !== undefined && glyph > 0) {
+        return this.program.advanceWidth(glyph);
+      }
+    }
     if (this.standard !== undefined) {
       const glyph = this.encoding?.glyphName(code);
       const standardWidth = glyph === undefined ? undefined : this.standard.getWidthOfGlyph(glyph);
@@ -268,7 +298,12 @@ export class PdfFont {
     const missing: string[] = [];
     let width = 0;
     for (const character of charactersOf(text)) {
-      const code = this.toUnicode?.codeOf(character) ?? this.encoding?.codeOf(character);
+      // With a ToUnicode map, a character it does not list has no known code: guessing one
+      // from the encoding could draw another glyph.
+      const code =
+        this.toUnicode !== undefined
+          ? this.toUnicode.codeOf(character)
+          : this.encoding?.codeOf(character);
       if (code === undefined || !this.hasGlyph(code, character)) {
         if (!missing.includes(character)) {
           missing.push(character);
@@ -294,10 +329,34 @@ export class PdfFont {
       return false;
     }
     if (this.program === undefined) {
-      return true;
+      return this.inGlyphList(code);
     }
     const glyph = this.glyphIdOf(code, character);
     return glyph !== undefined && glyph > 0 && (white || this.program.hasOutline(glyph));
+  }
+
+  /**
+   * Whether a Type 1 or CFF program has the glyph of a code. A program Zap cannot read only
+   * vouches for the codes the PDF names itself (ToUnicode, `Differences`).
+   */
+  private inGlyphList(code: number): boolean {
+    if (!this.facts.embedded) {
+      return true;
+    }
+    const list = this.glyphList;
+    if (list === undefined) {
+      return (
+        this.toUnicode?.textOf(code) !== undefined || this.encoding?.hasDifference(code) === true
+      );
+    }
+    if (list.cids !== undefined) {
+      return code > 0 && list.cids.has(code);
+    }
+    const explicit = this.dict.get(PDFName.of('Encoding')) !== undefined;
+    const name = explicit
+      ? this.encoding?.glyphName(code)
+      : (list.encoding?.get(code) ?? this.encoding?.glyphName(code));
+    return name !== undefined && name !== '.notdef' && list.names.has(name);
   }
 
   private glyphIdOf(code: number, character: string): number | undefined {
@@ -356,6 +415,19 @@ export class PdfFont {
     }
   }
 
+  private readGlyphList(descriptor: PDFDict): ProgramGlyphs | undefined {
+    try {
+      const type1 = streamAt(this.context, descriptor, 'FontFile');
+      if (type1 !== undefined) {
+        return type1Glyphs(decodedBytes(type1), numberAt(this.context, type1.dict, 'Length1'));
+      }
+      const cff = streamAt(this.context, descriptor, 'FontFile3');
+      return cff === undefined ? undefined : cffGlyphs(decodedBytes(cff));
+    } catch {
+      return undefined;
+    }
+  }
+
   private readSimpleWidths(): void {
     const first = numberAt(this.context, this.dict, 'FirstChar') ?? 0;
     numbersOf(this.context, arrayAt(this.context, this.dict, 'Widths')).forEach((width, index) => {
@@ -370,23 +442,28 @@ export class PdfFont {
     }
     const items = array.asArray().map((item) => resolve(this.context, item));
     let index = 0;
-    while (index < items.length) {
+    while (index < items.length && this.widths.size < MAX_WIDTHS) {
       const start = items[index];
       const next = items[index + 1];
-      if (start === undefined || !('asNumber' in start)) {
+      if (!(start instanceof PDFNumber)) {
         break;
       }
-      const first = (start as { asNumber(): number }).asNumber();
+      const first = start.asNumber();
       if (next instanceof PDFArray) {
-        numbersOf(this.context, next).forEach((width, offset) => {
-          this.widths.set(first + offset, width);
-        });
+        numbersOf(this.context, next)
+          .slice(0, MAX_WIDTHS)
+          .forEach((width, offset) => {
+            this.widths.set(first + offset, width);
+          });
         index += 2;
       } else {
-        const lastItem = next as { asNumber?: () => number } | undefined;
-        const widthItem = items[index + 2] as { asNumber?: () => number } | undefined;
-        const last = Math.min(lastItem?.asNumber?.() ?? first, first + 0xffff);
-        const width = widthItem?.asNumber?.() ?? this.defaultWidth;
+        const widthItem = items[index + 2];
+        const last = Math.min(
+          next instanceof PDFNumber ? next.asNumber() : first,
+          first + 0xffff,
+          first + MAX_WIDTHS - this.widths.size,
+        );
+        const width = widthItem instanceof PDFNumber ? widthItem.asNumber() : this.defaultWidth;
         for (let code = first; code <= last; code += 1) {
           this.widths.set(code, width);
         }
@@ -416,8 +493,8 @@ export class PdfFont {
         if (entry instanceof PDFName) {
           differences.set(code, entry.decodeText());
           code += 1;
-        } else if (entry !== undefined && 'asNumber' in entry) {
-          code = (entry as { asNumber(): number }).asNumber();
+        } else if (entry instanceof PDFNumber) {
+          code = entry.asNumber();
         }
       }
       return new SimpleEncoding(base, differences);

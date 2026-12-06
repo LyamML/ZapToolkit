@@ -159,6 +159,11 @@ export class SimpleEncoding {
     private readonly differences: ReadonlyMap<number, string> = new Map(),
   ) {}
 
+  /** The code is given a glyph by the `Differences` array of the PDF itself. */
+  hasDifference(code: number): boolean {
+    return this.differences.has(code);
+  }
+
   glyphName(code: number): string | undefined {
     return this.differences.get(code) ?? baseName(this.base, code);
   }
