@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Link } from './Link';
-import { navigate, usePathname } from './router';
+import { navigate, setLeaveGuard, usePathname } from './router';
 
 function CurrentPath(): React.JSX.Element {
   return <output>{usePathname()}</output>;
@@ -123,5 +123,53 @@ describe('router', () => {
     });
 
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  describe('leave guard', () => {
+    afterEach(() => {
+      setLeaveGuard(undefined);
+    });
+
+    it('stays on the page when the guard says no, and goes when it says yes', () => {
+      render(<CurrentPath />);
+      let answer = false;
+      const guard = vi.fn(() => answer);
+      setLeaveGuard(guard);
+      act(() => {
+        navigate('/settings');
+      });
+      expect(window.location.pathname).toBe('/');
+      expect(guard).toHaveBeenCalledTimes(1);
+      answer = true;
+      act(() => {
+        navigate('/settings');
+      });
+      expect(screen.getByRole('status')).toHaveTextContent('/settings');
+    });
+
+    it('takes the browser back to the page when the guard refuses a Back', () => {
+      render(<CurrentPath />);
+      act(() => {
+        navigate('/pdf/edit');
+      });
+      setLeaveGuard(() => false);
+      act(() => {
+        window.history.replaceState(null, '', '/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(window.location.pathname).toBe('/pdf/edit');
+      expect(screen.getByRole('status')).toHaveTextContent('/pdf/edit');
+    });
+
+    it('does not ask when the guard is gone', () => {
+      const guard = vi.fn(() => false);
+      setLeaveGuard(guard);
+      setLeaveGuard(undefined);
+      act(() => {
+        navigate('/data');
+      });
+      expect(guard).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe('/data');
+    });
   });
 });
