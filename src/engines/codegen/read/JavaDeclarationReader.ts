@@ -375,7 +375,8 @@ class JavaReading {
     // The parent is looked for from the class that holds this one.
     const superclass = node.getChild('Superclass');
     const parentNode = superclass === null ? undefined : this.typeNodeIn(superclass);
-    const parent = parentNode === undefined ? undefined : this.typeName(parentNode);
+    const parent =
+      parentNode === undefined ? undefined : { name: this.typeName(parentNode), node: parentNode };
     this.path.push(qualified);
     this.snakeCase.push(snakeCase);
     try {
@@ -389,7 +390,7 @@ class JavaReading {
   private declarationBody(
     node: SyntaxNode,
     name: string,
-    parent: string | undefined,
+    parent: { readonly name: string; readonly node: SyntaxNode } | undefined,
     depth: number,
     outer: ReadonlySet<string>,
   ): void {
@@ -398,10 +399,12 @@ class JavaReading {
       return;
     }
     const scope = new Set(outer);
-    const parameters = node.getChild('TypeParameters');
-    for (const parameter of parameters?.getChildren('TypeParameter') ?? []) {
+    const parameters: string[] = [];
+    for (const parameter of node.getChild('TypeParameters')?.getChildren('TypeParameter') ?? []) {
       const parameterName = parameter.getChild('Definition');
-      if (parameterName !== null) scope.add(this.source(parameterName));
+      if (parameterName === null) continue;
+      scope.add(this.source(parameterName));
+      parameters.push(clipped(this.source(parameterName)));
     }
     const fields: FieldDeclaration[] = [];
     if (node.name === 'RecordDeclaration') {
@@ -413,10 +416,17 @@ class JavaReading {
       this.counts.class += 1;
     }
     // Declared before the classes it holds, so that it comes first in the model.
-    const declaration: Declaration =
+    const parents =
       parent === undefined
-        ? { kind: 'class', name, fields }
-        : { kind: 'class', name, parents: [parent], fields };
+        ? undefined
+        : [{ name: parent.name, arguments: this.typeArguments(parent.node, depth, scope) }];
+    const declaration: Declaration = {
+      kind: 'class',
+      name,
+      ...(parents === undefined ? {} : { parents }),
+      ...(parameters.length === 0 ? {} : { parameters }),
+      fields,
+    };
     this.declarations.push(declaration);
     const body = node.getChild('ClassBody') ?? node.getChild('RecordBody');
     if (body !== null) this.members(body, depth, scope, fields);
@@ -660,18 +670,23 @@ class JavaReading {
     return expression;
   }
 
+  /** The types given to a generic (`Page<User>`), in their order. */
+  private typeArguments(node: SyntaxNode, depth: number, scope: ReadonlySet<string>): TypeExpr[] {
+    const parts = node.getChild('TypeArguments');
+    if (parts === null) return [];
+    return [...children(parts)]
+      .filter((child) => TYPE_NODES.has(child.name))
+      .map((child) => {
+        const inner = this.javaType(child, depth + 1, scope);
+        // `Optional` inside a list: a value that may be `null`.
+        return inner.optional ? nullable(inner.expression) : inner.expression;
+      });
+  }
+
   private namedType(node: SyntaxNode, depth: number, scope: ReadonlySet<string>): JavaType {
     const name = this.simpleName(node);
-    const parts = node.getChild('TypeArguments');
-    const typeArguments =
-      parts === null ? [] : [...children(parts)].filter((child) => TYPE_NODES.has(child.name));
-    const argument = (index: number): TypeExpr => {
-      const child = typeArguments[index];
-      if (child === undefined) return ANY;
-      const inner = this.javaType(child, depth + 1, scope);
-      // `Optional` inside a list: a value that may be `null`.
-      return inner.optional ? nullable(inner.expression) : inner.expression;
-    };
+    const typeArguments = this.typeArguments(node, depth, scope);
+    const argument = (index: number): TypeExpr => typeArguments[index] ?? ANY;
     const plain = (expression: TypeExpr): JavaType => ({
       expression,
       primitive: false,
@@ -683,7 +698,13 @@ class JavaReading {
     }
     // A class of the input is read before a class of the JDK of the same name.
     const declared = this.declaredName(this.writtenName(node));
-    if (declared !== undefined) return plain({ kind: 'named', name: declared });
+    if (declared !== undefined) {
+      return plain(
+        typeArguments.length === 0
+          ? { kind: 'named', name: declared }
+          : { kind: 'named', name: declared, arguments: typeArguments },
+      );
+    }
     const known = KNOWN.get(name);
     if (known !== undefined) return plain(type(known));
     if (LISTS.has(name)) return plain({ kind: 'array', item: argument(0) });

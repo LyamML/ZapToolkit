@@ -2,9 +2,15 @@ import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { enumMembers } from './EnumNaming';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import {
+  boundParameter,
+  type EnumType,
+  type ObjectShape,
+  type TypeModel,
+  type TypeRef,
+} from './TypeModel';
 import { typeNote } from './TypeNotes';
-import { splitNull } from './TypeWalk';
+import { argumentList, parameterList, splitNull } from './TypeWalk';
 
 /** Java options (D-052 § 2, defaults of D-055 § 3, spec 2.7). */
 export interface JavaOptions {
@@ -235,7 +241,7 @@ class JavaFile {
         primitive: Object.hasOwn(BOXED, text),
         array: text.endsWith('[]'),
         optional: field.optional,
-        note: typeNote(field.type),
+        note: typeNote(field.type, true),
       };
     });
   }
@@ -284,7 +290,7 @@ class JavaFile {
       annotations.push(JACKSON_FIELDS);
     }
     annotations.push(...this.includeAnnotation(fields));
-    const declaration = `public ${nested ? 'static ' : ''}class ${shape.name} {`;
+    const declaration = `public ${nested ? 'static ' : ''}class ${shape.name}${parameterList(shape)} {`;
     const lines = [...annotations, declaration].map((line) => `${pad}${line}`);
     for (const field of fields) {
       const inner = `${pad}${INDENT}`;
@@ -350,16 +356,18 @@ class JavaFile {
     });
     const toString =
       fields.length === 0 ? `"${shape.name}{}"` : `"${shape.name}{${shown.join(' + "')} + "}"`;
+    // `Page<?>`: any `Page` is compared, whatever its arguments.
+    const anyOf = `${shape.name}${wildcards(shape)}`;
     return [
       [
         `${pad}@Override`,
         `${pad}public boolean equals(Object o) {`,
         `${body}if (this == o) return true;`,
-        `${body}if (!(o instanceof ${shape.name})) return false;`,
+        `${body}if (!(o instanceof ${anyOf})) return false;`,
         ...(fields.length === 0
           ? [`${body}return true;`]
           : [
-              `${body}${shape.name} other = (${shape.name}) o;`,
+              `${body}${anyOf} other = (${anyOf}) o;`,
               `${body}return ${compared.join(`\n${body}${INDENT}&& `)};`,
             ]),
         `${pad}}`,
@@ -383,7 +391,7 @@ class JavaFile {
       return `${inner}${annotation === undefined ? '' : `${annotation} `}${field.type} ${field.name}${comma}${note}`;
     });
     const head = this.includeAnnotation(fields).map((line) => `${pad}${line}`);
-    const declaration = `${pad}public record ${shape.name}(`;
+    const declaration = `${pad}public record ${shape.name}${parameterList(shape)}(`;
     if (components.length === 0) return [...head, `${declaration}) {`];
     return [...head, declaration, ...components, `${pad}) {`];
   }
@@ -417,7 +425,8 @@ class JavaFile {
       case 'boolean':
         return box('boolean');
       case 'object':
-        return type.shape.name;
+        // Arguments are objects: `Page<Integer>`, never `Page<int>`.
+        return `${type.shape.name}${argumentList(type.arguments, (item) => this.typeText(splitNull(item).type, true))}`;
       case 'enum':
         return type.enumeration.name;
       case 'array': {
@@ -433,10 +442,16 @@ class JavaFile {
         this.imports.add(IMPORTS.map);
         return `Map<String, ${this.typeText(splitNull(type.value).type, true)}>`;
       default:
-        // Unknown, null alone, or values of several types.
-        return 'Object';
+        // Unknown, null alone, or values of several types; `T` of its own class.
+        return boundParameter(type) ?? 'Object';
     }
   }
+}
+
+/** `<?, ?>` for a generic shape, nothing for any other. */
+function wildcards(shape: ObjectShape): string {
+  const parameters = shape.parameters ?? [];
+  return parameters.length === 0 ? '' : `<${parameters.map(() => '?').join(', ')}>`;
 }
 
 function capitalized(name: string): string {
@@ -473,28 +488,35 @@ function builder(
   withConstructor: boolean,
 ): string[][] {
   const body = `${pad}${INDENT}`;
+  // A generic class has a generic builder: `Page.<User>builder()`, `new Page<>()`.
+  const parameters = parameterList(shape);
+  const diamond = parameters === '' ? '' : '<>';
+  const type = `${shape.name}${parameters}`;
+  const builderType = `Builder${parameters}`;
   const build = withConstructor
     ? [
-        `${body}${INDENT}return new ${shape.name}(${fields.map((f) => `this.${f.name}`).join(', ')});`,
+        `${body}${INDENT}return new ${shape.name}${diamond}(${fields.map((f) => `this.${f.name}`).join(', ')});`,
       ]
     : [
         // `this.` on the right: a field may be called `result` like the local.
-        `${body}${INDENT}${shape.name} result = new ${shape.name}();`,
+        `${body}${INDENT}${type} result = new ${shape.name}${diamond}();`,
         ...fields.map((field) => `${body}${INDENT}result.${field.name} = this.${field.name};`),
         `${body}${INDENT}return result;`,
       ];
   return [
-    [`${pad}public static Builder builder() { return new Builder(); }`],
     [
-      `${pad}public static class Builder {`,
+      `${pad}public static ${parameters === '' ? '' : `${parameters} `}${builderType} builder() { return new Builder${diamond}(); }`,
+    ],
+    [
+      `${pad}public static class ${builderType} {`,
       ...fields.map((field) => `${body}private ${field.type} ${field.name};`),
       ...(fields.length > 0 ? [''] : []),
       ...fields.map(
         (field) =>
-          `${body}public Builder ${field.name}(${field.type} ${field.name}) { this.${field.name} = ${field.name}; return this; }`,
+          `${body}public ${builderType} ${field.name}(${field.type} ${field.name}) { this.${field.name} = ${field.name}; return this; }`,
       ),
       ...(fields.length > 0 ? [''] : []),
-      `${body}public ${shape.name} build() {`,
+      `${body}public ${type} build() {`,
       ...build,
       `${body}}`,
       `${pad}}`,

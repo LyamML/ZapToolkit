@@ -108,7 +108,7 @@ describe('DeclarationModelBuilder', () => {
     }));
     const declarations: Declaration[] = [
       { kind: 'class', name: 'A', fields },
-      { kind: 'class', name: 'B', parents: ['A'], fields: [] },
+      { kind: 'class', name: 'B', parents: [{ name: 'A' }], fields: [] },
     ];
     expect(() => build(declarations, { ...LIMITS, maxFields: 10 })).toThrow(
       expect.objectContaining({ code: 'too-many-fields', details: { count: 11 } }),

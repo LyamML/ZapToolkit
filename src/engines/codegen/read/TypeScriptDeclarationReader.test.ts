@@ -193,9 +193,13 @@ describe('TypeScriptDeclarationReader (spec A11)', () => {
       interface Dated { at: Date }`);
     expect(types(model, 'Page').items).toEqual({
       kind: 'array',
-      item: { kind: 'unknown', reason: { kind: 'parameter', name: 'T' } },
+      item: { kind: 'unknown', reason: { kind: 'parameter', name: 'T', bound: true } },
     });
-    expect(types(model, 'Users').page).toEqual({ kind: 'object', shape: shape(model, 'Page') });
+    expect(types(model, 'Users').page).toEqual({
+      kind: 'object',
+      shape: shape(model, 'Page'),
+      arguments: [{ kind: 'object', shape: shape(model, 'User') }],
+    });
     expect(shape(model, 'User').fields.map((field) => field.key)).toEqual(['name', 'at', 'id']);
     expect(losses).toEqual([{ kind: 'generic', name: 'T' }]);
     expect(model.rootName).toBe('Users');

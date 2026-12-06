@@ -39,16 +39,28 @@ export function nameModel(
     registry.take(candidate);
     return candidate;
   };
-  const shapes = new Map<ObjectShape, { name: string; fields: Field[] }>();
-  for (const shape of model.shapes) shapes.set(shape, { name: free(shape.name), fields: [] });
+  const shapes = new Map<ObjectShape, ObjectShape & { fields: Field[] }>();
+  for (const shape of model.shapes) {
+    const name = free(shape.name);
+    shapes.set(
+      shape,
+      shape.parameters === undefined
+        ? { name, fields: [] }
+        : { name, fields: [], parameters: shape.parameters },
+    );
+  }
   const enums = new Map<EnumType, EnumType>();
   for (const enumeration of model.enums) {
     enums.set(enumeration, { name: free(enumeration.name), values: enumeration.values });
   }
   const copy = (type: TypeRef): TypeRef => {
     switch (type.kind) {
-      case 'object':
-        return { kind: 'object', shape: shapes.get(type.shape) ?? type.shape };
+      case 'object': {
+        const shape = shapes.get(type.shape) ?? type.shape;
+        return type.arguments === undefined
+          ? { kind: 'object', shape }
+          : { kind: 'object', shape, arguments: type.arguments.map(copy) };
+      }
       case 'enum':
         return { kind: 'enum', enumeration: enums.get(type.enumeration) ?? type.enumeration };
       case 'array':

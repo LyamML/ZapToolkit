@@ -10,9 +10,10 @@ import { KotlinEmitter, type KotlinOptions } from './KotlinEmitter';
 import { nameModel, type FieldNames } from './ModelNaming';
 import { PythonEmitter, type PythonOptions } from './PythonEmitter';
 import { TypeInferrer, TypeLimitError, type InferenceOptions } from './TypeInferrer';
-import type { TypeModel } from './TypeModel';
+import type { TypeModel, TypeRef } from './TypeModel';
 import { TypeScriptEmitter, type TypeScriptOptions } from './TypeScriptEmitter';
 import { ZodEmitter, type ZodOptions } from './ZodEmitter';
+import { someType } from './TypeWalk';
 import {
   SOURCE_READ_DEFAULTS,
   SourceReadError,
@@ -191,6 +192,36 @@ export class CodegenError extends ZapError {
   }
 }
 
+/** The targets that write a generic as such (`Page<T>`, spec A10). */
+const GENERIC_TARGETS: ReadonlySet<TargetLanguage> = new Set([
+  'typescript',
+  'java',
+  'kotlin',
+  'csharp',
+]);
+
+/**
+ * The losses of a target with generics: a type parameter is lost only where no generic of
+ * its own holds it (`T` of an outer class used by an inner one).
+ */
+function keptParameters(read: ReadModel): readonly ReadLoss[] {
+  const unbound = new Set<string>();
+  const visit = (type: TypeRef): void => {
+    someType(type, (inner) => {
+      if (
+        inner.kind === 'unknown' &&
+        inner.reason?.kind === 'parameter' &&
+        inner.reason.bound !== true
+      ) {
+        unbound.add(inner.reason.name);
+      }
+      return false;
+    });
+  };
+  for (const shape of read.model.shapes) for (const field of shape.fields) visit(field.type);
+  return read.losses.filter((loss) => loss.kind !== 'generic' || unbound.has(loss.name));
+}
+
 /** A model with what reading the code said about it. */
 interface ReadModel {
   readonly model: TypeModel;
@@ -260,7 +291,7 @@ export class TypeConverter {
     return {
       files,
       types: model.shapes.length + (model.root.kind === 'object' ? 0 : 1),
-      losses: read.losses,
+      losses: GENERIC_TARGETS.has(request.target) ? keptParameters(read) : read.losses,
       ...(read.counts === undefined ? {} : { counts: read.counts }),
       typeNames: model.shapes.map((shape) => shape.name),
     };

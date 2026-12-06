@@ -25,11 +25,14 @@ export function splitNull(type: TypeRef): NullableType {
   };
 }
 
-/** The shapes a type refers to directly, through arrays, dictionaries and unions. */
+/**
+ * The shapes a type refers to directly, through arrays, dictionaries, unions and the
+ * arguments of a generic.
+ */
 export function shapesIn(type: TypeRef): ObjectShape[] {
   switch (type.kind) {
     case 'object':
-      return [type.shape];
+      return [type.shape, ...(type.arguments ?? []).flatMap(shapesIn)];
     case 'array':
       return shapesIn(type.item);
     case 'map':
@@ -82,9 +85,25 @@ export function someType(type: TypeRef, test: (type: TypeRef) => boolean): boole
       return someType(type.value, test);
     case 'union':
       return type.members.some((member) => someType(member, test));
+    case 'object':
+      return (type.arguments ?? []).some((argument) => someType(argument, test));
     default:
       return false;
   }
+}
+
+/** `<T, U>` after the name of a generic shape; nothing for any other. */
+export function parameterList(shape: ObjectShape): string {
+  const parameters = shape.parameters ?? [];
+  return parameters.length === 0 ? '' : `<${parameters.join(', ')}>`;
+}
+
+/** `<User, number>` after the name of a generic in use, each type written by `text`. */
+export function argumentList(
+  given: readonly TypeRef[] | undefined,
+  text: (type: TypeRef) => string,
+): string {
+  return given === undefined || given.length === 0 ? '' : `<${given.map(text).join(', ')}>`;
 }
 
 /**

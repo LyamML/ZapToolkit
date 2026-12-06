@@ -61,10 +61,10 @@ function reasonNote(reason: UnknownReason): string | undefined {
  * same English sentence, never a piece of the data, at most a name of the code read
  * cleaned to an identifier (spec § 5, D-055 § 2).
  */
-export function typeNote(type: TypeRef): string | undefined {
+export function typeNote(type: TypeRef, generics = false): string | undefined {
   const unknown = unknownInside(type);
   if (unknown?.kind === 'unknown' && unknown.reason !== undefined) {
-    return reasonNote(unknown.reason);
+    return noteOf(unknown.reason, generics);
   }
   if (unknown !== undefined) {
     return 'No value in the sample to tell this type from.';
@@ -79,11 +79,18 @@ export function typeNote(type: TypeRef): string | undefined {
  * The note of a type a reader of code could not tell, and nothing for a type of the data:
  * for the languages that write no note on a sample (TypeScript, as the JSON workshop does).
  */
-export function readerNote(type: TypeRef): string | undefined {
+export function readerNote(type: TypeRef, generics = false): string | undefined {
   const unknown = unknownInside(type);
   return unknown?.kind === 'unknown' && unknown.reason !== undefined
-    ? reasonNote(unknown.reason)
+    ? noteOf(unknown.reason, generics)
     : undefined;
+}
+
+/** No note for a parameter of its own shape when the language writes generics. */
+function noteOf(reason: UnknownReason, generics: boolean): string | undefined {
+  return generics && reason.kind === 'parameter' && reason.bound === true
+    ? undefined
+    : reasonNote(reason);
 }
 
 /** An integer past 64 bits somewhere in the type: some libraries cannot read it as such. */

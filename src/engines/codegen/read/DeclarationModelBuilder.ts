@@ -15,6 +15,56 @@ interface OpenShape extends ObjectShape {
   readonly fields: Field[];
 }
 
+/** The types given to the parameters of a class, by parameter name. */
+type Bindings = ReadonlyMap<string, TypeExpr>;
+
+const ANY: TypeRef = { kind: 'unknown', reason: { kind: 'any' } };
+
+/**
+ * The parameters of a parent bound to the arguments the child gives it, themselves written
+ * with the child's own bindings (`class A<T> extends B<List<T>>`, `C extends A<String>`).
+ */
+function bind(
+  parameters: readonly string[],
+  given: readonly TypeExpr[],
+  outer: Bindings,
+): Bindings {
+  const bindings = new Map<string, TypeExpr>();
+  parameters.forEach((parameter, index) => {
+    const argument = given[index];
+    if (argument !== undefined) bindings.set(parameter, substitute(argument, outer));
+  });
+  return bindings;
+}
+
+/** A type with each bound parameter replaced by its argument. */
+function substitute(expression: TypeExpr, bindings: Bindings): TypeExpr {
+  if (bindings.size === 0) return expression;
+  switch (expression.kind) {
+    case 'type': {
+      const { type } = expression;
+      if (type.kind !== 'unknown' || type.reason?.kind !== 'parameter') return expression;
+      return bindings.get(type.reason.name) ?? expression;
+    }
+    case 'named':
+      return expression.arguments === undefined
+        ? expression
+        : {
+            ...expression,
+            arguments: expression.arguments.map((item) => substitute(item, bindings)),
+          };
+    case 'array':
+      return { kind: 'array', item: substitute(expression.item, bindings) };
+    case 'map':
+      return { kind: 'map', value: substitute(expression.value, bindings) };
+    case 'union':
+      return {
+        kind: 'union',
+        members: expression.members.map((item) => substitute(item, bindings)),
+      };
+  }
+}
+
 /** An alias met again while it is being resolved (`type A = B; type B = A`). */
 const UNSUPPORTED: TypeRef = { kind: 'unknown', reason: { kind: 'unsupported' } };
 
@@ -53,7 +103,12 @@ export class DeclarationModelBuilder {
           if (order.length > this.limits.maxClasses) {
             throw new SourceReadError('too-many-classes', { count: order.length });
           }
-          this.shapes.set(declaration, { name: declaration.name, fields: [] });
+          this.shapes.set(
+            declaration,
+            declaration.parameters === undefined || declaration.parameters.length === 0
+              ? { name: declaration.name, fields: [] }
+              : { name: declaration.name, fields: [], parameters: declaration.parameters },
+          );
           break;
         case 'enum': {
           if (this.enums.has(declaration.name)) break;
@@ -86,24 +141,36 @@ export class DeclarationModelBuilder {
     return shape;
   }
 
-  /** The fields of the class and of the classes it extends, those first; a key once. */
+  /**
+   * The fields of the class and of the classes it extends, those first; a key once. The
+   * parameters of a generic parent are replaced by the arguments it is given
+   * (`extends Base<String>`).
+   */
   private fill(declaration: ClassDeclaration): void {
-    const chain: ClassDeclaration[] = [];
+    const byKey = new Map<string, FieldDeclaration>();
     const met = new Set<ClassDeclaration>();
     // Each class after the classes it extends; at most one level per class (500).
-    const visit = (current: ClassDeclaration): void => {
+    const visit = (current: ClassDeclaration, bindings: Bindings): void => {
       if (met.has(current)) return;
       met.add(current);
-      for (const parent of this.parentsOf(current)) visit(parent);
-      chain.push(current);
+      for (const parent of current.parents ?? []) {
+        const found = this.classes.get(parent.name);
+        if (found === undefined) {
+          this.losses.add({ kind: 'unknown-type', name: parent.name });
+          continue;
+        }
+        visit(found, bind(found.parameters ?? [], parent.arguments ?? [], bindings));
+      }
       // A class others extend is no main type either.
       if (current !== declaration) this.used.add(this.shapeOf(current));
+      for (const field of current.fields) {
+        byKey.set(
+          field.key,
+          bindings.size === 0 ? field : { ...field, type: substitute(field.type, bindings) },
+        );
+      }
     };
-    visit(declaration);
-    const byKey = new Map<string, FieldDeclaration>();
-    for (const current of chain) {
-      for (const field of current.fields) byKey.set(field.key, field);
-    }
+    visit(declaration, new Map());
     const shape = this.shapeOf(declaration);
     for (const field of byKey.values()) {
       this.fields += 1;
@@ -119,21 +186,18 @@ export class DeclarationModelBuilder {
     }
   }
 
-  private parentsOf(declaration: ClassDeclaration): ClassDeclaration[] {
-    const parents: ClassDeclaration[] = [];
-    for (const name of declaration.parents ?? []) {
-      const parent = this.classes.get(name);
-      if (parent === undefined) this.losses.add({ kind: 'unknown-type', name });
-      else parents.push(parent);
-    }
-    return parents;
-  }
-
   private resolve(expression: TypeExpr, depth: number, owner?: ObjectShape): TypeRef {
     if (depth > this.limits.maxDepth) throw new SourceReadError('too-deep');
     switch (expression.kind) {
-      case 'type':
-        return expression.type;
+      case 'type': {
+        const { type } = expression;
+        // A parameter of the class that holds the field: a target with generics keeps it.
+        const parameter = type.kind === 'unknown' ? type.reason : undefined;
+        return parameter?.kind === 'parameter' &&
+          owner?.parameters?.includes(parameter.name) === true
+          ? { kind: 'unknown', reason: { ...parameter, bound: true } }
+          : type;
+      }
       case 'array':
         return { kind: 'array', item: this.resolve(expression.item, depth + 1, owner) };
       case 'map':
@@ -141,16 +205,29 @@ export class DeclarationModelBuilder {
       case 'union':
         return union(expression.members.map((member) => this.resolve(member, depth + 1, owner)));
       case 'named':
-        return this.named(expression.name, depth, owner);
+        return this.named(expression, depth, owner);
     }
   }
 
-  private named(name: string, depth: number, owner?: ObjectShape): TypeRef {
+  private named(
+    expression: Extract<TypeExpr, { kind: 'named' }>,
+    depth: number,
+    owner?: ObjectShape,
+  ): TypeRef {
+    const { name } = expression;
     const declaration = this.classes.get(name);
     if (declaration !== undefined) {
       const shape = this.shapeOf(declaration);
       if (shape !== owner) this.used.add(shape);
-      return { kind: 'object', shape };
+      const parameters = shape.parameters ?? [];
+      if (parameters.length === 0) return { kind: 'object', shape };
+      // `Page` without arguments: each parameter is an unknown type.
+      const given = expression.arguments ?? [];
+      const types = parameters.map((_, index) => {
+        const argument = given[index];
+        return argument === undefined ? ANY : this.resolve(argument, depth + 1, owner);
+      });
+      return { kind: 'object', shape, arguments: types };
     }
     const enumeration = this.enums.get(name);
     if (enumeration !== undefined) {
@@ -208,7 +285,8 @@ export function union(members: readonly TypeRef[]): TypeRef {
 function identity(type: TypeRef): unknown {
   switch (type.kind) {
     case 'object':
-      return type.shape;
+      // `Page<User> | Page<Order>` are two members.
+      return type.arguments === undefined ? type.shape : type;
     case 'enum':
       return type.enumeration;
     case 'string':

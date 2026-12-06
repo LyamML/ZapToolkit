@@ -2,9 +2,15 @@ import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { enumMembers } from './EnumNaming';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import {
+  boundParameter,
+  type EnumType,
+  type ObjectShape,
+  type TypeModel,
+  type TypeRef,
+} from './TypeModel';
 import { hasBigInteger, joinNotes, typeNote } from './TypeNotes';
-import { someType, splitNull } from './TypeWalk';
+import { argumentList, parameterList, someType, splitNull } from './TypeWalk';
 
 /** Kotlin options (spec 2.7). */
 export interface KotlinOptions {
@@ -117,7 +123,7 @@ class KotlinWriter {
   dataClass(shape: ObjectShape): string {
     const annotations = this.classAnnotations();
     if (shape.fields.length === 0) {
-      return `${annotations}class ${shape.name}\n`;
+      return `${annotations}class ${shape.name}${parameterList(shape)}\n`;
     }
     const namer = new MemberNamer('camel', RESERVED_MEMBERS.kotlin);
     const keyword = this.options.mutable ? 'var' : 'val';
@@ -134,10 +140,10 @@ class KotlinWriter {
           : undefined;
       const decimalNote =
         library === 'kotlinx' && hasDecimal(field.type) ? DECIMAL_NOTE : undefined;
-      const note = joinNotes(typeNote(field.type), bigNote, decimalNote);
+      const note = joinNotes(typeNote(field.type, true), bigNote, decimalNote);
       return `${INDENT}${this.nameAnnotation(field.key, name)}${keyword} ${name}: ${text}${fallback},${note === undefined ? '' : ` // ${note}`}`;
     });
-    return `${annotations}data class ${shape.name}(\n${properties.join('\n')}\n)\n`;
+    return `${annotations}data class ${shape.name}${parameterList(shape)}(\n${properties.join('\n')}\n)\n`;
   }
 
   /** An enum class: upper-case constants, each JSON value kept by the library's annotation. */
@@ -214,7 +220,7 @@ class KotlinWriter {
       case 'boolean':
         return 'Boolean';
       case 'object':
-        return type.shape.name;
+        return `${type.shape.name}${argumentList(type.arguments, (item) => this.itemText(item))}`;
       case 'enum':
         return type.enumeration.name;
       case 'array':
@@ -222,7 +228,7 @@ class KotlinWriter {
       case 'map':
         return `Map<String, ${this.itemText(type.value)}>`;
       default:
-        return this.looseType();
+        return boundParameter(type) ?? this.looseType();
     }
   }
 

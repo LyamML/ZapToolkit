@@ -23,8 +23,11 @@ export type UnknownReason =
   | { readonly kind: 'any' }
   /** A type the input names but does not declare (`Address` not pasted, spec A9). */
   | { readonly kind: 'missing'; readonly name: string }
-  /** A type parameter of a generic declaration (`T` of `Page<T>`, spec A10). */
-  | { readonly kind: 'parameter'; readonly name: string }
+  /**
+   * A type parameter of a generic declaration (`T` of `Page<T>`, spec A10). `bound` when the
+   * shape that holds the field declares it: a language with generics writes it as is.
+   */
+  | { readonly kind: 'parameter'; readonly name: string; readonly bound?: true }
   /** A type Zap does not read: computed types, functions, intersections (spec A11). */
   | { readonly kind: 'unsupported' };
 
@@ -50,7 +53,15 @@ export type TypeRef =
   | { readonly kind: 'array'; readonly item: TypeRef }
   /** An object whose keys are data (ids, dates): a dictionary of one type of value. */
   | { readonly kind: 'map'; readonly value: TypeRef }
-  | { readonly kind: 'object'; readonly shape: ObjectShape }
+  /**
+   * `arguments`: the types given to a generic shape (`Page<User>`), one per parameter, in
+   * their order. Only a reader of code gives them.
+   */
+  | {
+      readonly kind: 'object';
+      readonly shape: ObjectShape;
+      readonly arguments?: readonly TypeRef[];
+    }
   | { readonly kind: 'enum'; readonly enumeration: EnumType }
   /**
    * Two or more different types, never nested; `null` comes last. `declared` when the code
@@ -76,9 +87,21 @@ export interface Field {
  * build shapes that refer to themselves, or to each other: emitters never walk into a
  * shape they are already writing, and refer to shapes by name.
  */
+/** The name of a type parameter its shape declares (`T` of `Page<T>`), if the type is one. */
+export function boundParameter(type: TypeRef): string | undefined {
+  return type.kind === 'unknown' && type.reason?.kind === 'parameter' && type.reason.bound === true
+    ? type.reason.name
+    : undefined;
+}
+
 export interface ObjectShape {
   readonly name: string;
   readonly fields: readonly Field[];
+  /**
+   * The type parameters of a generic declaration read from code (`T` of `Page<T>`, spec
+   * A10); its fields name them as unknown types of reason `parameter`.
+   */
+  readonly parameters?: readonly string[];
 }
 
 export interface TypeModel {

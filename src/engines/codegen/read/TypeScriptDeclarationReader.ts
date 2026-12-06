@@ -12,6 +12,7 @@ import {
   type DeclarationKind,
   type DeclarationReader,
   type FieldDeclaration,
+  type ParentDeclaration,
   type SourceRead,
   type SourceReadLimits,
   type SourceReadOptions,
@@ -154,18 +155,18 @@ class TypeScriptReading {
       return;
     }
     const name = clipped(this.source(definition));
-    const scope = this.parameters(node);
+    const parameters = this.parameters(node);
+    const scope = new Set(parameters);
     switch (node.name) {
       case 'InterfaceDeclaration': {
         this.counts.interface += 1;
         const body = node.getChild('ObjectType');
-        const parents = node.getChildren('TypeName').map((parent) => this.lastName(parent));
-        this.objectType(name, body, scope, parents);
+        this.objectType(name, body, scope, this.interfaceParents(node, scope), parameters);
         break;
       }
       case 'ClassDeclaration':
         this.counts.class += 1;
-        this.classDeclaration(node, name, scope);
+        this.classDeclaration(node, name, scope, parameters);
         break;
       case 'EnumDeclaration':
         this.counts.enum += 1;
@@ -173,24 +174,57 @@ class TypeScriptReading {
         break;
       default:
         this.counts.type += 1;
-        this.alias(node, name, scope);
+        this.alias(node, name, scope, parameters);
     }
   }
 
-  /** The names of `<T, U>`: unknown types inside the declaration. */
-  private parameters(node: SyntaxNode): ReadonlySet<string> {
+  /** The names of `<T, U>`, in their order: unknown types inside the declaration. */
+  private parameters(node: SyntaxNode): string[] {
     const list = node.getChild('TypeParamList');
-    return new Set(list?.getChildren('TypeDefinition').map((item) => this.source(item)) ?? []);
+    return list?.getChildren('TypeDefinition').map((item) => this.source(item)) ?? [];
   }
 
-  private alias(node: SyntaxNode, name: string, scope: ReadonlySet<string>): void {
+  /** `extends Base<string>, NS.Other`: each parent, by its last name, with its arguments. */
+  private interfaceParents(node: SyntaxNode, scope: ReadonlySet<string>): ParentDeclaration[] {
+    const parents: ParentDeclaration[] = [];
+    for (let next = node.getChild('extends')?.nextSibling ?? null; next !== null;) {
+      if (next.name === 'ObjectType') break;
+      if (next.name === 'TypeName' || next.name === 'IndexedType') {
+        parents.push({ name: this.lastName(next) });
+      } else if (next.name === 'ParameterizedType') {
+        const list = next.getChild('TypeArgList');
+        parents.push({ name: this.lastName(next), arguments: this.typeArguments(list, scope) });
+      } else if (next.name !== ',') {
+        this.losses.add({ kind: 'unsupported', name: this.excerpt(next) });
+      }
+      next = next.nextSibling;
+    }
+    return parents;
+  }
+
+  /** The types of `<User, number>`. */
+  private typeArguments(
+    list: SyntaxNode | null,
+    scope: ReadonlySet<string>,
+    depth = 0,
+  ): TypeExpr[] {
+    if (list === null) return [];
+    return this.members(list).map((child) => this.typeOf(child, depth + 1, scope, 'Item'));
+  }
+
+  private alias(
+    node: SyntaxNode,
+    name: string,
+    scope: ReadonlySet<string>,
+    parameters: readonly string[],
+  ): void {
     const value = this.typeNodeAfter(node.getChild('Equals'));
     if (value === undefined) {
       this.unreadable(firstError(node) ?? node.from);
       return;
     }
     if (value.name === 'ObjectType' && !this.isDictionary(value)) {
-      this.objectType(name, value, scope, []);
+      this.objectType(name, value, scope, [], parameters);
       return;
     }
     const values = this.literalStrings(value.name === 'UnionType' ? this.members(value) : []);
@@ -213,17 +247,14 @@ class TypeScriptReading {
     name: string,
     body: SyntaxNode | null,
     scope: ReadonlySet<string>,
-    parents: readonly string[],
+    parents: readonly ParentDeclaration[],
+    parameters: readonly string[],
     depth = 0,
   ): void {
     if (depth > this.limits.maxDepth) throw new SourceReadError('too-deep');
     this.objects += 1;
     const fields: FieldDeclaration[] = [];
-    this.declarations.push(
-      parents.length === 0
-        ? { kind: 'class', name, fields }
-        : { kind: 'class', name, parents, fields },
-    );
+    this.declarations.push(classOf(name, fields, parents, parameters));
     for (const member of body === null ? [] : children(body)) {
       switch (member.name) {
         case 'PropertyType':
@@ -246,17 +277,26 @@ class TypeScriptReading {
     }
   }
 
-  private classDeclaration(node: SyntaxNode, name: string, scope: ReadonlySet<string>): void {
+  private classDeclaration(
+    node: SyntaxNode,
+    name: string,
+    scope: ReadonlySet<string>,
+    parameters: readonly string[],
+  ): void {
     this.objects += 1;
     const fields: FieldDeclaration[] = [];
-    const parentNode = node.getChild('extends')?.nextSibling;
-    const parent =
-      parentNode === undefined || parentNode === null ? undefined : this.lastName(parentNode);
-    this.declarations.push(
-      parent === undefined
-        ? { kind: 'class', name, fields }
-        : { kind: 'class', name, parents: [parent], fields },
-    );
+    const parentNode = node.getChild('extends')?.nextSibling ?? null;
+    const parents: ParentDeclaration[] = [];
+    if (parentNode !== null) {
+      // `extends Base<T>`: the arguments follow the name.
+      const list = parentNode.nextSibling?.name === 'TypeArgList' ? parentNode.nextSibling : null;
+      parents.push(
+        list === null
+          ? { name: this.lastName(parentNode) }
+          : { name: this.lastName(parentNode), arguments: this.typeArguments(list, scope) },
+      );
+    }
+    this.declarations.push(classOf(name, fields, parents, parameters));
     for (const member of children(node.getChild('ClassBody') ?? node)) {
       if (member.name === 'PropertyDeclaration') {
         // A static or `#private` field is not written by `JSON.stringify`.
@@ -445,8 +485,11 @@ class TypeScriptReading {
     if (MAPS.has(name)) return { kind: 'map', value: argument(1) };
     if (SAME.has(name)) return argument(0);
     if (this.taken.has(name)) {
-      // A generic declared in the input: its parameters are unknown types (spec A10).
-      return { kind: 'named', name };
+      // A generic declared in the input, with the types given to its parameters (spec A10).
+      const given = typeArguments.map((_, index) => argument(index));
+      return given.length === 0
+        ? { kind: 'named', name }
+        : { kind: 'named', name, arguments: given };
     }
     this.losses.add({ kind: 'unsupported', name: this.excerpt(node) });
     return UNSUPPORTED;
@@ -470,7 +513,7 @@ class TypeScriptReading {
       };
     }
     const name = this.freeName(pascalCase(hint, 'Item'));
-    this.objectType(name, node, scope, [], depth + 1);
+    this.objectType(name, node, scope, [], [], depth + 1);
     return { kind: 'named', name };
   }
 
@@ -504,4 +547,20 @@ class TypeScriptReading {
       .trim();
     return text.length > 40 ? `${text.slice(0, 39)}…` : text;
   }
+}
+
+/** A class or an interface, its parents and parameters only when it has some. */
+function classOf(
+  name: string,
+  fields: FieldDeclaration[],
+  parents: readonly ParentDeclaration[],
+  parameters: readonly string[],
+): Declaration {
+  return {
+    kind: 'class',
+    name,
+    ...(parents.length === 0 ? {} : { parents }),
+    ...(parameters.length === 0 ? {} : { parameters }),
+    fields,
+  };
 }

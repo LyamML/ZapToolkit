@@ -12,7 +12,9 @@ import {
   TypeConverter,
   type ConvertRequest,
   type TargetChoice,
+  type TargetLanguage,
 } from './TypeConverter';
+import type { ReadLoss } from './read/Declarations';
 
 const EXAMPLE = '{"project": "Zap", "released_on": "2026-12-05", "author": {"name": "L"}}';
 
@@ -215,6 +217,32 @@ describe('TypeConverter, from code (lot 2)', () => {
       expect(conversion.files[0]?.content.length).toBeGreaterThan(0);
       expect(conversion.counts).toEqual({ class: 1, record: 1, interface: 0, type: 0, enum: 1 });
     }
+  });
+
+  it('says a type parameter lost only where the target has no generics (spec A10)', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'java' });
+    const text =
+      'class Users { Page<User> page; }\nclass Page<T> { List<T> items; }\nclass User { String name; }';
+    const lossesFor = (target: TargetLanguage): readonly ReadLoss[] =>
+      converter.convert({
+        ...request({ target, options: defaultOptions(target) } as TargetChoice, text),
+        source: 'java',
+      }).losses;
+    for (const target of ['typescript', 'kotlin', 'csharp'] as const) {
+      expect(lossesFor(target), target).toEqual([]);
+    }
+    for (const target of ['python', 'go', 'zod', 'json-schema'] as const) {
+      expect(lossesFor(target), target).toEqual([{ kind: 'generic', name: 'T' }]);
+    }
+    // `T` of the outer class, used by an inner one: no generic of its own to keep it.
+    const inner = 'class Box<T> { Item item; class Item { T value; } }';
+    const kept = converter.convert({
+      ...request({ target: 'typescript', options: defaultOptions('typescript') }, inner),
+      source: 'java',
+    });
+    expect(kept.losses).toEqual([{ kind: 'generic', name: 'T' }]);
+    expect(kept.files[0]?.content).toContain('value: unknown;');
   });
 
   it('names the types for the target: Node is the DOM’s in TypeScript', async () => {

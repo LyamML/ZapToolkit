@@ -2,9 +2,15 @@ import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { enumMembers } from './EnumNaming';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
-import type { EnumType, ObjectShape, TypeModel, TypeRef } from './TypeModel';
+import {
+  boundParameter,
+  type EnumType,
+  type ObjectShape,
+  type TypeModel,
+  type TypeRef,
+} from './TypeModel';
 import { hasBigInteger, joinNotes, typeNote } from './TypeNotes';
-import { splitNull } from './TypeWalk';
+import { argumentList, parameterList, splitNull } from './TypeWalk';
 
 /** C# options (spec 2.7). */
 export interface CSharpOptions {
@@ -160,7 +166,11 @@ class CSharpFile {
   }
 
   type(shape: ObjectShape): string {
-    const namer = new MemberNamer('pascal', RESERVED_MEMBERS.csharp, [shape.name]);
+    // A member is named neither like its type nor like one of its type parameters.
+    const namer = new MemberNamer('pascal', RESERVED_MEMBERS.csharp, [
+      shape.name,
+      ...(shape.parameters ?? []),
+    ]);
     const properties = shape.fields.map((field) => {
       const name = namer.name(field.key);
       const { type, nullable } = splitNull(field.type);
@@ -173,7 +183,7 @@ class CSharpFile {
         this.options.serializer === 'system-text-json' && hasBigInteger(field.type)
           ? BIG_NOTE
           : undefined;
-      const note = joinNotes(typeNote(field.type), bigNote);
+      const note = joinNotes(typeNote(field.type, true), bigNote);
       const lines: string[] = [];
       const attribute = this.nameAttribute(field.key, name);
       if (attribute !== undefined) lines.push(`${INDENT}${attribute}`);
@@ -183,7 +193,7 @@ class CSharpFile {
       return lines.join('\n');
     });
     const body = properties.length > 0 ? `${properties.join('\n\n')}\n` : '';
-    return `public ${this.options.kind} ${shape.name}\n{\n${body}}\n`;
+    return `public ${this.options.kind} ${shape.name}${parameterList(shape)}\n{\n${body}}\n`;
   }
 
   private nameAttribute(key: string, name: string): string | undefined {
@@ -224,7 +234,7 @@ class CSharpFile {
       case 'boolean':
         return 'bool';
       case 'object':
-        return type.shape.name;
+        return `${type.shape.name}${argumentList(type.arguments, (item) => this.itemText(item))}`;
       case 'enum':
         return type.enumeration.name;
       case 'array':
@@ -234,7 +244,7 @@ class CSharpFile {
         this.usings.add('System.Collections.Generic');
         return `Dictionary<string, ${this.itemText(type.value)}>`;
       default:
-        return 'object';
+        return boundParameter(type) ?? 'object';
     }
   }
 

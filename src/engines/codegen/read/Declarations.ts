@@ -9,7 +9,8 @@ import type { TypeModel, TypeRef } from '../TypeModel';
 export type TypeExpr =
   /** Already known: a primitive, a date, an unknown type with its reason. */
   | { readonly kind: 'type'; readonly type: TypeRef }
-  | { readonly kind: 'named'; readonly name: string }
+  /** `arguments`: those of a generic (`Page<User>`), in the order of its parameters. */
+  | { readonly kind: 'named'; readonly name: string; readonly arguments?: readonly TypeExpr[] }
   | { readonly kind: 'array'; readonly item: TypeExpr }
   | { readonly kind: 'map'; readonly value: TypeExpr }
   /** `null` is a member like any other (`{ kind: 'type', type: { kind: 'null' } }`). */
@@ -24,13 +25,24 @@ export interface FieldDeclaration {
   readonly optional: boolean;
 }
 
+/** A class extended, by name, with the types given to its parameters. */
+export interface ParentDeclaration {
+  readonly name: string;
+  readonly arguments?: readonly TypeExpr[];
+}
+
 /** What a reader found: classes and interfaces, enumerations, and aliases of a type. */
 export type Declaration =
   | {
       readonly kind: 'class';
       readonly name: string;
-      /** The classes it extends, by name: their fields come first (inheritance flattened). */
-      readonly parents?: readonly string[];
+      /**
+       * The classes it extends, with their arguments (`extends Base<String>`): their fields
+       * come first (inheritance flattened), parameters replaced by the arguments.
+       */
+      readonly parents?: readonly ParentDeclaration[];
+      /** Its type parameters (`T` of `Page<T>`), in their order. */
+      readonly parameters?: readonly string[];
       readonly fields: readonly FieldDeclaration[];
     }
   | { readonly kind: 'enum'; readonly name: string; readonly values: readonly string[] }

@@ -82,9 +82,14 @@ describe('ExampleEmitter', () => {
         '      "flag": 0',
         '    }',
         '  ],',
-        '  "note": null,',
+        '  "note": "text",',
         '  "parent": null,',
-        '  "address": null',
+        '  "address": null,',
+        '  "left": {',
+        '    "right": {',
+        '      "left": null',
+        '    }',
+        '  }',
         '}',
         '',
       ].join('\n'),
@@ -95,15 +100,14 @@ describe('ExampleEmitter', () => {
     expect(example(orderModel())).toBe(example(orderModel()));
   });
 
-  it('leaves optional fields out, indents with tabs and writes no list item when asked', () => {
+  it('indents with tabs and writes no list item when asked', () => {
     const text = example(orderModel(), { optionalFields: 'omit', indent: 'tab', arrayItems: 0 });
     expect(text).toContain('\t"lines": [],');
-    expect(text).toContain('\t"note": null,');
-    expect(text).not.toContain('"left"');
-    expect(text).toContain('\t"address": null\n}');
+    expect(text).toContain('\t"note": "text",');
+    expect(text).toContain('\t"left": {\n\t\t"right": {\n\t\t\t"left": null');
   });
 
-  it('writes null only where the type allows it, and leaves out only what may be missing', () => {
+  it('gives every field a value, `null` only to a field that may be missing and null', () => {
     const holder = openShape('Holder');
     holder.fields.push(
       field('missing', STRING, { optional: true }),
@@ -111,8 +115,11 @@ describe('ExampleEmitter', () => {
       field('empty', nullable(STRING)),
     );
     const model: TypeModel = { root: object(holder), shapes: [holder], enums: [], rootName: 'H' };
-    expect(JSON.parse(example(model))).toEqual({ either: null, empty: null });
-    expect(JSON.parse(example(model, { optionalFields: 'omit' }))).toEqual({ empty: null });
+    expect(JSON.parse(example(model))).toEqual({ missing: 'text', either: null, empty: 'text' });
+    expect(JSON.parse(example(model, { optionalFields: 'omit' }))).toEqual({
+      missing: 'text',
+      empty: 'text',
+    });
   });
 
   it('writes up to five items, and four spaces', () => {
@@ -158,7 +165,7 @@ describe('ExampleEmitter', () => {
     );
     expect(text).toContain('  "scores": {\n    "key": 0,\n    "key2": 0\n  },');
     expect(text).toContain('  "either": "text",');
-    expect(text).toContain('  "maybe": null,');
+    expect(text).toContain('  "maybe": "text",');
     expect(text).toContain('  "anything": null,');
     expect(text).toContain('  "nothing": null');
     expect(

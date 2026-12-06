@@ -107,7 +107,7 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
       "unitPrice": 19.9
     }
   ],
-  "note": null
+  "note": "text"
 }
 `);
   });
@@ -317,13 +317,57 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
     expect(shape(model, 'A').fields.map((f) => f.key)).toEqual(['b', 'a']);
   });
 
-  it('writes a type parameter as unknown, and says it (spec A10)', () => {
-    const { model, losses } = read('class Page<T extends Base> { List<T> items; int total; }');
+  it('reads a generic with its parameters, and the types given to them (spec A10)', () => {
+    const { model, losses } = read(
+      [
+        'class Users { Page<User> page; Page<List<Integer>> counts; Page raw; }',
+        'class Page<T extends Base> { List<T> items; int total; }',
+        'class User { String name; }',
+      ].join('\n'),
+    );
+    const page = shape(model, 'Page');
+    expect(page.parameters).toEqual(['T']);
     expect(fieldType(model, 'Page', 'items')).toEqual({
       kind: 'array',
-      item: { kind: 'unknown', reason: { kind: 'parameter', name: 'T' } },
+      item: { kind: 'unknown', reason: { kind: 'parameter', name: 'T', bound: true } },
+    });
+    expect(fieldType(model, 'Users', 'page')).toEqual({
+      kind: 'object',
+      shape: page,
+      arguments: [{ kind: 'object', shape: shape(model, 'User') }],
+    });
+    expect(fieldType(model, 'Users', 'counts')).toEqual({
+      kind: 'object',
+      shape: page,
+      arguments: [{ kind: 'array', item: { kind: 'integer' } }],
+    });
+    // A generic without its arguments: each one unknown.
+    expect(fieldType(model, 'Users', 'raw')).toEqual({
+      kind: 'object',
+      shape: page,
+      arguments: [{ kind: 'unknown', reason: { kind: 'any' } }],
     });
     expect(losses).toEqual([{ kind: 'generic', name: 'T' }]);
+  });
+
+  it('gives the fields of a generic parent the types its child gives it', () => {
+    const { model } = read(
+      [
+        'class Base<K, V> { K id; List<V> values; }',
+        'class Mid<V> extends Base<Long, V> { V first; }',
+        'class Leaf extends Mid<String> { int n; }',
+      ].join('\n'),
+    );
+    expect(shape(model, 'Leaf').fields.map((item) => [item.key, item.type])).toEqual([
+      ['id', { kind: 'integer', range: 'int64' }],
+      ['values', { kind: 'array', item: { kind: 'string' } }],
+      ['first', { kind: 'string' }],
+      ['n', { kind: 'integer' }],
+    ]);
+    expect(fieldType(model, 'Mid', 'values')).toEqual({
+      kind: 'array',
+      item: { kind: 'unknown', reason: { kind: 'parameter', name: 'V', bound: true } },
+    });
   });
 
   it('reads `>>` closing two generics', () => {
