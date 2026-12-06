@@ -89,6 +89,17 @@ export const catalog = new Catalog([
         'pdf-inspector pdf-remove-metadata pdf-structure pdf-page-counter pdf-page-dimensions pdf-version pdf-fonts pdf-attachments pdf-color-space',
       ),
       tool(
+        'pdf-editor',
+        { en: 'Edit a PDF', fr: 'Éditer un PDF' },
+        {
+          en: 'Replace a text, sign, fill in, annotate.',
+          fr: 'Remplacer un texte, signer, remplir, annoter.',
+        },
+        'pen',
+        'pdf-editor pdf-edit pdf-edit-text pdf-sign pdf-fill-form pdf-flatten pdf-annotate pdf-add-text pdf-add-image pdf-whiteout',
+        '/pdf/edit',
+      ),
+      tool(
         'printable-document',
         { en: 'Printable document', fr: 'Document imprimable' },
         {
@@ -123,16 +134,6 @@ export const catalog = new Catalog([
         'pdf-viewer pdf-presentation',
       ),
       tool(
-        'pdf-flatten',
-        { en: 'Flatten a PDF form', fr: 'Aplatir un formulaire PDF' }, // provisional
-        {
-          en: 'Lock filled-in fields into the page.',
-          fr: 'Figer les champs remplis dans la page.',
-        }, // provisional
-        'file',
-        'pdf-flatten',
-      ),
-      tool(
         'pdf-to-text',
         { en: 'PDF to text', fr: 'PDF en texte' }, // provisional
         { en: 'Get the text of every page.', fr: 'Récupérer le texte de chaque page.' }, // provisional
@@ -145,16 +146,6 @@ export const catalog = new Catalog([
         { en: 'Words, characters and reading time.', fr: 'Mots, caractères et temps de lecture.' }, // provisional
         'file',
         'pdf-word-counter',
-      ),
-      tool(
-        'pdf-sign',
-        { en: 'Sign a PDF', fr: 'Signer un PDF' }, // provisional
-        {
-          en: 'Draw or type a signature, then place it.',
-          fr: 'Dessiner ou taper une signature, puis la placer.',
-        }, // provisional
-        'file',
-        'pdf-sign',
       ),
     ],
   },
