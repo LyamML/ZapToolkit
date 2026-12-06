@@ -8,6 +8,7 @@
 
   --zap-font-display: 'Syne', system-ui, sans-serif;
   --zap-font-body: 'Inter', system-ui, sans-serif;
+  --zap-font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
 
   --zap-ink: light-dark(#1c1a14, #f2f1ea);
   --zap-muted: light-dark(#5e5a4e, #a0a3ad);
