@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ExampleSampler, type ExampleOptions } from './ExampleSampler';
+import { EXAMPLE_LIMITS, ExampleSampler, type ExampleOptions } from './ExampleSampler';
 import { sampleOf } from './testSample';
 
 const OPTIONS: ExampleOptions = {
@@ -11,7 +11,7 @@ const OPTIONS: ExampleOptions = {
 };
 
 function example(schema: string, options: Partial<ExampleOptions> = {}): unknown {
-  return JSON.parse(new ExampleSampler({ ...OPTIONS, ...options }).sample(sampleOf(schema)));
+  return JSON.parse(new ExampleSampler({ ...OPTIONS, ...options }).sample(sampleOf(schema)).text);
 }
 
 describe('ExampleSampler', () => {
@@ -108,6 +108,44 @@ describe('ExampleSampler', () => {
     expect(example('{"$ref": "#/missing/0"}')).toBeNull();
   });
 
+  it('cuts a huge example and says so', () => {
+    const sampler = new ExampleSampler(OPTIONS);
+    const long = sampler.sample(sampleOf('{"type": "array", "minItems": 3000000}'));
+    expect(JSON.parse(long.text)).toHaveLength(EXAMPLE_LIMITS.arrayItems);
+    expect(long.truncated).toBe(true);
+
+    const wide = sampleOf(
+      JSON.stringify({
+        type: 'object',
+        required: Array.from({ length: 12 }, (_, n) => `p${String(n)}`),
+        properties: Object.fromEntries(
+          Array.from({ length: 12 }, (_, n) => [`p${String(n)}`, { $ref: '#' }]),
+        ),
+      }),
+    );
+    const start = performance.now();
+    const cut = sampler.sample(wide);
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(cut.truncated).toBe(true);
+    expect(cut.text.length).toBeLessThan(3_000_000);
+
+    expect(sampler.sample(sampleOf('{"type": "string", "minLength": 1000000000}'))).toMatchObject({
+      truncated: true,
+    });
+    expect(sampler.sample(sampleOf('{"type": "string", "minLength": 9}')).truncated).toBe(false);
+  });
+
+  it('writes a long minimum length at once', () => {
+    const start = performance.now();
+    const text = example('{"type": "string", "minLength": 1000}') as string;
+    expect(Array.from(text).length).toBe(1000);
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
+  it('treats a broken escape in a pointer as a missing target', () => {
+    expect(example('{"$ref": "#/%ZZ"}')).toBeNull();
+  });
+
   it('resolves pointers into arrays and escaped names', () => {
     expect(example('{"$ref": "#/$defs/a~1b/0", "$defs": {"a/b": [{"type": "boolean"}]}}')).toBe(
       true,
@@ -134,7 +172,7 @@ describe('ExampleSampler', () => {
   });
 
   it('keeps a __proto__ property as a property', () => {
-    const text = new ExampleSampler(OPTIONS).sample(
+    const { text } = new ExampleSampler(OPTIONS).sample(
       sampleOf(
         '{"type": "object", "required": ["__proto__"], "properties": {"__proto__": {"type": "integer"}}}',
       ),

@@ -14,6 +14,23 @@ export interface ExampleOptions {
 /** Stops recursive schemas (`$ref` to itself). */
 const MAX_DEPTH = 10;
 
+/** How big an example may grow: past this, it is cut and the workshop says so. */
+export const EXAMPLE_LIMITS = {
+  /** Values written in all. */
+  nodes: 10_000,
+  /** Items of one array, whatever `minItems` asks. */
+  arrayItems: 100,
+  /** Characters of one text, whatever `minLength` asks. */
+  textLength: 1_000,
+} as const;
+
+export interface SampledExample {
+  /** JSON text indented by two spaces. */
+  readonly text: string;
+  /** A limit of EXAMPLE_LIMITS cut it: it may not follow the schema. */
+  readonly truncated: boolean;
+}
+
 type Plain = null | boolean | number | string | Plain[] | { [key: string]: Plain };
 
 /** A JSON object without a prototype: a property named `__proto__` stays a property. */
@@ -30,13 +47,18 @@ function object(): Record<string, Plain> {
 export class ExampleSampler {
   constructor(private readonly options: ExampleOptions) {}
 
-  /** The example, as JSON text indented by two spaces. */
-  sample(schema: Sample): string {
-    return JSON.stringify(new Walk(schema, this.options).value(schema, 0), null, 2);
+  sample(schema: Sample): SampledExample {
+    const walk = new Walk(schema, this.options);
+    const value = walk.value(schema, 0);
+    return { text: JSON.stringify(value, null, 2), truncated: walk.truncated };
   }
 }
 
 class Walk {
+  /** Values still allowed (EXAMPLE_LIMITS.nodes). */
+  private budget: number = EXAMPLE_LIMITS.nodes;
+  truncated = false;
+
   constructor(
     private readonly root: Sample,
     private readonly options: ExampleOptions,
@@ -46,6 +68,11 @@ class Walk {
     if (schema.kind !== 'object' || depth > MAX_DEPTH) {
       return null;
     }
+    if (this.budget <= 0) {
+      this.truncated = true;
+      return null;
+    }
+    this.budget -= 1;
     const ref = memberOf(schema, '$ref');
     if (ref?.kind === 'string') {
       const target = ref.value.startsWith('#') ? resolve(this.root, ref.value) : undefined;
@@ -133,7 +160,11 @@ class Walk {
   private array(schema: Sample, depth: number): Plain {
     const min = numberOf(memberOf(schema, 'minItems')) ?? 0;
     const max = numberOf(memberOf(schema, 'maxItems')) ?? Infinity;
-    const count = Math.min(Math.max(min, this.options.arrayItems), max);
+    const wanted = Math.min(Math.max(min, this.options.arrayItems), max);
+    const count = Math.min(wanted, EXAMPLE_LIMITS.arrayItems);
+    if (count < wanted) {
+      this.truncated = true;
+    }
     const items = memberOf(schema, 'items');
     const prefix = memberOf(schema, 'prefixItems') ?? (items?.kind === 'array' ? items : undefined);
     const tuple = prefix?.kind === 'array' ? prefix.items : [];
@@ -165,11 +196,14 @@ class Walk {
     if (fixed !== undefined) {
       return fixed;
     }
-    let text = this.options.words.text;
-    const min = numberOf(memberOf(schema, 'minLength')) ?? 0;
-    while (Array.from(text).length < min) {
-      text += this.options.words.text;
+    const word = this.options.words.text;
+    const wanted = numberOf(memberOf(schema, 'minLength')) ?? 0;
+    const min = Math.min(wanted, EXAMPLE_LIMITS.textLength);
+    if (min < wanted) {
+      this.truncated = true;
     }
+    const letters = Math.max(1, Array.from(word).length);
+    const text = word.repeat(Math.max(1, Math.ceil(min / letters)));
     const max = numberOf(memberOf(schema, 'maxLength'));
     return max === undefined
       ? text
@@ -244,7 +278,7 @@ function resolve(root: Sample, pointer: string): Sample | undefined {
     .replace(/^#\/?/, '')
     .split('/')
     .filter((part) => part !== '')
-    .map((part) => decodeURIComponent(part).replace(/~1/g, '/').replace(/~0/g, '~'));
+    .map((part) => decoded(part).replace(/~1/g, '/').replace(/~0/g, '~'));
   let node: Sample | undefined = root;
   for (const part of parts) {
     node =
@@ -255,6 +289,15 @@ function resolve(root: Sample, pointer: string): Sample | undefined {
           : memberOf(node, part);
   }
   return node;
+}
+
+/** `%ZZ` is not an escape: kept as written, so the pointer finds nothing. */
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 /** A sample turned into a value, objects without a prototype. */

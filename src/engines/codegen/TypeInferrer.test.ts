@@ -123,9 +123,63 @@ describe('TypeInferrer', () => {
     ]);
   });
 
+  it.each([
+    '2026-12-06T10:00Z',
+    '2026-12-06T25:61:00Z',
+    '2026-02-31',
+    '2026-02-29',
+    'a,b@c.de',
+    'éa@example.com',
+    'a@exämple.com',
+    'a..b@example.com',
+    'https://exämple.com',
+    'http://[::1',
+    'https://a b.com',
+  ])('gives no format to %s, which a validator would refuse', (value) => {
+    expect(infer(JSON.stringify(value)).root).toEqual({ kind: 'string' });
+  });
+
+  it('keeps the format of values a validator accepts', () => {
+    expect(infer('"2024-02-29"').root).toEqual({ kind: 'string', format: 'date' });
+    expect(infer('"2026-12-06T23:59:59.5+01:00"').root).toEqual({
+      kind: 'string',
+      format: 'date-time',
+    });
+    expect(infer('"first.last+tag@sub.example.com"').root).toEqual({
+      kind: 'string',
+      format: 'email',
+    });
+    expect(infer('"http://localhost:8080/a/b?c=d&e=%20"').root).toEqual({
+      kind: 'string',
+      format: 'uri',
+    });
+  });
+
   it('drops a format that only some values have', () => {
     const model = infer('["2026-12-05", "tomorrow"]');
     expect(model.root).toEqual({ kind: 'array', item: { kind: 'string' } });
+  });
+
+  it('keeps the root name for the root when an object below wants it too', () => {
+    const model = infer('[{"root": {"a": 1}}]');
+    expect(model.rootName).toBe('Root');
+    expect(model.shapes.map((s) => s.name)).not.toContain('Root');
+    expect(new Set(model.shapes.map((s) => s.name)).size).toBe(model.shapes.length);
+  });
+
+  it('never names a shape like a global type or a keyword', () => {
+    const model = infer('{"error": {"a": 1}, "date": {"b": 1}, "response": {"c": 1}}');
+    const names = model.shapes.map((s) => s.name);
+    expect(names).not.toContain('Error');
+    expect(names).not.toContain('Date');
+    expect(names).not.toContain('Response');
+    expect(names).toHaveLength(4);
+  });
+
+  it('tells names apart without regard to case', () => {
+    const model = infer('{"data": {"a": 1}, "DATA": {"b": 1}}');
+    const names = model.shapes.map((s) => s.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it('shares one shape between objects of the same structure', () => {

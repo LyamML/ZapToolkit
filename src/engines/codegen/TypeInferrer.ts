@@ -1,4 +1,4 @@
-import { itemName, pascalCase } from './NameResolver';
+import { itemName, NameRegistry, pascalCase, RESERVED_NAMES } from './NameResolver';
 import type { Sample } from './Sample';
 import type { Field, ObjectShape, StringFormat, TypeModel, TypeRef } from './TypeModel';
 
@@ -23,16 +23,78 @@ interface ShapeDraft {
   readonly fields: Map<string, { type: Draft; count: number }>;
 }
 
-const FORMATS: readonly (readonly [StringFormat, RegExp])[] = [
-  ['date-time', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/],
-  ['date', /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/],
-  ['email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/],
-  ['uri', /^https?:\/\/[^\s]+$/],
-  ['uuid', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i],
+/*
+ * Formats are guessed strictly: a schema written from a document must accept that same
+ * document, so each check is narrower than a validator's (real calendar dates, seconds
+ * and a time zone, ASCII addresses only).
+ */
+const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function isDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const last = month === 2 && leap ? 29 : (DAYS[month - 1] ?? 0);
+  return day >= 1 && day <= last;
+}
+
+function isDateTime(value: string): boolean {
+  const match =
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  if (match === null) return false;
+  // The offset groups are missing after `Z`.
+  const [hour, minute, second, offsetHour, offsetMinute] = Array.from(
+    match.slice(2),
+    (part: string | undefined) => Number(part ?? 0),
+  );
+  return (
+    isDate(match[1] ?? '') &&
+    (hour ?? 99) <= 23 &&
+    (minute ?? 99) <= 59 &&
+    (second ?? 99) <= 59 &&
+    (offsetHour ?? 99) <= 23 &&
+    (offsetMinute ?? 99) <= 59
+  );
+}
+
+const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
+const HOST = new RegExp(`^${LABEL}(?:[.]${LABEL})*$`);
+
+function isEmail(value: string): boolean {
+  const match = /^([A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*)@(.+)$/.exec(value);
+  const [name, host] = [match?.[1] ?? '', match?.[2] ?? ''];
+  return (
+    name.length >= 1 &&
+    name.length <= 64 &&
+    host.length <= 253 &&
+    host.includes('.') &&
+    HOST.test(host)
+  );
+}
+
+function isUri(value: string): boolean {
+  const match = /^https?:\/\/([^/?#:]+)(?::\d{1,5})?([/?#].*)?$/.exec(value);
+  return (
+    match !== null &&
+    HOST.test(match[1] ?? '') &&
+    /^(?:[/?](?:[A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?$/.test(match[2] ?? '')
+  );
+}
+
+const FORMATS: readonly (readonly [StringFormat, (value: string) => boolean])[] = [
+  ['date-time', isDateTime],
+  ['date', isDate],
+  ['email', isEmail],
+  ['uri', isUri],
+  [
+    'uuid',
+    (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
+  ],
 ];
 
 function formatOf(value: string): StringFormat | undefined {
-  return FORMATS.find(([, pattern]) => pattern.test(value))?.[0];
+  return FORMATS.find(([, check]) => check(value))?.[0];
 }
 
 /**
@@ -42,10 +104,13 @@ function formatOf(value: string): StringFormat | undefined {
  * same structure are one; two different shapes with one name get the parent's name first.
  */
 export class TypeInferrer {
+  /** @param reserved names of the target language a shape must not take. */
+  constructor(private readonly reserved: ReadonlySet<string> = RESERVED_NAMES.typescript) {}
+
   infer(sample: Sample, rootName: string): TypeModel {
     const name = pascalCase(rootName, 'Root');
     const draft = this.read(sample, name, `${name}Item`);
-    return new ShapeNamer().finish(draft, name);
+    return new ShapeNamer(new NameRegistry(this.reserved)).finish(draft, name);
   }
 
   private read(sample: Sample, hint: string, itemHint: string): Draft {
@@ -148,10 +213,15 @@ class ShapeNamer {
   /** Final shapes by structure: shapes of the same structure share one. */
   private readonly finals = new Map<string, ObjectShape>();
 
+  constructor(private readonly taken: NameRegistry) {}
+
   finish(root: Draft, rootName: string): TypeModel {
     this.visit(root, undefined);
     const byPrint = new Map<string, ShapeDraft>();
-    const taken = new Set<string>();
+    if (root.kind !== 'object') {
+      // The root is an alias (`type Root = RootItem[]`): no shape may take its name.
+      this.taken.take(rootName);
+    }
     for (const { shape, parent } of this.order) {
       const print = this.print(shape);
       const same = byPrint.get(print);
@@ -160,12 +230,11 @@ class ShapeNamer {
         continue;
       }
       byPrint.set(print, shape);
-      const name = this.freeName(
-        shape.hint,
-        parent === undefined ? '' : (this.names.get(parent) ?? ''),
-        taken,
-      );
-      taken.add(name);
+      const name =
+        parent === undefined && shape.hint === rootName
+          ? rootName
+          : this.freeName(shape.hint, parent === undefined ? '' : (this.names.get(parent) ?? ''));
+      this.taken.take(name);
       this.names.set(shape, name);
     }
     const rootType = this.build(root);
@@ -189,12 +258,12 @@ class ShapeNamer {
     }
   }
 
-  private freeName(hint: string, parentName: string, taken: ReadonlySet<string>): string {
-    if (!taken.has(hint)) return hint;
+  private freeName(hint: string, parentName: string): string {
+    if (this.taken.isFree(hint)) return hint;
     const prefixed = `${parentName}${hint}`;
-    if (!taken.has(prefixed)) return prefixed;
+    if (this.taken.isFree(prefixed)) return prefixed;
     let suffix = 2;
-    while (taken.has(`${prefixed}${String(suffix)}`)) suffix += 1;
+    while (!this.taken.isFree(`${prefixed}${String(suffix)}`)) suffix += 1;
     return `${prefixed}${String(suffix)}`;
   }
 

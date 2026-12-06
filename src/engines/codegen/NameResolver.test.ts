@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { isIdentifier, itemName, pascalCase, singular } from './NameResolver';
+import {
+  isIdentifier,
+  itemName,
+  NameRegistry,
+  pascalCase,
+  RESERVED_NAMES,
+  singular,
+} from './NameResolver';
 
 describe('isIdentifier', () => {
   it.each(['name', '_id', '$ref', 'a1'])('accepts %s', (name) => {
@@ -52,5 +59,23 @@ describe('itemName', () => {
 
   it('adds Item when the key is not plural', () => {
     expect(itemName('data')).toBe('DataItem');
+  });
+});
+
+describe('NameRegistry', () => {
+  it('refuses the reserved names of the language, exactly as written', () => {
+    const names = new NameRegistry(RESERVED_NAMES.typescript);
+    for (const name of ['Error', 'Date', 'Promise', 'JSON', 'interface']) {
+      expect(names.isFree(name)).toBe(false);
+    }
+    expect(names.isFree('Tool')).toBe(true);
+    expect(new NameRegistry(RESERVED_NAMES.java).isFree('Optional')).toBe(false);
+  });
+
+  it('refuses a name already taken, whatever its case', () => {
+    const names = new NameRegistry(new Set());
+    names.take('Data');
+    expect(names.isFree('DATA')).toBe(false);
+    expect(names.isFree('Data2')).toBe(true);
   });
 });
