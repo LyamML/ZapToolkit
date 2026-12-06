@@ -574,6 +574,43 @@ test('on a phone, the tool band keeps the star on screen, the name cut short', a
   await expect(page.getByRole('button', { name: 'More options' })).toBeInViewport({ ratio: 1 });
 });
 
+test('on a computer, the tool band never cuts a name and keeps its line to two rows', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Phones hide the description.');
+  test.setTimeout(90_000);
+  const tools = [
+    '/pdf/organize',
+    '/everyday/qr-code',
+    '/images/optimize',
+    '/data/json',
+    '/developer/convert',
+  ];
+  for (const collapsed of [false, true]) {
+    for (const width of [1000, 1100, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of tools) {
+        await page.goto(path);
+        if (collapsed && path === tools[0] && width === 1000) {
+          await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
+        }
+        const title = page.getByRole('heading', { level: 1 });
+        await expect(title).toBeVisible();
+        const where = `${path} at ${String(width)} px${collapsed ? ', rail' : ''}`;
+        const cut = await title.evaluate((element) => {
+          const box = element as unknown as { scrollWidth: number; clientWidth: number };
+          return box.scrollWidth > box.clientWidth;
+        });
+        expect(cut, where).toBe(false);
+        // Two rows of 14 px text at a line height of 1.4, and a pixel of rounding.
+        const height = (await page.locator('.tool-band p').boundingBox())?.height ?? 0;
+        expect(height, where).toBeLessThanOrEqual(2 * 14 * 1.4 + 1);
+      }
+    }
+  }
+});
+
 test('on a phone, the QR codes bottom bar fits the screen, targets kept at 44 px', async ({
   page,
   isMobile,
