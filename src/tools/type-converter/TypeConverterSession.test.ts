@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CodegenWorkerError } from '../../workers/CodegenWorkerClient';
 import { InProcessCodegen } from './testWorker';
 import {
+  reverseOf,
   shownFile,
+  swapPlan,
   TYPING_PAUSE_MS,
   TypeConverterSession,
   type CodegenRequester,
@@ -265,5 +267,116 @@ describe('TypeConverterSession', () => {
     session.setText('{"z": 1}');
     await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
     expect(session.getState().text).not.toBe('{"z": 1}');
+  });
+});
+
+const JAVA = 'public record Point(int x, int y) {}';
+
+describe('TypeConverterSession, from code (lot 2)', () => {
+  it('detects the language of the text, and starts from code on an example JSON', async () => {
+    const session = start(JAVA);
+    expect(session.getState()).toMatchObject({ source: 'java', target: 'json-example' });
+    await vi.waitFor(() => {
+      expect(session.getState().output).toBeDefined();
+    });
+    expect(session.getState().output).toMatchObject({
+      source: 'java',
+      typeNames: ['Point'],
+      counts: { record: 1 },
+    });
+    expect(worker.requests[0]).toMatchObject({ source: 'java', fieldNames: 'json' });
+  });
+
+  it('keeps a target the new source can have, and changes one it cannot', async () => {
+    const session = start();
+    session.setTarget('typescript');
+    session.replaceText(JAVA);
+    expect(session.getState().target).toBe('typescript');
+    session.setTarget('kotlin');
+    session.replaceText(JSON_TEXT);
+    expect(session.getState()).toMatchObject({ source: 'json', target: 'kotlin' });
+    session.setSource('java');
+    session.setTarget('json-example');
+    session.setSource('json');
+    expect(session.getState().target).toBe('java');
+    await settle();
+  });
+
+  it('holds a source chosen by hand until the text is emptied', async () => {
+    const session = start(JAVA);
+    session.setSource('typescript');
+    session.replaceText('{"a": 1}');
+    expect(session.getState()).toMatchObject({ source: 'typescript', sourceChosen: true });
+    session.replaceText('');
+    expect(session.getState()).toMatchObject({ sourceChosen: false, detected: { kind: 'empty' } });
+    session.replaceText('{"a": 1}');
+    expect(session.getState().source).toBe('json');
+    await settle();
+  });
+
+  it('sends nothing for a language Zap does not read', async () => {
+    const session = start('package main\n\ntype Tool struct {\n  ID string\n}\n');
+    await settle();
+    expect(session.getState()).toMatchObject({
+      source: undefined,
+      detected: { kind: 'unsupported', language: 'go' },
+      output: undefined,
+    });
+    expect(worker.requests).toHaveLength(0);
+    session.replaceText('public record A(int a) {}');
+    expect(session.getState().target).toBe('json-example');
+    session.replaceText('hello there');
+    expect(session.getState()).toMatchObject({ source: undefined, target: 'java' });
+  });
+
+  it('passes the reading options and the field names on', async () => {
+    const session = start(JAVA);
+    await settle();
+    session.changeSourceRead({ nullableObjects: true });
+    session.setFieldNames('source');
+    await settle();
+    expect(worker.requests.at(-1)).toMatchObject({
+      sourceRead: { nullableObjects: true, optionalAsOptional: true },
+      fieldNames: 'source',
+    });
+  });
+
+  it('knows the reverse of a direction only when Zap reads what it writes', () => {
+    expect(reverseOf({ source: 'json', target: 'java' })).toEqual({
+      source: 'java',
+      target: 'json-example',
+    });
+    expect(reverseOf({ source: 'java', target: 'json-example' })).toEqual({
+      source: 'json',
+      target: 'java',
+    });
+    expect(reverseOf({ source: 'java', target: 'typescript' })).toEqual({
+      source: 'typescript',
+      target: 'java',
+    });
+    expect(reverseOf({ source: 'json', target: 'kotlin' })).toBeUndefined();
+    expect(reverseOf({ source: 'typescript', target: 'zod' })).toBeUndefined();
+  });
+
+  it('swaps only an output of the text and direction shown (A13)', async () => {
+    const session = start();
+    expect(swapPlan(session.getState())).toBeUndefined();
+    await settle();
+    const plan = swapPlan(session.getState());
+    expect(plan).toMatchObject({ source: 'java', target: 'json-example' });
+    expect(plan?.text).toContain('public class Root');
+    session.setTarget('go');
+    expect(swapPlan(session.getState())).toBeUndefined();
+    session.setTarget('java');
+    await settle();
+    session.applySwap(swapPlan(session.getState()) ?? { source: 'json', target: 'java', text: '' });
+    expect(session.getState()).toMatchObject({
+      source: 'java',
+      target: 'json-example',
+      sourceChosen: false,
+    });
+    await vi.waitFor(() => {
+      expect(firstFile(session)).toContain('"name": "Jeanne Martin"');
+    });
   });
 });

@@ -25,6 +25,81 @@
   min-width: 196px;
 }
 
+/* "detected" beside the language found (mock-up); the list makes room for it. */
+.conv-pick .json-select.has-pill select {
+  padding-right: 104px;
+}
+
+.conv-detected {
+  position: absolute;
+  right: 36px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--zap-tint);
+  color: var(--zap-accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.conv-pick .json-select.is-empty select {
+  color: var(--zap-muted);
+}
+
+/* ⇄ between the two lists, off when Zap does not read what it writes. */
+.conv-swap {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+
+.conv-swap:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* What the code read loses: a line under the result (mock-up). */
+.conv-loss {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--zap-line);
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font-size: 13px;
+}
+
+.conv-loss svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--zap-muted);
+}
+
+.conv-loss code {
+  font-size: 12px;
+}
+
+/* A language Zap does not read: a neutral line, not a fault (mock-up). */
+.conv-info-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  border-left: 4px solid var(--zap-ink);
+  background: var(--zap-surface);
+  font-size: 14px;
+}
+
+.conv-info-banner p {
+  flex: 1;
+  margin: 0;
+}
+
 /* ---- File tabs of the output, in "separate files" ---- */
 .conv-file-tabs {
   display: flex;
@@ -111,6 +186,15 @@
 
   .conv-pick .json-select select {
     min-width: 0;
+    height: 44px;
+  }
+
+  .conv-pick .json-select.has-pill select {
+    padding-right: 96px;
+  }
+
+  .conv-swap {
+    width: 44px;
     height: 44px;
   }
 

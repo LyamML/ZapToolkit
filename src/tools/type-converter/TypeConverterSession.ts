@@ -1,7 +1,20 @@
 import type { GeneratedFile } from '../../engines/codegen/CodeEmitter';
+import type { FieldNames } from '../../engines/codegen/ModelNaming';
+import {
+  SOURCE_READ_DEFAULTS,
+  type DeclarationCounts,
+  type ReadLoss,
+  type SourceReadOptions,
+} from '../../engines/codegen/read/Declarations';
+import {
+  detectSource,
+  type DetectedSource,
+  type SourceLanguage,
+} from '../../engines/codegen/read/SourceDetector';
 import {
   defaultOptions,
   READ_DEFAULTS,
+  targetsFor,
   type ReadOptions,
   type TargetChoice,
   type TargetLanguage,
@@ -34,24 +47,41 @@ type AllOptions = { readonly [L in TargetLanguage]: TargetOptions[L] };
 
 /** The output on screen: the files of the last conversion that worked. */
 export interface ConverterOutput {
+  readonly source: SourceLanguage;
   readonly target: TargetLanguage;
   readonly files: readonly GeneratedFile[];
   readonly types: number;
+  /** What the code read loses on the way (spec 2.2, point 4). */
+  readonly losses: readonly ReadLoss[];
+  /** The declarations read from code, for the status line. */
+  readonly counts?: DeclarationCounts | undefined;
+  /** The types, main type first: the "Main type" list of the example JSON. */
+  readonly typeNames: readonly string[];
 }
 
 export interface ConverterState {
   readonly text: string;
+  /** The language of the text; missing when it is none Zap reads (spec 2.5, points 4 and 5). */
+  readonly source: SourceLanguage | undefined;
+  /** What the detection said of the text last time it looked. */
+  readonly detected: DetectedSource;
+  /** "From" chosen by hand: it holds, without detection, until the text is emptied. */
+  readonly sourceChosen: boolean;
   readonly target: TargetLanguage;
   readonly options: AllOptions;
   readonly rootName: string;
   readonly read: ReadOptions;
+  /** "Reading the Java". */
+  readonly sourceRead: SourceReadOptions;
+  /** "Field names" of a source in code (spec A8). */
+  readonly fieldNames: FieldNames;
   /** Missing while nothing was converted, or once the text is empty (E2). */
   readonly output?: ConverterOutput | undefined;
   /** The output no longer matches the text: it is the last valid version (E1). */
   readonly stale: boolean;
   /** The fault of an invalid JSON (E1). */
   readonly issue?: JsonIssue | undefined;
-  /** Too large, too deep, too many classes, too long, no worker (E3 to E6, E10). */
+  /** Too large, too deep, too many classes, too long, no worker (E3 to E6, E8 to E10). */
   readonly failure?: ConverterFailure | undefined;
   /** A line about the file opened (E7, several files). */
   readonly notice?: ConverterFailure | undefined;
@@ -64,6 +94,46 @@ export interface ConverterState {
 export function shownFile(state: ConverterState): GeneratedFile | undefined {
   const files = state.output?.files ?? [];
   return files.find((file) => file.name === state.fileName) ?? files[0];
+}
+
+/** A direction of conversion: "Java to example JSON". */
+export interface Direction {
+  readonly source: SourceLanguage;
+  readonly target: TargetLanguage;
+}
+
+/**
+ * The reverse of a direction, when Zap reads what it writes: an example JSON is read as a
+ * JSON, Java and TypeScript as themselves. Kotlin, C#, Python, Go, Zod and JSON Schema are
+ * not read yet: no reverse.
+ */
+export function reverseOf(direction: Direction): Direction | undefined {
+  const { source, target } = direction;
+  const nextSource = target === 'json-example' ? 'json' : target;
+  if (nextSource !== 'json' && nextSource !== 'java' && nextSource !== 'typescript') {
+    return undefined;
+  }
+  const nextTarget: TargetLanguage = source === 'json' ? 'json-example' : source;
+  return targetsFor(nextSource).includes(nextTarget)
+    ? { source: nextSource, target: nextTarget }
+    : undefined;
+}
+
+/** What ⇄ puts in place: the reverse direction and the output as the new source. */
+export interface SwapPlan extends Direction {
+  readonly text: string;
+}
+
+/** ⇄ needs an output that is that of the text and of the direction shown. */
+export function swapPlan(state: ConverterState): SwapPlan | undefined {
+  const { output, source } = state;
+  if (output === undefined || source === undefined || state.stale || state.pending) {
+    return undefined;
+  }
+  if (output.source !== source || output.target !== state.target) return undefined;
+  const reverse = reverseOf({ source, target: state.target });
+  if (reverse === undefined) return undefined;
+  return { ...reverse, text: output.files.map((file) => file.content).join('\n') };
 }
 
 export interface ConverterStart {
@@ -84,10 +154,22 @@ const ALL_DEFAULTS: AllOptions = {
   'json-example': defaultOptions('json-example'),
 };
 
+/** The target a new source starts with, when the one shown is not one of its targets. */
+function targetFor(source: SourceLanguage, target: TargetLanguage): TargetLanguage {
+  if (targetsFor(source).includes(target)) return target;
+  // From code, the mockup proposes the example JSON (screen "Java to example JSON").
+  return source === 'json' ? 'java' : 'json-example';
+}
+
+function sourceOf(detected: DetectedSource): SourceLanguage | undefined {
+  return detected.kind === 'source' ? detected.language : undefined;
+}
+
 /**
- * The state of the type converter: the JSON, the target and its options. It asks the worker
- * for a conversion after a pause in typing, or at once when a choice changes; the output
- * of the last valid text stays on screen while the text is broken.
+ * The state of the type converter: the source and its language, the target and its
+ * options. It asks the worker for a conversion after a pause in typing, or at once when a
+ * choice changes; the output of the last valid text stays on screen while the text is
+ * broken. The language of the text is detected, unless "From" was chosen by hand.
  */
 export class TypeConverterSession implements Store<ConverterState> {
   private state: ConverterState;
@@ -102,12 +184,19 @@ export class TypeConverterSession implements Store<ConverterState> {
     private readonly worker: CodegenRequester,
     start: ConverterStart,
   ) {
+    const detected = detectSource(start.text);
+    const source = sourceOf(detected);
     this.state = {
       text: start.text,
-      target: start.target,
+      source,
+      detected,
+      sourceChosen: false,
+      target: targetFor(source ?? 'json', start.target),
       options: ALL_DEFAULTS,
       rootName: 'Root',
       read: READ_DEFAULTS,
+      sourceRead: SOURCE_READ_DEFAULTS,
+      fieldNames: 'json',
       stale: false,
       pending: false,
     };
@@ -134,8 +223,9 @@ export class TypeConverterSession implements Store<ConverterState> {
     return this.state;
   }
 
-  /** Typing: converted after a pause. */
+  /** Typing: detected and converted after a pause. */
   setText(text: string): void {
+    if (text === this.state.text) return;
     this.update({ text, notice: undefined, pending: true });
     this.convertLater();
   }
@@ -146,9 +236,36 @@ export class TypeConverterSession implements Store<ConverterState> {
     this.convert();
   }
 
+  /** "From" chosen by hand: detection stops until the text is emptied. */
+  setSource(source: SourceLanguage): void {
+    this.update({
+      source,
+      sourceChosen: true,
+      target: targetFor(source, this.state.target),
+    });
+    this.convert();
+  }
+
   setTarget(target: TargetLanguage): void {
     if (target === this.state.target) return;
     this.update({ target });
+    this.convert();
+  }
+
+  /**
+   * ⇄ (spec A13): the reverse direction, with the output as the new source. The page puts
+   * the text in the editor first, so that Ctrl Z brings the old one back; detection then
+   * follows the text, as after a paste.
+   */
+  applySwap(plan: SwapPlan): void {
+    this.update({
+      text: plan.text,
+      source: plan.source,
+      detected: { kind: 'source', language: plan.source },
+      sourceChosen: false,
+      target: plan.target,
+      notice: undefined,
+    });
     this.convert();
   }
 
@@ -169,6 +286,16 @@ export class TypeConverterSession implements Store<ConverterState> {
 
   changeRead(change: Partial<ReadOptions>): void {
     this.update({ read: { ...this.state.read, ...change } });
+    this.convert();
+  }
+
+  changeSourceRead(change: Partial<SourceReadOptions>): void {
+    this.update({ sourceRead: { ...this.state.sourceRead, ...change } });
+    this.convert();
+  }
+
+  setFieldNames(fieldNames: FieldNames): void {
+    this.update({ fieldNames });
     this.convert();
   }
 
@@ -193,12 +320,27 @@ export class TypeConverterSession implements Store<ConverterState> {
     }, TYPING_PAUSE_MS);
   }
 
+  /** Looks at the text again, unless "From" was chosen; an empty text forgets the choice. */
+  private detect(): void {
+    const { text, sourceChosen, target } = this.state;
+    if (text.trim() === '') {
+      this.update({ sourceChosen: false, detected: { kind: 'empty' } });
+      return;
+    }
+    if (sourceChosen) return;
+    const detected = detectSource(text);
+    const source = sourceOf(detected);
+    // A text Zap does not read shows the targets of a JSON (mockup, "Language not recognised").
+    this.update({ detected, source, target: targetFor(source ?? 'json', target) });
+  }
+
   private convert(): void {
     clearTimeout(this.timer);
-    const { text, target, options, rootName, read } = this.state;
-    if (text.trim() === '') {
-      // E2: no output, nothing to say.
-      this.ticket += 1;
+    this.detect();
+    const { text, source, target, options, rootName, read, sourceRead, fieldNames } = this.state;
+    this.ticket += 1;
+    if (text.trim() === '' || source === undefined) {
+      // E2, or a language Zap does not read: no output, the page says why.
       this.update({
         output: undefined,
         stale: false,
@@ -208,34 +350,52 @@ export class TypeConverterSession implements Store<ConverterState> {
       });
       return;
     }
-    this.ticket += 1;
     const ticket = this.ticket;
     const choice = { target, options: options[target] } as TargetChoice;
     this.update({ pending: true });
-    this.worker.request({ type: 'convert', ...choice, text, rootName, read }).then(
-      (result) => {
-        if (!this.current(ticket)) return;
-        this.update({
-          output: { target, files: result.files, types: result.types },
-          stale: false,
-          issue: undefined,
-          failure: undefined,
-          pending: false,
-        });
-      },
-      (error: unknown) => {
-        if (!this.current(ticket)) return;
-        const failure: ConverterFailure =
-          error instanceof CodegenWorkerError ? error.failure : { code: 'worker-failed' };
-        if (failure.code === 'superseded') return;
-        const stale = this.state.output !== undefined;
-        if (failure.code === 'invalid-json') {
-          this.update({ issue: failure.issue, failure: undefined, stale, pending: false });
-        } else {
-          this.update({ failure, issue: undefined, stale, pending: false });
-        }
-      },
-    );
+    this.worker
+      .request({
+        type: 'convert',
+        ...choice,
+        text,
+        rootName,
+        read,
+        source,
+        sourceRead,
+        fieldNames,
+      })
+      .then(
+        (result) => {
+          if (!this.current(ticket)) return;
+          this.update({
+            output: {
+              source,
+              target,
+              files: result.files,
+              types: result.types,
+              losses: result.losses,
+              counts: result.counts,
+              typeNames: result.typeNames,
+            },
+            stale: false,
+            issue: undefined,
+            failure: undefined,
+            pending: false,
+          });
+        },
+        (error: unknown) => {
+          if (!this.current(ticket)) return;
+          const failure: ConverterFailure =
+            error instanceof CodegenWorkerError ? error.failure : { code: 'worker-failed' };
+          if (failure.code === 'superseded') return;
+          const stale = this.state.output !== undefined;
+          if (failure.code === 'invalid-json') {
+            this.update({ issue: failure.issue, failure: undefined, stale, pending: false });
+          } else {
+            this.update({ failure, issue: undefined, stale, pending: false });
+          }
+        },
+      );
   }
 
   private current(ticket: number): boolean {

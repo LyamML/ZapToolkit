@@ -7,8 +7,8 @@ import type { Locale } from '../../app/i18n/Locale';
 import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { saveFile } from '../../ui/saveFile';
-import { CONVERTER_ALIASES } from './aliases';
-import { exampleJson } from './example';
+import { CONVERTER_ALIASES, presetOf } from './aliases';
+import { EXAMPLE_JAVA, EXAMPLE_TYPESCRIPT, exampleJson, exampleOf } from './example';
 import { InProcessCodegen } from './testWorker';
 import { TypeConverter } from './TypeConverter';
 import TypeConverterPage from './TypeConverterPage';
@@ -34,10 +34,10 @@ function setUp({
   worker?: CodegenRequester;
 } = {}) {
   const alias = aliasFor(slug);
-  const target = CONVERTER_ALIASES.find((candidate) => candidate.slug === slug)?.preset ?? 'java';
+  const preset = presetOf(alias.preset);
   const session = new TypeConverterSession(worker, {
-    text: text ?? exampleJson(locale),
-    target,
+    text: text ?? exampleOf(preset?.source ?? 'json', locale),
+    target: preset?.target ?? 'java',
   });
   session.start();
   const user = userEvent.setup();
@@ -67,6 +67,21 @@ function toList(): HTMLSelectElement {
   return element;
 }
 
+function fromList(): HTMLSelectElement {
+  const element = document.querySelector('.conv-pick select');
+  if (!(element instanceof HTMLSelectElement)) throw new Error('No list');
+  return element;
+}
+
+const JAVA = `@Data
+public class Customer {
+  private Long id;
+  private String email;
+  private Address address;
+  public boolean isVip() { return false; }
+}
+`;
+
 function narrowScreen(): void {
   vi.stubGlobal('matchMedia', () => ({
     matches: true,
@@ -85,7 +100,9 @@ describe('TypeConverter', () => {
     setUp();
 
     expect(await screen.findByText(/^Valid JSON · \d+ classes$/)).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'From' })).toHaveValue('json');
+    expect(fromList()).toHaveAccessibleName('From: JSON, detected');
+    expect(fromList()).toHaveValue('json');
+    expect(screen.getByText('detected')).toBeInTheDocument();
     expect(toList()).toHaveValue('java');
     expect(source().value).toContain('{');
     expect(code('Generated Java')).toContain('public class Root');
@@ -387,5 +404,162 @@ describe('TypeConverter', () => {
       </LocaleContext.Provider>,
     );
     expect(source().value).toBe(exampleJson('en'));
+  });
+});
+
+describe('TypeConverter, from code (lot 2)', () => {
+  it('detects Java, reads it, and tells what it loses', async () => {
+    const { session } = setUp({ text: '{"id": 1}' });
+    await screen.findByText(/^Valid JSON/);
+
+    act(() => {
+      session.replaceText(JAVA);
+    });
+    expect(await screen.findByText('Java read · 1 class')).toBeInTheDocument();
+    expect(fromList()).toHaveValue('java');
+    expect(fromList()).toHaveAccessibleName('From: Java, detected');
+    expect(toList()).toHaveValue('json-example');
+    expect(code('Generated Example JSON')).toContain('"email": "jeanne@example.com"');
+    expect(document.querySelector('.conv-loss')).toHaveTextContent(
+      'Not carried over: 1 method (isVip), @Data. Unknown type: Address.',
+    );
+    expect(screen.getByRole('heading', { name: 'Values' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Main type name')).not.toBeInTheDocument();
+  });
+
+  it('offers only the types a code source can become, examples in their own group', async () => {
+    setUp({ text: JAVA });
+    await screen.findByText(/^Java read/);
+    const values = [...toList().options].map((option) => option.value);
+    expect(values).not.toContain('java');
+    expect(values.at(-1)).toBe('json-example');
+    expect(within(toList()).getByRole('group', { name: 'Data' })).toBeInTheDocument();
+  });
+
+  it('keeps a "From" chosen by hand over the detection', async () => {
+    const { user, session } = setUp({ text: JAVA });
+    await screen.findByText(/^Java read/);
+
+    await user.selectOptions(fromList(), 'typescript');
+    expect(fromList()).toHaveAccessibleName('From');
+    expect(screen.queryByText('detected')).not.toBeInTheDocument();
+    act(() => {
+      session.replaceText('{"id": 1}');
+    });
+    expect(fromList()).toHaveValue('typescript');
+  });
+
+  it('swaps JSON to Java into Java to an example JSON (A13)', async () => {
+    const { user } = setUp({ text: '{"id": 1}' });
+    await screen.findByText(/^Valid JSON/);
+
+    await user.click(screen.getByRole('button', { name: 'Swap: Java to JSON' }));
+    expect(source().value).toContain('public class Root');
+    expect(fromList()).toHaveValue('java');
+    expect(toList()).toHaveValue('json-example');
+    expect(await screen.findByText(/^Java read/)).toBeInTheDocument();
+    expect(code('Generated Example JSON')).toContain('"id": 1');
+  });
+
+  it('turns the swap off toward a language Zap does not read, and says so', async () => {
+    const { user } = setUp({ text: '{"id": 1}' });
+    await screen.findByText(/^Valid JSON/);
+
+    await user.selectOptions(toList(), 'kotlin');
+    expect(screen.getByRole('button', { name: 'Zap does not read Kotlin yet.' })).toBeDisabled();
+  });
+
+  it('says a language is not read yet, with no output', async () => {
+    setUp({ text: 'from dataclasses import dataclass\n\n@dataclass\nclass Tool:\n    id: str\n' });
+
+    expect(await screen.findByText('Python is not supported yet.')).toBeInTheDocument();
+    expect(fromList()).toHaveValue('');
+    expect(fromList()).toHaveDisplayValue('Choose');
+    expect(screen.getByRole('button', { name: /^Swap/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('says a text is no language at all', async () => {
+    setUp({ text: 'hello there' });
+    expect(await screen.findByText('Language not recognised.')).toBeInTheDocument();
+  });
+
+  it('tells where a declaration breaks, and goes there', async () => {
+    const { user } = setUp({ text: 'interface {\n  a: string;\n' });
+
+    const sentence = await screen.findByText('This declaration cannot be read.');
+    const banner = sentence.closest('[role=alert]');
+    if (!(banner instanceof HTMLElement)) throw new Error('No banner');
+    expect(banner).toHaveTextContent(/Line \d+, column \d+/);
+    await user.click(within(banner).getByRole('button', { name: 'Go to the error' }));
+    expect(source()).toHaveFocus();
+  });
+
+  it('says when code holds no class (E8)', async () => {
+    setUp({ text: 'export type Id = string;\nexport type Name = string;\n' });
+    expect(await screen.findByText('No class found in this TypeScript.')).toBeInTheDocument();
+  });
+
+  it('opens a Java address on the Java example, main type to choose', async () => {
+    const { user } = setUp({ slug: 'java-to-json' });
+
+    expect(await screen.findByText('Java read · 2 records, 1 enum')).toBeInTheDocument();
+    expect(code('Generated Example JSON')).toContain('"status": "PENDING"');
+    const mainType = screen.getByRole('combobox', { name: 'Main type' });
+    if (!(mainType instanceof HTMLSelectElement)) throw new Error('No list');
+    expect([...mainType.options].map((option) => option.value)).toEqual(['Order', 'Line']);
+    await user.selectOptions(mainType, 'Line');
+    await vi.waitFor(() => {
+      expect(code('Generated Example JSON')).toMatch(/^\{\n {2}"sku"/);
+    });
+    await user.click(screen.getByRole('radio', { name: 'Tab' }));
+    await vi.waitFor(() => {
+      expect(code('Generated Example JSON')).toContain('\t"sku"');
+    });
+  });
+
+  it('names the fields as in the code or the JSON, and reads Java as asked', async () => {
+    const { user } = setUp({ slug: 'java-to-typescript' });
+    expect(await screen.findByDisplayValue(/created_at: string;/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'As in the Java' }));
+    expect(await screen.findByDisplayValue(/createdAt: string;/)).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Nullable object types (| null)' }));
+    expect(await screen.findByDisplayValue(/customerEmail: string \| null;/)).toBeInTheDocument();
+  });
+
+  it('follows an address from code: its example and its target', async () => {
+    const { session, view } = setUp({ text: '{"id": 1}' });
+    await screen.findByText(/^Valid JSON/);
+
+    view.rerender(
+      <LocaleContext.Provider value="en">
+        <TypeConverter alias={aliasFor('typescript-to-zod')} session={session} />
+      </LocaleContext.Provider>,
+    );
+    expect(toList()).toHaveValue('zod');
+    expect(source().value).toBe(EXAMPLE_TYPESCRIPT);
+    expect(await screen.findByText(/^TypeScript read · 2 interfaces/)).toBeInTheDocument();
+  });
+
+  it('loads the example of the source shown from the help', async () => {
+    const { user } = setUp({ text: JAVA });
+    await screen.findByText(/^Java read/);
+
+    await user.click(screen.getByRole('button', { name: 'Try with the example' }));
+    expect(source().value).toBe(EXAMPLE_JAVA);
+  });
+
+  it('speaks French: the swap and the losses', async () => {
+    setUp({ locale: 'fr', text: JAVA });
+
+    expect(await screen.findByText('Java lu · 1 classe')).toBeInTheDocument();
+    expect(fromList()).toHaveAccessibleName('De\u00a0: Java, détecté');
+    expect(
+      screen.getByRole('button', { name: 'Inverser\u00a0: JSON d’exemple vers Java' }),
+    ).toBeEnabled();
+    expect(document.querySelector('.conv-loss')?.textContent).toBe(
+      'Non repris\u00a0: 1 méthode (isVip), @Data. Type inconnu\u00a0: Address.',
+    );
   });
 });
