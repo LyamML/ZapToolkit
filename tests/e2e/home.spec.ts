@@ -151,7 +151,7 @@ test('a family card opens the page of the family', async ({ page }) => {
   await page.goto('/');
 
   await page
-    .getByRole('region', { name: 'The 146 tools, by family' })
+    .getByRole('region', { name: 'The 145 tools, by family' })
     .getByRole('link', { name: /PDF/ })
     .click();
 
@@ -474,7 +474,7 @@ test('a family page sorts its tools, one order at a time', async ({ page }) => {
   await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'A–Z' }).click();
 
   await expect(page.getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(names.first()).toHaveText('Flatten a PDF form');
+  await expect(names.first()).toHaveText('Images to PDF');
 });
 
 test('on a phone, a strip of families scrolls on top of a family page', async ({ page }) => {
