@@ -105,6 +105,8 @@ export interface CffOptions {
   readonly strings?: readonly string[];
   readonly encoding?: number[];
   readonly cid?: boolean;
+  /** Top DICT bytes written first (other operators, other number forms). */
+  readonly topExtra?: readonly number[];
 }
 
 /** Test helper: a minimal CFF program: header, Name, Top DICT, String, Global Subr, charset, CharStrings. */
@@ -116,6 +118,7 @@ export function cffProgram(options: CffOptions): Uint8Array {
     encoding: number;
   }): number[] => {
     const dict = [
+      ...(options.topExtra ?? []),
       ...(options.cid === true ? [...int32(391), ...int32(392), 139, 12, 30] : []),
       ...int32(layout.charset),
       15,

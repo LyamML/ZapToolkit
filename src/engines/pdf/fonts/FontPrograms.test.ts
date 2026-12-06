@@ -56,6 +56,44 @@ describe('cffGlyphs', () => {
     expect(cffGlyphs(program)?.cids).toEqual(new Set([5, 700]));
   });
 
+  it('skips every number form of the Top DICT to find its operators', () => {
+    // 256 and -1 (28), a real (30), 108 (247), -108 (251), a reserved byte (255), then
+    // UniqueID (13) takes them all; the charset and CharStrings that follow are still read.
+    const program = cffProgram({
+      charset: [0, 0, 34],
+      glyphs: 2,
+      topExtra: [28, 1, 0, 28, 0xff, 0xff, 30, 0x12, 0x5f, 247, 0, 251, 0, 255, 13],
+    });
+    expect(cffGlyphs(program)?.names).toEqual(new Set(['A']));
+  });
+
+  it('reads no glyph name from an Expert charset or a missing string', () => {
+    expect(cffGlyphs(cffProgram({ charset: 1, glyphs: 3 }))?.names).toEqual(new Set());
+    // SID 400 points past the one custom string.
+    const missing = cffGlyphs(
+      cffProgram({ charset: [0, 0, 34, 0x01, 0x90], glyphs: 3, strings: ['one'] }),
+    );
+    expect(missing?.names).toEqual(new Set(['A']));
+  });
+
+  it('adds supplements to codes, and keeps a supplement whose name is known only', () => {
+    const glyphs = cffGlyphs(
+      cffProgram({
+        charset: [0, 0, 34],
+        glyphs: 2,
+        // Format 0 with supplements: one code (0x61 → glyph 1), then 0x62 → SID 35 (B)
+        // and 0x63 → SID 999 (unknown).
+        encoding: [0x80, 1, 0x61, 2, 0x62, 0, 35, 0x63, 0x03, 0xe7],
+      }),
+    );
+    expect(glyphs?.encoding).toEqual(
+      new Map([
+        [0x61, 'A'],
+        [0x62, 'B'],
+      ]),
+    );
+  });
+
   it('gives nothing for a damaged or unknown program', () => {
     expect(cffGlyphs(Uint8Array.of(1, 0, 4))).toBeUndefined();
     expect(cffGlyphs(cffProgram({ charset: [7], glyphs: 2 }))).toBeUndefined();
@@ -121,6 +159,19 @@ describe('type1Glyphs', () => {
         [66, 'beta'],
       ]),
     );
+  });
+
+  it('stops at the end of CharStrings and skips codes past 255', () => {
+    const clear =
+      '%!FontType1\n/Encoding 256 array\ndup 300 /A put\ndup 66 /B put\nreadonly def\ncurrentfile eexec\n';
+    const file = type1(
+      clear,
+      'xxxx/CharStrings 2 dict dup begin\n/A 1 RD a ND\nend\n/B 1 RD b ND\n',
+      false,
+    );
+    const glyphs = type1Glyphs(file, clear.length);
+    expect(glyphs?.names).toEqual(new Set(['A']));
+    expect(glyphs?.encoding).toEqual(new Map([[66, 'B']]));
   });
 
   it('gives nothing without eexec or CharStrings', () => {
