@@ -43,7 +43,7 @@ const SANS_NAMES: Readonly<Record<string, string>> = {
   'true/true': 'LiberationSans-BoldItalic',
 };
 
-function winAnsiCovers(text: string): boolean {
+export function winAnsiCovers(text: string): boolean {
   return charactersOf(text).every(
     (character) =>
       character === '\n' ||
