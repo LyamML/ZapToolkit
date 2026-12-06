@@ -103,6 +103,17 @@ describe('JsonTree', () => {
     expect(rows.at(-1)).toMatchObject({ kind: 'more', canShowAll: false });
   });
 
+  it('gives a key written twice, and what is under it, ids of its own', () => {
+    const twice = new JsonTree(parse('{"a": {"x": 1}, "a": {"x": 2}}'));
+    const expanded = twice.allContainers({ shown: new Map() });
+    const rows = twice.rows({ expanded, shown: new Map(), sortKeys: true });
+    const ids = rows.map((row) => row.id);
+
+    expect(rows).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+    expect(ids.slice(0, 3)).toEqual(['$', "$['a']", "$['a']['x']"]);
+  });
+
   it('builds ids from normalized paths', () => {
     expect(rowId(['a b', 0])).toBe("$['a b'][0]");
   });

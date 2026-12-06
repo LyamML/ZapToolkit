@@ -49,7 +49,9 @@ export type SchemaErrorCode =
   /** A `$ref` points outside the schema: Zap never loads it (spec E15). */
   | 'external-ref'
   /** The schema is not an object or a boolean, or a keyword is malformed (spec E14). */
-  | 'schema-invalid';
+  | 'schema-invalid'
+  /** A `$ref` leads back to itself without reading anything: `{"$ref": "#"}`. */
+  | 'schema-loop';
 
 export class SchemaError extends ZapError {
   declare readonly code: SchemaErrorCode;

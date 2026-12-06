@@ -67,26 +67,55 @@ export function draftOf(schema: JsonNode): SchemaDraft | undefined {
   return undefined;
 }
 
-/** The first `$ref` that leaves the schema (an address or another file). */
+/** Keywords whose value is data, never a schema: a `$ref` there is only text. */
+const VALUE_KEYWORDS = new Set(['enum', 'const', 'examples', 'default']);
+
+/** Keywords whose value maps names to schemas: the names are not keywords. */
+const SCHEMA_MAPS = new Set([
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'dependencies',
+]);
+
+const REF_KEYWORDS = new Set(['$ref', '$dynamicRef', '$recursiveRef']);
+
+/**
+ * The first `$ref` that leaves the schema (an address or another file). Only places where
+ * a schema can stand are read; unknown keywords are read too, to stay on the safe side.
+ */
 export function externalRef(schema: JsonNode): string | undefined {
   if (schema.kind === 'array') {
-    for (const item of schema.items) {
-      const found = externalRef(item);
-      if (found !== undefined) return found;
-    }
+    return firstOf(schema.items, externalRef);
   }
   if (schema.kind !== 'object') {
     return undefined;
   }
   for (const { key, value } of schema.entries) {
-    if (
-      (key === '$ref' || key === '$dynamicRef') &&
-      value.kind === 'string' &&
-      !value.value.startsWith('#')
-    ) {
+    if (REF_KEYWORDS.has(key) && value.kind === 'string' && !value.value.startsWith('#')) {
       return value.value;
     }
-    const found = externalRef(value);
+    if (VALUE_KEYWORDS.has(key)) continue;
+    const found =
+      SCHEMA_MAPS.has(key) && value.kind === 'object'
+        ? firstOf(
+            value.entries.map((entry) => entry.value),
+            externalRef,
+          )
+        : externalRef(value);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+function firstOf(
+  nodes: readonly JsonNode[],
+  find: (node: JsonNode) => string | undefined,
+): string | undefined {
+  for (const node of nodes) {
+    const found = find(node);
     if (found !== undefined) return found;
   }
   return undefined;
@@ -113,35 +142,41 @@ export class CfworkerSchemaValidator implements SchemaValidator {
     try {
       units = new Validator(plainSchema, draft, false).validate(toPlainValue(instance)).errors;
     } catch (error) {
+      if (error instanceof RangeError) {
+        // The stack ran out: a `$ref` that leads back to itself without reading anything.
+        throw new SchemaError('schema-loop', 'The schema refers to itself without end');
+      }
       throw new SchemaError(
         'schema-invalid',
         error instanceof Error ? error.message : 'Invalid schema',
       );
     }
-    const issues = keep(units).map((unit) => toIssue(unit, instance, plainSchema));
+    const kept = keep(units);
     return {
-      valid: issues.length === 0,
+      valid: kept.length === 0,
       draft,
       draftFromSchema: declared !== undefined,
-      issues: issues.slice(0, JSON_LIMITS.schemaErrors),
-      total: issues.length,
+      // Only the errors shown are turned into issues; the rest are counted.
+      issues: kept
+        .slice(0, JSON_LIMITS.schemaErrors)
+        .map((unit) => toIssue(unit, instance, plainSchema)),
+      total: kept.length,
     };
   }
 }
 
-/** The errors worth a line: no wrappers, nothing inside a failed alternative. */
+/**
+ * The errors worth a line: no wrappers, nothing inside a failed alternative. Linear: the
+ * alternatives are found first, then each error looks up its own parents by location.
+ */
 function keep(units: readonly OutputUnit[]): OutputUnit[] {
+  const alternatives = new Set(
+    units.filter((unit) => ALTERNATIVES.has(unit.keyword)).map((unit) => unit.keywordLocation),
+  );
   const kept: OutputUnit[] = [];
   const seen = new Set<string>();
   for (const unit of units) {
-    if (WRAPPERS.has(unit.keyword)) continue;
-    if (
-      kept.some(
-        (other) =>
-          ALTERNATIVES.has(other.keyword) &&
-          unit.keywordLocation.startsWith(`${other.keywordLocation}/`),
-      )
-    ) {
+    if (WRAPPERS.has(unit.keyword) || insideAlternative(unit.keywordLocation, alternatives)) {
       continue;
     }
     const id = `${unit.keyword} ${unit.instanceLocation} ${unit.error}`;
@@ -152,13 +187,29 @@ function keep(units: readonly OutputUnit[]): OutputUnit[] {
   return kept;
 }
 
+function insideAlternative(location: string, alternatives: ReadonlySet<string>): boolean {
+  for (let end = location.lastIndexOf('/'); end > 0; end = location.lastIndexOf('/', end - 1)) {
+    if (alternatives.has(location.slice(0, end))) return true;
+  }
+  return false;
+}
+
 function decodePointer(pointer: string): string[] {
   const body = pointer.replace(/^#/, '');
   if (body === '') return [];
   return body
     .slice(1)
     .split('/')
-    .map((part) => decodeURIComponent(part).replace(/~1/g, '/').replace(/~0/g, '~'));
+    .map((part) => decoded(part).replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+
+/** `%ZZ` is not an escape: kept as written rather than thrown. */
+function decoded(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 /** Path in the document: steps into arrays become numbers. */

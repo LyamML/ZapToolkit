@@ -1,4 +1,5 @@
 import type { JsonNode } from './JsonNode';
+import { JSON_LIMITS } from './JsonLimits';
 import { analyzeJson } from './JsonParser';
 import { tableOf } from './JsonTable';
 
@@ -50,5 +51,20 @@ describe('tableOf', () => {
   it('finds nothing without an array of objects', () => {
     expect(tableOf(parse('{"a": [1, {"b": 2}], "c": []}'))).toBeUndefined();
     expect(tableOf(parse('3'))).toBeUndefined();
+  });
+
+  it('walks 100 000 plain values without slowing down', () => {
+    const root = parse(JSON.stringify([Array.from({ length: 100_000 }, (_, n) => n), [{ a: 1 }]]));
+    const start = performance.now();
+
+    expect(tableOf(root)?.location).toEqual([1]);
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
+  it('stops looking after visiting too many objects and arrays', () => {
+    const empties = Array.from({ length: JSON_LIMITS.tableScan }, () => []);
+
+    expect(tableOf(parse(JSON.stringify([...empties, [{ a: 1 }]])))).toBeUndefined();
+    expect(tableOf(parse(JSON.stringify([...empties.slice(2), [{ a: 1 }]])))).toBeDefined();
   });
 });

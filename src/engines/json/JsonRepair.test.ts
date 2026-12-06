@@ -70,4 +70,17 @@ describe('repairJson', () => {
   it('has nothing to repair in a valid text', () => {
     expect(repairJson('{"a": [true, false, null, -1.5e-3]}')).toBeUndefined();
   });
+
+  it('repairs 80 000 single-quoted strings quickly', () => {
+    const text = `[${Array.from({ length: 80_000 }, () => "'a'").join(', ')}]`;
+    const start = performance.now();
+    const result = repairJson(text);
+
+    expect(result?.changes[0]?.count).toBe(80_000);
+    expect(performance.now() - start).toBeLessThan(1_500);
+  });
+
+  it('gives up instead of throwing when the repaired text is too deep', () => {
+    expect(repairJson(`${'['.repeat(600)}'a'${']'.repeat(600)}`)).toBeUndefined();
+  });
 });

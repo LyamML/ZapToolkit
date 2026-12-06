@@ -11,6 +11,8 @@ export type JsonErrorCode =
   | 'forbidden-key'
   /** Unflatten: a key is both a value and an object. */
   | 'flat-conflict'
+  /** Flatten: a key is empty or holds the separator, so rebuilding would change it. */
+  | 'flat-ambiguous'
   /** Unflatten: the document is not an object of flat keys. */
   | 'not-flat'
   /** Unescape: the text is not an escaped JSON string. */

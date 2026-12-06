@@ -1,4 +1,5 @@
 import { JsonError } from './JsonError';
+import { JSON_LIMITS } from './JsonLimits';
 import { sizeOf, type JsonMember, type JsonNode } from './JsonNode';
 
 /** What joins the keys of a flattened path (spec A3). */
@@ -17,10 +18,13 @@ function located<T extends object>(value: T): T & { offset: number; length: numb
  * Flattens nested objects and arrays into one object of paths:
  * `{"author": {"name": "Lea"}, "tools": [{"id": 1}]}` → `{"author.name": "Lea", "tools.0.id": 1}`.
  * Empty objects and arrays stay as values, so rebuilding gives the same document back.
- * A plain value at the root has nothing to flatten and comes back as it is.
+ * A plain value, or an empty object or array, at the root has nothing to flatten and comes
+ * back as it is.
+ * @throws JsonError `flat-ambiguous` when a key is empty or holds the separator: the
+ *   flat document would not rebuild into the same one.
  */
 export function flattenJson(root: JsonNode, separator: FlatSeparator): JsonNode {
-  if (root.kind !== 'object' && root.kind !== 'array') {
+  if ((root.kind !== 'object' && root.kind !== 'array') || sizeOf(root) === 0) {
     return root;
   }
   const entries: JsonMember[] = [];
@@ -37,6 +41,11 @@ function collect(node: JsonNode, prefix: string, separator: string, entries: Jso
   const join = (step: string) => (prefix === '' ? step : `${prefix}${separator}${step}`);
   if (node.kind === 'object') {
     for (const entry of node.entries) {
+      if (entry.key === '' || entry.key.includes(separator)) {
+        throw new JsonError('flat-ambiguous', 'A key would not come back the same', {
+          key: entry.key,
+        });
+      }
       collect(entry.value, join(entry.key), separator, entries);
     }
   } else {
@@ -86,7 +95,10 @@ function place(
   separator: string,
   lineOf: (offset: number) => number,
 ): void {
-  const steps = entry.key.split(separator);
+  const steps = entry.key.split(separator, JSON_LIMITS.maxDepth + 1);
+  if (steps.length > JSON_LIMITS.maxDepth) {
+    throw new JsonError('too-deep', 'A key has more parts than the depth limit');
+  }
   if (steps.some((step) => FORBIDDEN.has(step))) {
     throw new JsonError('forbidden-key', 'A key leads to a prototype', { key: entry.key });
   }

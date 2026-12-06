@@ -22,6 +22,8 @@ export const JSON_LIMITS = {
   treeShowAll: 5_000,
   /** Rows of the table. */
   tableRows: 1_000,
+  /** Objects and arrays looked at while searching for the table. */
+  tableScan: 100_000,
   /** Schema errors listed. */
   schemaErrors: 200,
 } as const;

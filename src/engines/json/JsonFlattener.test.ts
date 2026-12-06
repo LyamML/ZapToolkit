@@ -1,4 +1,5 @@
 import { flattenJson, unflattenJson } from './JsonFlattener';
+import { JSON_LIMITS } from './JsonLimits';
 import type { JsonNode } from './JsonNode';
 import { analyzeJson } from './JsonParser';
 import { printJson } from './JsonPrinter';
@@ -37,6 +38,25 @@ describe('flattenJson', () => {
     expect(printJson(flattenJson(parse('[{"a": 1}]'), '.'))).toBe('{"0.a":1}');
     expect(printJson(flattenJson(parse('"text"'), '.'))).toBe('"text"');
     expect(printJson(flattenJson(parse('{}'), '.'))).toBe('{}');
+    expect(printJson(flattenJson(parse('[]'), '.'))).toBe('[]');
+  });
+
+  it.each([
+    ['{"a.b": 1}', '.', 'a.b'],
+    ['{"x": {"": 1}}', '.', ''],
+    ['{"a": {"b": 1}, "a.b": 2}', '.', 'a.b'],
+    ['[{"a/b": 1}]', '/', 'a/b'],
+  ] as const)(
+    'refuses to flatten %s, which would not come back the same',
+    (text, separator, key) => {
+      expect(() => flattenJson(parse(text), separator)).toThrow(
+        expect.objectContaining({ code: 'flat-ambiguous', details: { key } }),
+      );
+    },
+  );
+
+  it('still flattens a key holding another separator', () => {
+    expect(printJson(flattenJson(parse('{"a.b": {"c": 1}}'), '/'))).toBe('{"a.b/c":1}');
   });
 });
 
@@ -72,6 +92,17 @@ describe('unflattenJson', () => {
     expect(() => unflatten('{\n"a.b": 1,\n"a": 2\n}')).toThrow(
       expect.objectContaining({ code: 'flat-conflict', details: { key: 'a', lines: [2, 3] } }),
     );
+  });
+
+  it('refuses a key with more parts than the depth limit', () => {
+    const key = Array.from({ length: 100_000 }, () => 'a').join('.');
+
+    expect(() => unflatten(JSON.stringify({ [key]: 1 }))).toThrow(
+      expect.objectContaining({ code: 'too-deep' }),
+    );
+    expect(
+      unflatten(JSON.stringify({ [Array(JSON_LIMITS.maxDepth).fill('a').join('.')]: 1 })),
+    ).toContain('"a"');
   });
 
   it('refuses a document that is not an object', () => {

@@ -117,6 +117,19 @@ describe('CfworkerSchemaValidator', () => {
     expect(report.total).toBe(300);
   });
 
+  it('goes through 50 000 errors quickly, alternatives kept apart', () => {
+    const many = parse(JSON.stringify(Array.from({ length: 50_000 }, (_, n) => n)));
+    const choice = parse('{"items": {"anyOf": [{"type": "string"}, {"type": "boolean"}]}}');
+    const start = performance.now();
+
+    const report = validator.validate(many, choice);
+
+    expect(performance.now() - start).toBeLessThan(3_000);
+    expect(report.total).toBe(50_000);
+    expect(report.issues).toHaveLength(200);
+    expect(report.issues.every((issue) => issue.keyword === 'anyOf')).toBe(true);
+  });
+
   it('reads 2020-12 when the schema names no draft', () => {
     expect(validator.validate(parse('1'), parse('{"type": "number"}'))).toMatchObject({
       draft: '2020-12',
@@ -137,6 +150,15 @@ describe('CfworkerSchemaValidator', () => {
     );
     expect(() => validator.validate(parse('1'), parse('{"$ref": "#/nowhere"}'))).toThrow(
       expect.objectContaining({ code: 'schema-invalid' }),
+    );
+    expect(() => validator.validate(parse('1'), parse('{"$ref": "#/%ZZ"}'))).toThrow(
+      expect.objectContaining({ code: 'schema-invalid' }),
+    );
+  });
+
+  it('names a schema that refers to itself without end', () => {
+    expect(() => validator.validate(parse('1'), parse('{"$ref": "#"}'))).toThrow(
+      expect.objectContaining({ code: 'schema-loop' }),
     );
   });
 
@@ -167,5 +189,14 @@ describe('schema helpers', () => {
       'file.json',
     );
     expect(externalRef(parse('{"$ref": "#"}'))).toBeUndefined();
+  });
+
+  it('looks for references only where a schema can be, not in values', () => {
+    const values =
+      '{"enum": [{"$ref": "a.json"}], "const": {"$ref": "b.json"}, "examples": [{"$ref": "c.json"}], "default": {"$ref": "d.json"}}';
+    expect(externalRef(parse(values))).toBeUndefined();
+    expect(
+      externalRef(parse('{"properties": {"default": {"$ref": "e.json"}, "enum": {"$ref": "#"}}}')),
+    ).toBe('e.json');
   });
 });

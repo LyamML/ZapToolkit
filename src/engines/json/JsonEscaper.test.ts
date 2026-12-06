@@ -1,3 +1,4 @@
+import { JSON_LIMITS } from './JsonLimits';
 import { escapeJson, unescapeJson } from './JsonEscaper';
 
 describe('escape and unescape', () => {
@@ -20,6 +21,15 @@ describe('escape and unescape', () => {
     expect(() => unescapeJson('"a" "b"')).toThrow(expect.objectContaining({ code: 'not-escaped' }));
     expect(() => unescapeJson(String.raw`bad \q escape`)).toThrow(
       expect.objectContaining({ code: 'not-escaped' }),
+    );
+  });
+
+  it('refuses an escaped text over the size limit, and a result over it', () => {
+    const big = 'a'.repeat(JSON_LIMITS.maxBytes + 1);
+
+    expect(() => unescapeJson(big)).toThrow(expect.objectContaining({ code: 'too-large' }));
+    expect(() => escapeJson('"'.repeat(JSON_LIMITS.maxBytes / 2 + 1))).toThrow(
+      expect.objectContaining({ code: 'too-large' }),
     );
   });
 });

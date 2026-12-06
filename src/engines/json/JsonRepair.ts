@@ -1,3 +1,4 @@
+import { JsonError } from './JsonError';
 import { analyzeJson } from './JsonParser';
 import { LineIndex } from './LineIndex';
 
@@ -42,16 +43,33 @@ export function repairJson(text: string): RepairResult | undefined {
     }
     throw error;
   }
-  if (fixes.length === 0 || analyzeJson(out).status !== 'valid') {
+  if (fixes.length === 0 || !isValid(out)) {
     return undefined;
   }
   return { text: out, changes: group(fixes) };
 }
 
+/** Valid JSON, within the size and depth limits. */
+function isValid(text: string): boolean {
+  try {
+    return analyzeJson(text).status === 'valid';
+  } catch (error) {
+    if (error instanceof JsonError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 function group(fixes: readonly { kind: RepairKind; line: number }[]): RepairChange[] {
   const byKind = new Map<RepairKind, number[]>();
   for (const { kind, line } of fixes) {
-    byKind.set(kind, [...(byKind.get(kind) ?? []), line]);
+    const lines = byKind.get(kind);
+    if (lines === undefined) {
+      byKind.set(kind, [line]);
+    } else {
+      lines.push(line);
+    }
   }
   return [...byKind].map(([kind, all]) => ({ kind, count: all.length, lines: [...new Set(all)] }));
 }

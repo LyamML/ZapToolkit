@@ -1,5 +1,5 @@
 import { JSON_LIMITS } from './JsonLimits';
-import { childrenOf, type JsonNode, type JsonObject } from './JsonNode';
+import { childrenOf, isContainer, type JsonNode, type JsonObject } from './JsonNode';
 import type { PathStep } from './JsonPaths';
 import { printJson } from './JsonPrinter';
 
@@ -23,8 +23,8 @@ export interface JsonTableData {
  */
 export function tableOf(root: JsonNode): JsonTableData | undefined {
   const queue: { node: JsonNode; location: PathStep[] }[] = [{ node: root, location: [] }];
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    const { node, location } = next;
+  // Read in place (no `shift`), and only objects and arrays are queued, a bounded number.
+  for (const { node, location } of queue) {
     if (
       node.kind === 'array' &&
       node.items.length > 0 &&
@@ -33,7 +33,9 @@ export function tableOf(root: JsonNode): JsonTableData | undefined {
       return build(node.items, location);
     }
     for (const [step, child] of childrenOf(node)) {
-      queue.push({ node: child, location: [...location, step] });
+      if (isContainer(child) && queue.length < JSON_LIMITS.tableScan) {
+        queue.push({ node: child, location: [...location, step] });
+      }
     }
   }
   return undefined;
