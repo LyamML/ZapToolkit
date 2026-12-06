@@ -7,8 +7,10 @@ const host = new CodegenWorkerHost();
 
 self.addEventListener('message', (event: MessageEvent<CodegenRequest>) => {
   const request = event.data;
-  // Everything the converter needs is in this file: the time limit starts now.
+  // The time limit starts now; it includes loading a grammar the first time.
   const started: WorkerStarted = { id: request.id, kind: 'started' };
   self.postMessage(started);
-  self.postMessage(host.handle(request));
+  void host.handle(request).then((response) => {
+    self.postMessage(response);
+  });
 });

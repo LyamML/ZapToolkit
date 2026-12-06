@@ -224,7 +224,12 @@ describe('TypeConverterSession', () => {
       request: (body) =>
         new Promise((resolve) => {
           resolvers.push(() => {
-            resolve({ files: [{ name: 'x', content: body.text }], types: 1 });
+            resolve({
+              files: [{ name: 'x', content: body.text }],
+              types: 1,
+              losses: [],
+              typeNames: [],
+            });
           });
         }),
     };

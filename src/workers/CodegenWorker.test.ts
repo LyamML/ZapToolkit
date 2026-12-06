@@ -30,19 +30,19 @@ function body(text: string): CodegenRequestBody {
   };
 }
 
-function failureOfHost(text: string, maxOutputBytes?: number): CodegenFailure {
+async function failureOfHost(text: string, maxOutputBytes?: number): Promise<CodegenFailure> {
   const host =
     maxOutputBytes === undefined
       ? new CodegenWorkerHost()
       : new CodegenWorkerHost(new TypeConverter({ ...CODEGEN_LIMITS, maxOutputBytes }));
-  const response = host.handle({ ...body(text), id: 1 });
+  const response = await host.handle({ ...body(text), id: 1 });
   if (response.ok) throw new Error('Expected a failure');
   return response.failure;
 }
 
 describe('CodegenWorkerHost', () => {
-  it('answers with the files and the number of types', () => {
-    expect(new CodegenWorkerHost().handle({ ...body('{"a": {"b": 1}}'), id: 7 })).toEqual({
+  it('answers with the files and the number of types', async () => {
+    expect(await new CodegenWorkerHost().handle({ ...body('{"a": {"b": 1}}'), id: 7 })).toEqual({
       id: 7,
       ok: true,
       result: {
@@ -54,27 +54,81 @@ describe('CodegenWorkerHost', () => {
           },
         ],
         types: 2,
+        losses: [],
+        typeNames: ['Root', 'A'],
       },
     });
   });
 
-  it('turns each error into a failure code', () => {
-    expect(failureOfHost('')).toEqual({ code: 'empty' });
-    expect(failureOfHost('{')).toMatchObject({ code: 'invalid-json', issue: { line: 1 } });
-    expect(failureOfHost(`"${'a'.repeat(3 * 1024 * 1024)}"`)).toMatchObject({ code: 'too-large' });
-    expect(failureOfHost('['.repeat(65) + ']'.repeat(65))).toEqual({ code: 'too-deep' });
+  it('reads Java, and gives its losses and what it read', async () => {
+    const response = await new CodegenWorkerHost().handle({
+      ...body('@Data class A { int a; B b; void run() {} }'),
+      source: 'java',
+      target: 'json-example',
+      options: defaultOptions('json-example'),
+      id: 3,
+    });
+    expect(response).toEqual({
+      id: 3,
+      ok: true,
+      result: {
+        files: [{ name: 'A.json', content: '{\n  "a": 0,\n  "b": null\n}\n' }],
+        types: 1,
+        losses: [
+          { kind: 'annotation', name: '@Data' },
+          { kind: 'method', name: 'run' },
+          { kind: 'unknown-type', name: 'B' },
+        ],
+        counts: { class: 1, record: 0, interface: 0, type: 0, enum: 0 },
+        typeNames: ['A'],
+      },
+    });
+  });
+
+  it('says where code cannot be read, or that it has no class', async () => {
+    const java = { ...body('class {\n'), source: 'java' as const, id: 1 };
+    expect(await new CodegenWorkerHost().handle(java)).toMatchObject({
+      ok: false,
+      failure: { code: 'invalid-source', position: { line: 1 } },
+    });
+    const none = { ...body('const a = 1;'), source: 'typescript' as const, id: 2 };
+    expect(await new CodegenWorkerHost().handle(none)).toMatchObject({
+      ok: false,
+      failure: { code: 'no-declaration' },
+    });
+  });
+
+  it('says when a reader cannot load (E9)', async () => {
+    const failing = () => Promise.reject(new Error('offline'));
+    const host = new CodegenWorkerHost(
+      new TypeConverter(CODEGEN_LIMITS, { java: failing, typescript: failing }),
+    );
+    expect(await host.handle({ ...body('class A {}'), source: 'java', id: 1 })).toEqual({
+      id: 1,
+      ok: false,
+      failure: { code: 'reader-unavailable' },
+    });
+  });
+
+  it('turns each error into a failure code', async () => {
+    expect(await failureOfHost('')).toEqual({ code: 'empty' });
+    expect(await failureOfHost('{')).toMatchObject({ code: 'invalid-json', issue: { line: 1 } });
+    expect(await failureOfHost(`"${'a'.repeat(3 * 1024 * 1024)}"`)).toMatchObject({
+      code: 'too-large',
+    });
+    expect(await failureOfHost('['.repeat(65) + ']'.repeat(65))).toEqual({ code: 'too-deep' });
     const fields = JSON.stringify(
       Object.fromEntries(Array.from({ length: 2001 }, (_, i) => [`f${String(i)}`, i])),
     );
-    expect(failureOfHost(fields)).toEqual({ code: 'too-many-fields', count: 2001 });
-    expect(failureOfHost(JSON.stringify({ a: 'x'.repeat(1000) }), 10)).toEqual({
+    expect(await failureOfHost(fields)).toEqual({ code: 'too-many-fields', count: 2001 });
+    expect(await failureOfHost(JSON.stringify({ a: 'x'.repeat(1000) }), 10)).toEqual({
       code: 'output-too-large',
       bytes: expect.any(Number) as number,
     });
     const classes = JSON.stringify(
       Array.from({ length: 501 }, (_, i) => ({ [`k${String(i)}`]: { a: i } })),
     );
-    const many = new CodegenWorkerHost().handle({
+    const many = await new CodegenWorkerHost().handle({
       ...body(classes),
       read: { ...READ_DEFAULTS, mergeSameShapes: false },
       id: 1,
@@ -82,11 +136,11 @@ describe('CodegenWorkerHost', () => {
     expect(many).toMatchObject({ ok: false, failure: { code: 'too-many-classes' } });
   });
 
-  it('never sends a stack trace back', () => {
+  it('never sends a stack trace back', async () => {
     const convert = vi.spyOn(TypeConverter.prototype, 'convert').mockImplementation(() => {
       throw new Error('secret');
     });
-    expect(failureOfHost('1')).toEqual({ code: 'worker-failed' });
+    expect(await failureOfHost('1')).toEqual({ code: 'worker-failed' });
     convert.mockRestore();
   });
 });
@@ -102,8 +156,8 @@ class InProcessPort implements CodegenWorkerPort {
   postMessage(request: CodegenRequest): void {
     this.send({ id: request.id, kind: 'started' });
     if (!this.silent) {
-      queueMicrotask(() => {
-        this.send(this.host.handle(request));
+      void this.host.handle(request).then((response) => {
+        this.send(response);
       });
     }
   }

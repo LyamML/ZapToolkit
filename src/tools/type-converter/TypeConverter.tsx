@@ -52,7 +52,7 @@ function overLimit(text: string): number | undefined {
 function highlighterOf(
   target: TargetLanguage,
 ): (text: string) => ReturnType<typeof highlightLines> {
-  if (target === 'json-schema') return highlightLines;
+  if (target === 'json-schema' || target === 'json-example') return highlightLines;
   const language: HighlightLanguage = target === 'zod' ? 'typescript' : target;
   return (text) => highlightCode(text, language);
 }

@@ -335,6 +335,8 @@ function LanguageOptions({ session, state, t }: PanelProps): React.JSX.Element {
         </>
       );
     }
+    case 'json-example':
+      return <></>;
     case 'json-schema': {
       const options = state.options['json-schema'];
       const set = change('json-schema');

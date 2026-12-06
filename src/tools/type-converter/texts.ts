@@ -10,7 +10,7 @@ const LANGUAGES = {
   go: 'Go',
   'json-schema': 'JSON Schema',
   zod: 'Zod',
-} as const satisfies Record<TargetLanguage, string>;
+} as const satisfies Record<Exclude<TargetLanguage, 'json-example'>, string>;
 
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
@@ -25,7 +25,7 @@ export const texts = defineMessages({
     to: 'To',
     json: 'JSON',
     typesGroup: 'Types',
-    languages: LANGUAGES,
+    languages: { ...LANGUAGES, 'json-example': 'Example JSON' },
     open: 'Open',
     openFile: 'Open a file',
     copy: 'Copy',
@@ -142,7 +142,7 @@ export const texts = defineMessages({
     to: 'Vers',
     json: 'JSON',
     typesGroup: 'Types',
-    languages: LANGUAGES,
+    languages: { ...LANGUAGES, 'json-example': 'JSON d’exemple' },
     open: 'Ouvrir',
     openFile: 'Ouvrir un fichier',
     copy: 'Copier',

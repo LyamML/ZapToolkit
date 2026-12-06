@@ -1,4 +1,9 @@
 import type { GeneratedFile } from '../engines/codegen/CodeEmitter';
+import type {
+  DeclarationCounts,
+  ReadLoss,
+  SourcePosition,
+} from '../engines/codegen/read/Declarations';
 import type { ConvertRequest } from '../engines/codegen/TypeConverter';
 import type { JsonIssue } from '../engines/json/JsonParser';
 import type { CommonFailure, WorkerResponse, WorkerStarted } from './RequestWorkerClient';
@@ -15,6 +20,9 @@ export interface CodegenResults {
   readonly convert: {
     readonly files: readonly GeneratedFile[];
     readonly types: number;
+    readonly losses: readonly ReadLoss[];
+    readonly counts?: DeclarationCounts;
+    readonly typeNames: readonly string[];
   };
 }
 
@@ -27,6 +35,12 @@ export type CodegenFailure =
   | { readonly code: 'too-many-classes'; readonly count: number }
   | { readonly code: 'too-many-fields'; readonly count: number }
   | { readonly code: 'output-too-large'; readonly bytes: number }
+  /** Code with no class, interface or record (E8). */
+  | { readonly code: 'no-declaration' }
+  /** A declaration that could not be read, and nothing else: where it breaks. */
+  | { readonly code: 'invalid-source'; readonly position: SourcePosition }
+  /** The grammar of the language could not be loaded (E9). */
+  | { readonly code: 'reader-unavailable' }
   /** The browser cannot start a Web Worker. */
   | { readonly code: 'no-worker' }
   | CommonFailure<CodegenRequestType>;

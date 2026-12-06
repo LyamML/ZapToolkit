@@ -81,6 +81,7 @@ const ALL_DEFAULTS: AllOptions = {
   go: defaultOptions('go'),
   'json-schema': defaultOptions('json-schema'),
   zod: defaultOptions('zod'),
+  'json-example': defaultOptions('json-example'),
 };
 
 /**

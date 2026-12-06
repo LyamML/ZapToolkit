@@ -4,13 +4,25 @@ import type { CodeEmitter, GeneratedFile } from './CodeEmitter';
 import { CSharpEmitter, type CSharpOptions } from './CSharpEmitter';
 import { GoEmitter, type GoOptions } from './GoEmitter';
 import { JavaEmitter, type JavaOptions } from './JavaEmitter';
+import { ExampleEmitter, type ExampleOptions } from './ExampleEmitter';
 import { JsonSchemaEmitter, type JsonSchemaOptions } from './JsonSchemaEmitter';
 import { KotlinEmitter, type KotlinOptions } from './KotlinEmitter';
+import { nameModel, type FieldNames } from './ModelNaming';
 import { PythonEmitter, type PythonOptions } from './PythonEmitter';
 import { TypeInferrer, TypeLimitError, type InferenceOptions } from './TypeInferrer';
 import type { TypeModel } from './TypeModel';
 import { TypeScriptEmitter, type TypeScriptOptions } from './TypeScriptEmitter';
 import { ZodEmitter, type ZodOptions } from './ZodEmitter';
+import {
+  SOURCE_READ_DEFAULTS,
+  SourceReadError,
+  type DeclarationCounts,
+  type DeclarationReader,
+  type ReadLoss,
+  type SourcePosition,
+  type SourceReadOptions,
+} from './read/Declarations';
+import type { SourceLanguage } from './read/SourceDetector';
 
 const MB = 1024 * 1024;
 
@@ -42,11 +54,13 @@ export interface TargetOptions {
   readonly go: GoOptions;
   readonly 'json-schema': JsonSchemaOptions;
   readonly zod: ZodOptions;
+  /** "Example JSON": data written from types read in code (spec 2.3). */
+  readonly 'json-example': ExampleOptions;
 }
 
 export type TargetLanguage = keyof TargetOptions;
 
-/** The targets of lot 1, in the order of the "To" list. */
+/** Every target, in the order of the "To" list: languages, then data. */
 export const TARGET_LANGUAGES: readonly TargetLanguage[] = [
   'typescript',
   'java',
@@ -56,7 +70,33 @@ export const TARGET_LANGUAGES: readonly TargetLanguage[] = [
   'go',
   'json-schema',
   'zod',
+  'json-example',
 ];
+
+/** The languages of code a source may be written in; read by Lezer, loaded when needed. */
+export type CodeLanguage = Exclude<SourceLanguage, 'json'>;
+
+/**
+ * The targets of a source: never the source itself (spec A14), and an example JSON only
+ * from code (from a JSON, it would be the JSON again).
+ */
+export function targetsFor(source: SourceLanguage): readonly TargetLanguage[] {
+  return TARGET_LANGUAGES.filter((target) =>
+    source === 'json' ? target !== 'json-example' : target !== source,
+  );
+}
+
+/** The targets that write the keys as such: "Field names" applies to them (spec A8). */
+const KEY_TARGETS: ReadonlySet<TargetLanguage> = new Set([
+  'typescript',
+  'zod',
+  'json-schema',
+  'json-example',
+]);
+
+export function usesFieldNames(target: TargetLanguage): boolean {
+  return KEY_TARGETS.has(target);
+}
 
 type Emitters = { readonly [L in TargetLanguage]: CodeEmitter<TargetOptions[L]> };
 
@@ -69,6 +109,7 @@ const EMITTERS: Emitters = {
   go: new GoEmitter(),
   'json-schema': new JsonSchemaEmitter(),
   zod: new ZodEmitter(),
+  'json-example': new ExampleEmitter(),
 };
 
 /** The default options of a target. */
@@ -92,15 +133,28 @@ export type TargetChoice = {
 
 export type ConvertRequest = TargetChoice & {
   readonly text: string;
-  /** "Main type name"; made a valid name of the language. */
+  /** "Main type name"; made a valid name of the language. A source in code names its own. */
   readonly rootName: string;
+  /** "Reading the JSON". */
   readonly read: ReadOptions;
+  /** The language of the text; JSON when missing. */
+  readonly source?: SourceLanguage;
+  /** "Reading the Java", for a source in code. */
+  readonly sourceRead?: SourceReadOptions;
+  /** "Field names", for a source in code and a target that writes keys (spec A8). */
+  readonly fieldNames?: FieldNames;
 };
 
 export interface Conversion {
   readonly files: readonly GeneratedFile[];
   /** Types written: classes, interfaces, structs, and the alias of a root that is no object. */
   readonly types: number;
+  /** What a source in code loses on the way (spec 2.2, point 4); empty from a JSON. */
+  readonly losses: readonly ReadLoss[];
+  /** The declarations read, for the status line; missing from a JSON. */
+  readonly counts?: DeclarationCounts;
+  /** The names of the types, main type first: the "Main type" list of the example JSON. */
+  readonly typeNames: readonly string[];
 }
 
 export type CodegenErrorCode =
@@ -110,12 +164,19 @@ export type CodegenErrorCode =
   | 'too-deep'
   | 'too-many-classes'
   | 'too-many-fields'
-  | 'output-too-large';
+  | 'output-too-large'
+  /** The code read has no class, interface or record (E8). */
+  | 'no-declaration'
+  /** A declaration that could not be read, and nothing else to convert. */
+  | 'invalid-source'
+  /** The grammar of the language could not be loaded (E9). */
+  | 'reader-unavailable';
 
 export interface CodegenErrorDetails {
   readonly bytes?: number;
   readonly issue?: JsonIssue;
   readonly count?: number;
+  readonly position?: SourcePosition;
 }
 
 /** Error raised by the converter; the page turns its `code` into a sentence. */
@@ -130,40 +191,105 @@ export class CodegenError extends ZapError {
   }
 }
 
-/** The last model built: changing an option of the language only writes the code again. */
-interface CachedModel {
-  readonly key: string;
+/** A model with what reading the code said about it. */
+interface ReadModel {
   readonly model: TypeModel;
+  readonly losses: readonly ReadLoss[];
+  readonly counts?: DeclarationCounts;
 }
 
+/** The last model built: changing an option of the language only writes the code again. */
+interface CachedModel extends ReadModel {
+  readonly key: string;
+}
+
+/** Loads the reader of a language: its grammar is a separate file, fetched once. */
+export type ReaderLoaders = Readonly<Record<CodeLanguage, () => Promise<DeclarationReader>>>;
+
+const READER_LOADERS: ReaderLoaders = {
+  java: async () => {
+    const { JavaDeclarationReader } = await import('./read/JavaDeclarationReader');
+    return new JavaDeclarationReader();
+  },
+  typescript: async () => {
+    const { TypeScriptDeclarationReader } = await import('./read/TypeScriptDeclarationReader');
+    return new TypeScriptDeclarationReader();
+  },
+};
+
 /**
- * Converts a JSON text into the types of a language: reads it within the limits, learns its
- * types once (TypeInferrer, shared with the JSON workshop), then lets the language's emitter
- * write the files. Nothing of the text is ever run or sent anywhere.
+ * Converts a JSON text, or declarations in Java or TypeScript, into the types of a language:
+ * reads it within the limits, learns its types once (TypeInferrer for a JSON, shared with
+ * the JSON workshop; a reader of code otherwise), then lets the language's emitter write
+ * the files. Nothing of the text is ever run or sent anywhere.
  */
 export class TypeConverter {
   private cached: CachedModel | undefined;
+  private readonly readers = new Map<CodeLanguage, DeclarationReader>();
 
-  constructor(private readonly limits: CodegenLimits = CODEGEN_LIMITS) {}
+  constructor(
+    private readonly limits: CodegenLimits = CODEGEN_LIMITS,
+    private readonly loaders: ReaderLoaders = READER_LOADERS,
+  ) {}
 
+  /** Loads the reader the request needs, once; a JSON needs none. */
+  async prepare(request: Pick<ConvertRequest, 'source'>): Promise<void> {
+    const source = request.source ?? 'json';
+    if (source === 'json' || this.readers.has(source)) return;
+    try {
+      this.readers.set(source, await this.loaders[source]());
+    } catch {
+      throw new CodegenError('reader-unavailable');
+    }
+  }
+
+  /** Converts; a source in code needs its reader loaded first ({@link prepare}). */
   convert(request: ConvertRequest): Conversion {
-    const model = this.modelFor(request);
+    const read = this.modelFor(request);
+    const naming = namingOf(request);
+    const model =
+      (request.source ?? 'json') === 'json'
+        ? read.model
+        : nameModel(read.model, naming.reserved, {
+            fileSafeNames: naming.inference.fileSafeNames ?? false,
+            fieldNames: usesFieldNames(request.target) ? (request.fieldNames ?? 'json') : 'json',
+          });
     const files = emitWith(request, model);
     const bytes = files.reduce((total, file) => total + utf8Length(file.content), 0);
     if (bytes > this.limits.maxOutputBytes) throw new CodegenError('output-too-large', { bytes });
-    return { files, types: model.shapes.length + (model.root.kind === 'object' ? 0 : 1) };
+    return {
+      files,
+      types: model.shapes.length + (model.root.kind === 'object' ? 0 : 1),
+      losses: read.losses,
+      ...(read.counts === undefined ? {} : { counts: read.counts }),
+      typeNames: model.shapes.map((shape) => shape.name),
+    };
   }
 
-  private modelFor(request: ConvertRequest): TypeModel {
+  private modelFor(request: ConvertRequest): ReadModel {
+    const source = request.source ?? 'json';
     const naming = namingOf(request);
-    const key = JSON.stringify([
-      request.text,
-      request.rootName,
-      request.read,
-      [...naming.reserved].sort(),
-      naming.inference,
-    ]);
-    if (this.cached?.key === key) return this.cached.model;
+    // A model read from code does not depend on the target: it is named afterwards.
+    const key = JSON.stringify(
+      source === 'json'
+        ? [
+            source,
+            request.text,
+            request.rootName,
+            request.read,
+            [...naming.reserved].sort(),
+            naming.inference,
+          ]
+        : [source, request.text, request.sourceRead ?? SOURCE_READ_DEFAULTS],
+    );
+    if (this.cached?.key === key) return this.cached;
+    const read = source === 'json' ? this.inferJson(request) : this.readCode(source, request);
+    this.cached = { key, ...read };
+    return read;
+  }
+
+  private inferJson(request: ConvertRequest): ReadModel {
+    const naming = namingOf(request);
     const sample = readSample(request.text, this.limits);
     const inferrer = new TypeInferrer(naming.reserved, {
       ...request.read,
@@ -171,17 +297,33 @@ export class TypeConverter {
       maxShapes: this.limits.maxClasses,
       maxFields: this.limits.maxFields,
     });
-    let model: TypeModel;
     try {
-      model = inferrer.infer(sample, request.rootName);
+      return { model: inferrer.infer(sample, request.rootName), losses: [] };
     } catch (error) {
       if (error instanceof TypeLimitError) {
         throw new CodegenError(error.code, { count: error.count });
       }
       throw error;
     }
-    this.cached = { key, model };
-    return model;
+  }
+
+  private readCode(source: CodeLanguage, request: ConvertRequest): ReadModel {
+    const reader = this.readers.get(source);
+    if (reader === undefined) throw new CodegenError('reader-unavailable');
+    checkSize(request.text, this.limits);
+    if (request.text.trim() === '') throw new CodegenError('empty');
+    try {
+      return reader.read(request.text, request.sourceRead ?? SOURCE_READ_DEFAULTS, this.limits);
+    } catch (error) {
+      if (error instanceof SourceReadError) {
+        const { count, position } = error.details;
+        throw new CodegenError(error.code, {
+          ...(count === undefined ? {} : { count }),
+          ...(position === undefined ? {} : { position }),
+        });
+      }
+      throw error;
+    }
   }
 }
 
@@ -203,6 +345,8 @@ function namingOf(request: ConvertRequest) {
       return EMITTERS['json-schema'].naming(request.options);
     case 'zod':
       return EMITTERS.zod.naming(request.options);
+    case 'json-example':
+      return EMITTERS['json-example'].naming(request.options);
   }
 }
 
@@ -224,16 +368,23 @@ function emitWith(request: ConvertRequest, model: TypeModel): readonly Generated
       return EMITTERS['json-schema'].emitFiles(model, request.options);
     case 'zod':
       return EMITTERS.zod.emitFiles(model, request.options);
+    case 'json-example':
+      return EMITTERS['json-example'].emitFiles(model, request.options);
   }
 }
 
-/** Size and depth are checked before the parser builds anything (spec E3, E4). */
-function readSample(text: string, limits: CodegenLimits) {
+/** The size is checked before any parser reads the text (spec E3). */
+function checkSize(text: string, limits: CodegenLimits): void {
   if (text.length > limits.maxBytes) {
     throw new CodegenError('too-large', { bytes: utf8Length(text) });
   }
   const bytes = utf8Length(text);
   if (bytes > limits.maxBytes) throw new CodegenError('too-large', { bytes });
+}
+
+/** Size and depth are checked before the parser builds anything (spec E3, E4). */
+function readSample(text: string, limits: CodegenLimits) {
+  checkSize(text, limits);
   if (nestingDepth(text) > limits.maxDepth) throw new CodegenError('too-deep');
   const analysis = analyzeJson(text);
   switch (analysis.status) {

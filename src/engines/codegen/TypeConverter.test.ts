@@ -7,6 +7,8 @@ import {
   defaultOptions,
   READ_DEFAULTS,
   TARGET_LANGUAGES,
+  targetsFor,
+  usesFieldNames,
   TypeConverter,
   type ConvertRequest,
   type TargetChoice,
@@ -30,7 +32,7 @@ function failure(run: () => unknown): CodegenError {
 describe('TypeConverter', () => {
   it('writes the example in every target of lot 1', () => {
     const converter = new TypeConverter();
-    const names = TARGET_LANGUAGES.map((target) => {
+    const names = targetsFor('json').map((target) => {
       const choice = { target, options: defaultOptions(target) } as TargetChoice;
       const conversion = converter.convert(request(choice));
       expect(conversion.types).toBe(2);
@@ -164,5 +166,112 @@ describe('TypeConverter', () => {
     const files = new TypeConverter().convert(request(choice, json)).files;
     const size = files.reduce((total, file) => total + file.content.length, 0);
     expect(size).toBeLessThan(CODEGEN_LIMITS.maxOutputBytes);
+  });
+});
+
+const JAVA = `public record Order(long id, @JsonProperty("created_at") Instant createdAt,
+    List<Node> nodes, Status status) {}
+class Node { String label; List<Node> children; }
+enum Status { NEW, DONE }
+`;
+
+function codeRequest(
+  choice: TargetChoice,
+  extra: Pick<ConvertRequest, 'fieldNames'> = {},
+): ConvertRequest {
+  return { ...request(choice, JAVA), source: 'java', ...extra };
+}
+
+describe('TypeConverter, from code (lot 2)', () => {
+  it('offers every target but the source, and an example JSON only from code', () => {
+    expect(targetsFor('json')).not.toContain('json-example');
+    expect(targetsFor('java')).toEqual([
+      'typescript',
+      'kotlin',
+      'csharp',
+      'python',
+      'go',
+      'json-schema',
+      'zod',
+      'json-example',
+    ]);
+    expect(targetsFor('typescript')).not.toContain('typescript');
+    expect(TARGET_LANGUAGES).toHaveLength(9);
+    expect(usesFieldNames('zod')).toBe(true);
+    expect(usesFieldNames('java')).toBe(false);
+  });
+
+  it('needs its reader loaded first, then reads Java into every target', async () => {
+    const converter = new TypeConverter();
+    const choice: TargetChoice = { target: 'typescript', options: defaultOptions('typescript') };
+    expect(failure(() => converter.convert(codeRequest(choice))).code).toBe('reader-unavailable');
+    await converter.prepare({ source: 'java' });
+    await converter.prepare({ source: 'java' });
+    await converter.prepare({});
+    for (const target of targetsFor('java')) {
+      const conversion = converter.convert(
+        codeRequest({ target, options: defaultOptions(target) } as TargetChoice),
+      );
+      expect(conversion.files[0]?.content.length).toBeGreaterThan(0);
+      expect(conversion.counts).toEqual({ class: 1, record: 1, interface: 0, type: 0, enum: 1 });
+    }
+  });
+
+  it('names the types for the target: Node is the DOM’s in TypeScript', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'java' });
+    const choice: TargetChoice = { target: 'typescript', options: defaultOptions('typescript') };
+    const conversion = converter.convert(codeRequest(choice));
+    expect(conversion.typeNames).toEqual(['Order', 'Node2']);
+    expect(conversion.files[0]?.content).toContain('  created_at: string;');
+    expect(conversion.files[0]?.content).toContain('export interface Node2 {');
+    const source = converter.convert(codeRequest(choice, { fieldNames: 'source' }));
+    expect(source.files[0]?.content).toContain('  createdAt: string;');
+  });
+
+  it('keeps the JSON names in a language with annotations, whatever "Field names" says', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'java' });
+    const choice: TargetChoice = { target: 'kotlin', options: defaultOptions('kotlin') };
+    const kotlin = converter.convert(codeRequest(choice, { fieldNames: 'source' }));
+    expect(kotlin.files[0]?.content).toContain('@SerialName("created_at")');
+  });
+
+  it('writes the example JSON from the main type chosen', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'java' });
+    const choice: TargetChoice = {
+      target: 'json-example',
+      options: { ...defaultOptions('json-example'), mainType: 'Node' },
+    };
+    const [file] = converter.convert(codeRequest(choice)).files;
+    expect(file?.name).toBe('Node.json');
+    expect(file?.content.startsWith('{\n  "label": "text",')).toBe(true);
+  });
+
+  it('turns the errors of a reader into its own', async () => {
+    const converter = new TypeConverter({ ...CODEGEN_LIMITS, maxClasses: 1 });
+    await converter.prepare({ source: 'typescript' });
+    const choice: TargetChoice = { target: 'java', options: defaultOptions('java') };
+    const ts = (text: string) => ({ ...request(choice, text), source: 'typescript' as const });
+    expect(failure(() => converter.convert(ts('interface A {} interface B {}'))).details).toEqual({
+      count: 2,
+    });
+    expect(failure(() => converter.convert(ts('  '))).code).toBe('empty');
+    expect(failure(() => converter.convert(ts('type A = 1;'))).code).toBe('no-declaration');
+    const broken = failure(() => converter.convert(ts('interface {\n  a: string;\n')));
+    expect(broken.code).toBe('invalid-source');
+    expect(failure(() => converter.convert(ts('x'.repeat(3 * 1024 * 1024)))).code).toBe(
+      'too-large',
+    );
+  });
+
+  it('reads the code once while only the target changes', async () => {
+    const converter = new TypeConverter();
+    await converter.prepare({ source: 'java' });
+    const read = vi.spyOn(converter as unknown as { readCode: () => unknown }, 'readCode');
+    converter.convert(codeRequest({ target: 'go', options: defaultOptions('go') }));
+    converter.convert(codeRequest({ target: 'zod', options: defaultOptions('zod') }));
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

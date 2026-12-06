@@ -45,6 +45,9 @@ export function failureText(failure: ConverterFailure, t: ConverterTexts, locale
     case 'empty':
     case 'invalid-json':
     case 'superseded':
+    case 'no-declaration':
+    case 'invalid-source':
+    case 'reader-unavailable':
       return '';
   }
 }
