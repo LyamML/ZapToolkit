@@ -1211,7 +1211,8 @@
     min-height: 44px;
   }
 
-  .json-node {
+  .json-node,
+  .json-select select {
     height: 44px;
   }
 }
