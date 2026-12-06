@@ -21,6 +21,7 @@ import type {
   JsonFailure,
   JsonRequest,
   JsonRequestBody,
+  JsonRequestType,
   JsonResponse,
   JsonResults,
   SchemaReportView,
@@ -66,6 +67,23 @@ export class JsonWorkerHost {
     private readonly libraries: JsonLibraries,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /**
+   * Loads the libraries a kind of request needs, before the worker says it started: the
+   * time limit then counts the work, not the download. A failed load is left to `handle`,
+   * which reports it.
+   */
+  async prepare(type: JsonRequestType): Promise<void> {
+    try {
+      if (type === 'query') {
+        await this.libraries.queryEngine();
+      } else if (type === 'validate' || type === 'sample') {
+        await this.libraries.schemaValidator();
+      }
+    } catch {
+      // Reported by `handle`.
+    }
+  }
 
   async handle(request: JsonRequest): Promise<JsonResponse> {
     try {
@@ -207,13 +225,16 @@ export class JsonWorkerHost {
 
   private async sample(body: JsonRequestBody & { type: 'sample' }): Promise<JsonResults['sample']> {
     const schema = this.root(body.schema, 'schema');
-    const text = new ExampleSampler({ ...body.options, now: this.now() }).sample(schema);
+    const { text, truncated } = new ExampleSampler({ ...body.options, now: this.now() }).sample(
+      schema,
+    );
     const analysis = analyzeJson(text);
     if (analysis.status !== 'valid') {
       throw new Error('The example is not valid JSON');
     }
     const validator = await this.libraries.schemaValidator();
-    return { text, report: view(validator.validate(analysis.root, schema), new LineIndex(text)) };
+    const report = view(validator.validate(analysis.root, schema), new LineIndex(text));
+    return { text, report, truncated };
   }
 }
 
@@ -245,12 +266,23 @@ function failureOf(error: unknown): JsonFailure {
     return { code: 'query-syntax', column: error.column };
   }
   if (error instanceof SchemaError) {
-    return error.code === 'external-ref'
-      ? { code: 'external-ref', ref: error.ref ?? '' }
-      : { code: 'schema-invalid' };
+    switch (error.code) {
+      case 'external-ref':
+        return { code: 'external-ref', ref: error.ref ?? '' };
+      case 'schema-loop':
+        return { code: 'schema-loop' };
+      default:
+        return { code: 'schema-invalid' };
+    }
   }
   if (error instanceof JsonError) {
     switch (error.code) {
+      case 'too-large':
+        return { code: 'too-large', bytes: error.details.bytes ?? 0, which: 'document' };
+      case 'too-deep':
+        return { code: 'too-deep', which: 'document' };
+      case 'flat-ambiguous':
+        return { code: 'flat-ambiguous', key: error.details.key ?? '' };
       case 'forbidden-key':
         return { code: 'forbidden-key', key: error.details.key ?? '' };
       case 'flat-conflict':

@@ -158,6 +158,45 @@ describe('JsonWorkerHost', () => {
     ).toEqual({ code: 'not-escaped' });
   });
 
+  it('names the limit an escape, an unescape or a rebuild runs into', async () => {
+    const backslashes = String.fromCharCode(92).repeat(6_000_000);
+    expect(
+      await failure({
+        type: 'transform',
+        text: `"${backslashes}"`,
+        transform: 'escape',
+        options: OPTIONS,
+      }),
+    ).toMatchObject({ code: 'too-large', which: 'document' });
+    expect(
+      await failure({
+        type: 'transform',
+        text: 'a'.repeat(JSON_LIMITS.maxBytes + 1),
+        transform: 'unescape',
+        options: OPTIONS,
+      }),
+    ).toEqual({ code: 'too-large', bytes: JSON_LIMITS.maxBytes + 1, which: 'document' });
+    expect(
+      await failure({
+        type: 'transform',
+        text: JSON.stringify({ [Array(1000).fill('a').join('.')]: 1 }),
+        transform: 'unflatten',
+        options: OPTIONS,
+      }),
+    ).toEqual({ code: 'too-deep', which: 'document' });
+  });
+
+  it('refuses to flatten a key that would not come back the same', async () => {
+    expect(
+      await failure({
+        type: 'transform',
+        text: '{"a.b": 1}',
+        transform: 'flatten',
+        options: OPTIONS,
+      }),
+    ).toEqual({ code: 'flat-ambiguous', key: 'a.b' });
+  });
+
   it('repairs, or says it cannot', async () => {
     expect(
       await result({ type: 'transform', text: "{'a': 1,}", transform: 'repair', options: OPTIONS }),
@@ -196,6 +235,28 @@ describe('JsonWorkerHost', () => {
   it('writes a schema from the document', async () => {
     const { code } = (await result({ type: 'schema', text: '{"a": 1}' })) as { code: string };
     expect(JSON.parse(code)).toMatchObject({ type: 'object', required: ['a'] });
+  });
+
+  it('writes a schema that its own document passes', async () => {
+    const text = JSON.stringify({
+      at: ['2026-12-06T10:00Z', '2026-12-06T10:00:00Z'],
+      day: ['2026-02-31', '2026-02-28'],
+      mail: ['a,b@c.de', 'éa@example.com', 'a@example.com'],
+      site: ['http://[::1', 'https://exämple.com', 'https://example.com'],
+    });
+    const { code } = (await result({ type: 'schema', text })) as { code: string };
+
+    expect(await result({ type: 'validate', text, schema: code })).toMatchObject({
+      report: { valid: true },
+    });
+    for (const value of ['2026-12-06T10:00:00Z', '2026-02-28', 'a@example.com']) {
+      const single = JSON.stringify({ value });
+      const schema = ((await result({ type: 'schema', text: single })) as { code: string }).code;
+      expect(schema).toContain('"format"');
+      expect(await result({ type: 'validate', text: single, schema })).toMatchObject({
+        report: { valid: true },
+      });
+    }
   });
 
   it('runs a query, with values or paths, and marks what it found', async () => {
@@ -269,6 +330,29 @@ describe('JsonWorkerHost', () => {
     expect(await failure({ type: 'validate', text: '{}', schema: '1' })).toEqual({
       code: 'schema-invalid',
     });
+    const words = { text: 't', email: 'u@example.com' };
+    const options = { properties: 'all', arrayItems: 1, words } as const;
+    expect(await failure({ type: 'sample', schema: '{"$ref": "#/%ZZ"}', options })).toEqual({
+      code: 'schema-invalid',
+    });
+    expect(await failure({ type: 'validate', text: '1', schema: '{"$ref": "#"}' })).toEqual({
+      code: 'schema-loop',
+    });
+  });
+
+  it('says when the example was cut', async () => {
+    const options = {
+      properties: 'all',
+      arrayItems: 1,
+      words: { text: 't', email: 'u@example.com' },
+    } as const;
+    expect(
+      await result({ type: 'sample', schema: '{"type": "array", "minItems": 3000000}', options }),
+    ).toMatchObject({ truncated: true, report: { valid: false } });
+    expect(await result({ type: 'sample', schema: '{"type": "integer"}', options })).toMatchObject({
+      text: '0',
+      truncated: false,
+    });
   });
 
   it('creates an example from a schema and checks it', async () => {
@@ -298,6 +382,23 @@ describe('JsonWorkerHost', () => {
     await run({ type: 'query', text, expression: '$.a', output: 'values' }, target);
     await run({ type: 'query', text, expression: '$', output: 'values' }, target);
     expect(parse).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the libraries a request needs before it starts, so loading is not timed', async () => {
+    const queryEngine = vi.fn(() => libraries.queryEngine());
+    const schemaValidator = vi.fn(() => libraries.schemaValidator());
+    const target = new JsonWorkerHost({ queryEngine, schemaValidator });
+    await target.prepare('analyze');
+    expect(queryEngine).not.toHaveBeenCalled();
+    await target.prepare('query');
+    await target.prepare('sample');
+    expect(queryEngine).toHaveBeenCalledTimes(1);
+    expect(schemaValidator).toHaveBeenCalledTimes(1);
+    const broken = new JsonWorkerHost({
+      ...libraries,
+      queryEngine: () => Promise.reject(new Error('offline')),
+    });
+    await expect(broken.prepare('query')).resolves.toBeUndefined();
   });
 
   it('answers with a code only when something unexpected breaks', async () => {
@@ -428,6 +529,24 @@ describe('JsonWorkerClient', () => {
     client.dispose();
     expect(await failureOf(second)).toEqual({ code: 'worker-failed' });
     expect(await failureOf(query)).toEqual({ code: 'worker-failed' });
+  });
+
+  it('keeps one request of a kind in the worker and sends only the latest after it', async () => {
+    const { client, ports } = setUp();
+    const first = client.request({ type: 'analyze', text: '1' });
+    const second = client.request({ type: 'analyze', text: '2' });
+    const third = client.request({ type: 'analyze', text: '3' });
+    const query = client.request({ type: 'query', text: '1', expression: '$', output: 'values' });
+
+    expect(await failureOf(first)).toEqual({ code: 'superseded' });
+    expect(await failureOf(second)).toEqual({ code: 'superseded' });
+    expect(await third).toMatchObject({ analysis: { status: 'valid' } });
+    expect(await query).toMatchObject({ count: 1 });
+    expect(ports[0]?.received.map((request) => ('text' in request ? request.text : ''))).toEqual([
+      '1',
+      '1',
+      '3',
+    ]);
   });
 
   it('stops a query past 2 s and starts a fresh worker for the rest (E12)', async () => {

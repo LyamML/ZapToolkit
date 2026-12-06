@@ -43,12 +43,14 @@ interface Pending {
   settle: ((response: JsonResponse) => void) | undefined;
   /** Set once the worker has started the request. */
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** Sent to the worker; a request waits while one of its kind is there. */
+  posted: boolean;
 }
 
 /**
- * Talks to the JSON Web Worker. One request of each kind at a time: a new analysis
- * replaces the one still waiting (it fails with `superseded`), so typing never piles work
- * up. Each request has a time limit counted from the moment the worker starts it; past it,
+ * Talks to the JSON Web Worker. One request of each kind in the worker at a time: a new
+ * analysis replaces the one still waiting (it fails with `superseded`) and is sent only when
+ * the worker is done with the previous one, so typing never piles work up. Each request has a time limit counted from the moment the worker starts it; past it,
  * the request fails with `timeout`, the worker is stopped (the only way to end a parse or a
  * `pattern` stuck on a crafted input) and the other requests go on in a fresh one.
  */
@@ -76,10 +78,13 @@ export class JsonWorkerClient {
   request<T extends JsonRequestType>(
     body: JsonRequestBody & { readonly type: T },
   ): Promise<JsonResults[T]> {
-    for (const pending of this.pending.values()) {
+    for (const [waitingId, pending] of [...this.pending]) {
       if (pending.body.type === body.type && pending.settle !== undefined) {
         const settle = pending.settle;
         pending.settle = undefined;
+        if (!pending.posted) {
+          this.pending.delete(waitingId);
+        }
         settle({ id: 0, ok: false, failure: { code: 'superseded' } });
       }
     }
@@ -89,6 +94,7 @@ export class JsonWorkerClient {
       this.pending.set(id, {
         body,
         timer: undefined,
+        posted: false,
         settle: (response) => {
           if (response.ok) {
             resolve(response.result as JsonResults[T]);
@@ -97,8 +103,17 @@ export class JsonWorkerClient {
           }
         },
       });
-      this.post(id);
+      if (!this.busyWith(body.type)) {
+        this.post(id);
+      }
     });
+  }
+
+  /** Whether the worker is still on a request of this kind. */
+  private busyWith(type: JsonRequestType): boolean {
+    return [...this.pending.values()].some(
+      (pending) => pending.posted && pending.body.type === type,
+    );
   }
 
   /** Stops the worker; waiting requests fail. Called when the page closes. */
@@ -109,6 +124,7 @@ export class JsonWorkerClient {
   private post(id: number): void {
     const pending = this.pending.get(id);
     if (pending !== undefined) {
+      pending.posted = true;
       this.connect().postMessage({ ...pending.body, id });
     }
   }
@@ -153,6 +169,20 @@ export class JsonWorkerClient {
       this.pending.delete(id);
       clearTimeout(pending.timer);
       pending.settle?.(response);
+      this.sendWaiting(pending.body.type);
+    }
+  }
+
+  /** The worker is free of a kind: the request of that kind still waiting goes in. */
+  private sendWaiting(type: JsonRequestType): void {
+    if (this.port === undefined || this.busyWith(type)) {
+      return;
+    }
+    for (const [id, pending] of this.pending) {
+      if (pending.body.type === type && !pending.posted) {
+        this.post(id);
+        return;
+      }
     }
   }
 

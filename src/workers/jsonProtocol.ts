@@ -93,7 +93,12 @@ export interface JsonResults {
     readonly ranges: readonly TextRange[];
   };
   readonly validate: { readonly report: SchemaReportView };
-  readonly sample: { readonly text: string; readonly report: SchemaReportView };
+  readonly sample: {
+    readonly text: string;
+    readonly report: SchemaReportView;
+    /** Cut to stay small (EXAMPLE_LIMITS): the page says so. */
+    readonly truncated: boolean;
+  };
 }
 
 /** Why a request failed: a code and what the message needs, never content or a stack. */
@@ -109,11 +114,13 @@ export type JsonFailure =
   | { readonly code: 'forbidden-key'; readonly key: string }
   | { readonly code: 'flat-conflict'; readonly key: string; readonly lines: readonly number[] }
   | { readonly code: 'not-flat' }
+  | { readonly code: 'flat-ambiguous'; readonly key: string }
   | { readonly code: 'not-escaped' }
   | { readonly code: 'not-repairable' }
   | { readonly code: 'query-syntax'; readonly column: number }
   | { readonly code: 'external-ref'; readonly ref: string }
   | { readonly code: 'schema-invalid' }
+  | { readonly code: 'schema-loop' }
   /** Past the time limit: the worker was stopped (spec E9, E12, E16). */
   | { readonly code: 'timeout'; readonly kind: JsonRequestType }
   /** The worker could not start or crashed. */

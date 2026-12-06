@@ -148,6 +148,10 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
         f.code === 'flat-conflict'
           ? `“${f.key}” is both a value and an object (lines ${f.lines.join(' and ')}).`
           : '',
+      'flat-ambiguous': (f) =>
+        f.code === 'flat-ambiguous' && f.key !== ''
+          ? `The key “${f.key}” already holds the separator: flattening would change it.`
+          : 'An empty key cannot be flattened.',
       'not-flat': () => 'Only an object of flat keys can be rebuilt.',
       'not-escaped': () => 'This text is not an escaped JSON string.',
       'not-repairable': () => 'Zap cannot repair this JSON without guessing.',
@@ -155,6 +159,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       'external-ref': (f) =>
         `External reference not followed: ${f.code === 'external-ref' ? f.ref : ''}`,
       'schema-invalid': () => 'This schema is not a valid JSON Schema.',
+      'schema-loop': () => 'This schema refers to itself without end ($ref).',
       timeout: () => 'This took too long.',
       'worker-failed': () => 'Something went wrong.',
       'not-text': () => 'This file is not a JSON text.',
@@ -294,6 +299,10 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
         f.code === 'flat-conflict'
           ? `« ${f.key} » est à la fois une valeur et un objet (lignes ${f.lines.join(' et ')}).`
           : '',
+      'flat-ambiguous': (f) =>
+        f.code === 'flat-ambiguous' && f.key !== ''
+          ? `La clé « ${f.key} » contient déjà le séparateur : l’aplatir la changerait.`
+          : 'Une clé vide ne peut pas être aplatie.',
       'not-flat': () => 'Seul un objet de clés aplaties peut être reconstruit.',
       'not-escaped': () => 'Ce texte n’est pas une chaîne JSON échappée.',
       'not-repairable': () => 'Zap ne peut pas réparer ce JSON sans deviner.',
@@ -301,6 +310,7 @@ const sentences: Translations<Sentences> = defineMessages<Sentences>({
       'external-ref': (f) =>
         `Référence externe non suivie : ${f.code === 'external-ref' ? f.ref : ''}`,
       'schema-invalid': () => 'Ce schéma n’est pas un schéma JSON valide.',
+      'schema-loop': () => 'Ce schéma renvoie à lui-même sans fin ($ref).',
       timeout: () => 'Le traitement a pris trop de temps.',
       'worker-failed': () => 'Quelque chose s’est mal passé.',
       'not-text': () => 'Ce fichier n’est pas un texte JSON.',

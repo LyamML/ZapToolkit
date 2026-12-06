@@ -20,9 +20,16 @@ const host = new JsonWorkerHost({
 });
 
 self.addEventListener('message', (event: MessageEvent<JsonRequest>) => {
-  const started: JsonStarted = { id: event.data.id, kind: 'started' };
-  self.postMessage(started);
-  void host.handle(event.data).then((response) => {
-    self.postMessage(response);
-  });
+  const request = event.data;
+  // The time limit starts with `started`: the libraries are loaded first.
+  void host
+    .prepare(request.type)
+    .then(() => {
+      const started: JsonStarted = { id: request.id, kind: 'started' };
+      self.postMessage(started);
+      return host.handle(request);
+    })
+    .then((response) => {
+      self.postMessage(response);
+    });
 });

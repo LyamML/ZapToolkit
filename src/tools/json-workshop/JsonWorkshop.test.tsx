@@ -433,6 +433,7 @@ describe('outputOf', () => {
           result: {
             text: '{}',
             report: { valid: true, draft: '2020-12', draftFromSchema: false, issues: [], total: 0 },
+            truncated: false,
           },
         },
       }),
