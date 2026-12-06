@@ -65,8 +65,8 @@ export const RootItemSchema = z.object({
   d: z.record(z.string(), z.boolean()).optional(),
   e: z.array(z.unknown()).optional(), // No value in the sample to tell this type from.
   f: z.string().email().optional(),
-  g: z.string().datetime().optional(),
-  h: z.string().uuid().optional(),
+  g: z.string().datetime({ offset: true }).optional(),
+  h: z.guid().optional(),
 });
 
 export const RootSchema = z.array(RootItemSchema);

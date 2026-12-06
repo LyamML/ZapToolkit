@@ -16,12 +16,17 @@ export interface ZodOptions {
 
 export const ZOD_DEFAULTS: ZodOptions = { inferTypes: true, dates: 'string' };
 
+/**
+ * Checks no narrower than the inference's own (TypeInferrer): a schema must accept the JSON
+ * it was written from. Date-times may carry an offset; any 8-4-4-4-12 id is a `guid`, since
+ * `uuid()` also asks for version bits the sample may not have.
+ */
 const STRING_CHECKS = {
-  'date-time': 'z.string().datetime()',
+  'date-time': 'z.string().datetime({ offset: true })',
   date: 'z.string().date()',
   email: 'z.string().email()',
   uri: 'z.string().url()',
-  uuid: 'z.string().uuid()',
+  uuid: 'z.guid()',
 } as const;
 
 /**
@@ -93,7 +98,8 @@ class ZodWriter {
         }
         return STRING_CHECKS[type.format];
       case 'integer':
-        return 'z.number().int()';
+        // `.int()` stops at 2^53: past 32 bits the sample may hold larger integers.
+        return type.range === undefined ? 'z.number().int()' : 'z.number()';
       case 'number':
         return 'z.number()';
       case 'boolean':

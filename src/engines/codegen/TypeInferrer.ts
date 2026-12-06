@@ -101,7 +101,15 @@ function isDateTime(value: string): boolean {
 const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?';
 const HOST = new RegExp(`^${LABEL}(?:[.]${LABEL})*$`);
 
+/**
+ * The address check of Zod's `email()` (zod/v4 regexes, "practical email"): an address is
+ * only an `email` if every target accepts it, so the Zod schema takes its own sample.
+ */
+const ZOD_EMAIL =
+  /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
+
 function isEmail(value: string): boolean {
+  if (!ZOD_EMAIL.test(value)) return false;
   const match = /^([A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*)@(.+)$/.exec(value);
   const [name, host] = [match?.[1] ?? '', match?.[2] ?? ''];
   return (
