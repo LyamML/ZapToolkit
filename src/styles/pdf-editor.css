@@ -32,6 +32,84 @@
   src: url('/fonts/liberation/LiberationSans-BoldItalic.ttf') format('truetype');
 }
 
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationSerif-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: normal;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationSerif-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationSerif-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Serif';
+  font-style: italic;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationSerif-BoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationMono-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: normal;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationMono-Bold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: italic;
+  font-weight: 400;
+  src: url('/fonts/liberation/LiberationMono-Italic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Zap Liberation Mono';
+  font-style: italic;
+  font-weight: 700;
+  src: url('/fonts/liberation/LiberationMono-BoldItalic.ttf') format('truetype');
+}
+
+/* Handwriting for a typed signature: downloaded only when "Type" draws with it. */
+@font-face {
+  font-family: 'Zap Caveat';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/handwriting/caveat-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Zap Caveat';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/fonts/handwriting/caveat-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
 .ed {
   --ed-canvas: light-dark(#ebe7da, #08090c);
   --ed-mark: light-dark(rgb(255 213 0 / 35%), rgb(255 225 74 / 30%));
@@ -39,6 +117,22 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+/* The editor fills the window under the top bar (61 px), so the status line stays in view. */
+.ed-frame {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 61px);
+  min-height: 560px;
+}
+
+.ed-frame > * {
+  flex: none;
+}
+
+.ed-frame > .ed-work {
+  flex: 1 1 auto;
 }
 
 /* ---- Document bar ---- */
@@ -191,7 +285,6 @@
 .ed-work {
   display: grid;
   grid-template-columns: 136px minmax(0, 1fr) 312px;
-  height: max(520px, calc(100vh - 250px));
   min-height: 0;
 }
 
@@ -289,6 +382,101 @@
   box-shadow: var(--zap-shadow-paper);
 }
 
+.ed-page:focus-visible {
+  outline: 3px solid var(--zap-focus);
+  outline-offset: 4px;
+}
+
+/* ---- Objects on the page: one button each, for the keyboard (spec § 5) ---- */
+.ed-obj {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ed-obj-focus {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  opacity: 1;
+}
+
+.ed-obj-focus:focus {
+  outline: none;
+}
+
+.ed-obj-focus:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a14;
+}
+
+.ed-obj.is-selected .ed-obj-focus {
+  box-shadow: 0 0 0 1.5px #1c1a14;
+}
+
+.ed-obj.is-selected .ed-obj-focus:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a14;
+}
+
+/* The resize handle: a small square drawn, 44 px to touch (WCAG 2.5.8 and § 5). */
+.ed-handle {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.ed-handle::after {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #1c1a14;
+  border-radius: 3px;
+  background: #fff;
+  content: '';
+}
+
+.ed-handle:focus {
+  outline: none;
+}
+
+.ed-handle:focus-visible::after {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1c1a14;
+}
+
+/* An image dropped or pasted follows the pointer until it is placed. */
+.ed-ghost image {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.ed-ghost rect {
+  fill: none;
+  stroke: #1c1a14;
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .ed-page-canvas {
   display: block;
 }
@@ -357,6 +545,38 @@
   pointer-events: none;
 }
 
+/* The new text, typed on the word it replaces; a mirror under it dots the characters
+   that another font writes (mock-up screen 3 bis). */
+.ed-inline-wrap {
+  position: absolute;
+  z-index: 3;
+  display: block;
+}
+
+.ed-inline-wrap .ed-inline {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.ed-inline-mirror {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  overflow: hidden;
+  color: transparent;
+  line-height: 1.15;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.ed-fallback {
+  border-bottom: 1.5px dotted #a1261b;
+}
+
 .ed-inline {
   position: absolute;
   z-index: 3;
@@ -383,6 +603,27 @@
 }
 
 /* ---- Panel ---- */
+.ed-font {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ed-font-note {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+}
+
+.ed-image-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .ed-panel {
   display: flex;
   flex-direction: column;
@@ -413,8 +654,8 @@
 }
 
 .ed-panel-head .icon-button {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 9px;
   color: var(--zap-ink);
 }
@@ -547,7 +788,7 @@
 
 .ed .seg button {
   flex: 1;
-  min-height: 34px;
+  min-height: 38px;
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
@@ -570,8 +811,8 @@
 .ed .fmt button {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--zap-line-strong);
   border-radius: 9px;
   background: var(--zap-surface);
@@ -596,14 +837,20 @@
   gap: 8px;
 }
 
+/* A 44 px target around a 32 px disc; its outline shows on both themes. */
 .ed .sw {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
+  margin: 6px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(28 26 20 / 25%);
+  box-shadow: inset 0 0 0 1px light-dark(rgb(28 26 20 / 35%), rgb(242 241 234 / 55%));
   cursor: pointer;
+}
+
+.ed .swatches {
+  margin: -6px;
 }
 
 .ed .sw[aria-pressed='true'] {
@@ -612,46 +859,13 @@
     0 0 0 4px var(--zap-ink);
 }
 
-.ed .sw-ink,
+/* The inks of the signature (the panel gives its colours inline). */
 .ed .sw-black {
   background: #1c1a14;
 }
 
 .ed .sw-blue {
   background: #1f3a8a;
-}
-
-.ed .sw-red {
-  background: #a1261b;
-}
-
-.ed .sw-green {
-  background: #1f7a45;
-}
-
-.ed .sw-white {
-  background: #fff;
-}
-
-.ed .sw-yellow {
-  background: #ffd500;
-}
-
-.ed .sw-coral {
-  background: #ff9f8a;
-}
-
-/* Marking colours: lighter than the text ones. */
-.ed .swatches .sw-green:nth-child(2) {
-  background: #7ed3a0;
-}
-
-.ed .swatches .sw-blue:nth-child(3) {
-  background: #8cc0ff;
-}
-
-.ed .swatches .sw-red:nth-child(5) {
-  background: #c0392b;
 }
 
 .ed .ok-line,
@@ -768,8 +982,8 @@
 }
 
 .ed-list .icon-button {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   margin-left: auto;
 }
 
@@ -790,6 +1004,10 @@
 
 .ed-status .push {
   margin-left: auto;
+}
+
+.ed-status .push.is-warning {
+  color: var(--zap-danger);
 }
 
 .ed-status .is-ink {
@@ -934,6 +1152,11 @@
 
 /* ---- Phone (mock-up screen 11) ---- */
 @media (max-width: 899px) {
+  /* The name of the tool fits whole at 375 px. */
+  .ed .tool-band-inner {
+    gap: 10px;
+  }
+
   .ed-desk,
   .ed-tools,
   .ed-hint {
@@ -964,7 +1187,17 @@
   .ed-work {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
-    height: calc(100vh - 230px);
+  }
+
+  /* While a word is replaced, the sheet keeps the new text and the actions only, so the
+     page stays in view above it (mock-up screen 11). */
+  .ed-panel.is-compact .ed-full-only,
+  .ed-panel.is-compact .ed-replace-style > :not(.ed-error) {
+    display: none;
+  }
+
+  .ed-panel.is-compact .ed-replace-style:not(:has(.ed-error)) {
+    display: none;
   }
 
   .ed-canvas {
@@ -1029,4 +1262,15 @@
 
 .ed-ann-highlight {
   mix-blend-mode: multiply;
+}
+
+/* At 320 px too, the name of the tool fits whole. */
+@media (max-width: 359px) {
+  .ed .tool-band-inner {
+    gap: 8px;
+  }
+
+  .ed .tool-band h1 {
+    font-size: 17px;
+  }
 }
