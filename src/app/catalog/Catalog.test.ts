@@ -105,12 +105,13 @@ describe('the site catalogue', () => {
       ]),
     );
 
+    // Edit a PDF, built, comes right after Organize PDF.
     expect(shown['pdf']).toEqual([
       'Organize PDF',
+      'Edit a PDF',
       'Stamp a PDF',
       'PDF to images',
       'Images to PDF',
-      'PDF inspector',
     ]);
     expect(shown['data']).toEqual([
       'JSON workshop',

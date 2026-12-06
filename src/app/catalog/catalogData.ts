@@ -55,6 +55,17 @@ export const catalog = new Catalog([
         '/pdf/organize',
       ),
       tool(
+        'pdf-editor',
+        { en: 'Edit a PDF', fr: 'Éditer un PDF' },
+        {
+          en: 'Replace a text, sign, fill in, annotate.',
+          fr: 'Remplacer un texte, signer, remplir, annoter.',
+        },
+        'pen',
+        'pdf-editor pdf-edit pdf-edit-text pdf-sign pdf-fill-form pdf-flatten pdf-annotate pdf-add-text pdf-add-image pdf-whiteout',
+        '/pdf/edit',
+      ),
+      tool(
         'pdf-stamp',
         { en: 'Stamp a PDF', fr: 'Tamponner un PDF' },
         {
@@ -87,17 +98,6 @@ export const catalog = new Catalog([
         { en: 'See and remove the metadata.', fr: 'Voir et retirer les métadonnées.' }, // provisional
         'inspect',
         'pdf-inspector pdf-remove-metadata pdf-structure pdf-page-counter pdf-page-dimensions pdf-version pdf-fonts pdf-attachments pdf-color-space',
-      ),
-      tool(
-        'pdf-editor',
-        { en: 'Edit a PDF', fr: 'Éditer un PDF' },
-        {
-          en: 'Replace a text, sign, fill in, annotate.',
-          fr: 'Remplacer un texte, signer, remplir, annoter.',
-        },
-        'pen',
-        'pdf-editor pdf-edit pdf-edit-text pdf-sign pdf-fill-form pdf-flatten pdf-annotate pdf-add-text pdf-add-image pdf-whiteout',
-        '/pdf/edit',
       ),
       tool(
         'printable-document',
