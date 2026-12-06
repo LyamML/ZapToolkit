@@ -202,4 +202,31 @@ public class Root
     expect(names).toContain('Class');
     expect(names).toContain('ToString_');
   });
+
+  it('says when System.Text.Json needs a converter for BigInteger', () => {
+    const big = '{"huge": 123456789012345678901234567890}';
+    expect(emit(big)).toContain(
+      '    public BigInteger Huge { get; set; } // BigInteger needs a JsonConverter with System.Text.Json.',
+    );
+    expect(emit(big, { serializer: 'newtonsoft' })).toContain(
+      '    public BigInteger Huge { get; set; }\n',
+    );
+  });
+
+  it('never names a class after a type its usings bring', () => {
+    const reserved = new CSharpEmitter().naming().reserved;
+    for (const name of [
+      'DateOnly',
+      'DateTimeOffset',
+      'BigInteger',
+      'List',
+      'Dictionary',
+      'JsonPropertyName',
+      'JsonProperty',
+      'Guid',
+      'Uri',
+    ]) {
+      expect(reserved.has(name)).toBe(true);
+    }
+  });
 });

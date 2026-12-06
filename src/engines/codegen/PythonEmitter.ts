@@ -107,7 +107,10 @@ class PythonWriter {
 
   private pydantic(shape: ObjectShape): string {
     this.use('pydantic', 'BaseModel');
-    const namer = new MemberNamer('snake', PYDANTIC_MEMBERS);
+    // Pydantic keeps `model_*` for itself: such a key gets another name and an alias.
+    const namer = new MemberNamer('snake', PYDANTIC_MEMBERS, [], (name) =>
+      name.startsWith('model_') ? `field_${name}` : name,
+    );
     const lines = shape.fields.map((field) => {
       const name = namer.name(field.key);
       const { text, missing } = this.fieldType(field);

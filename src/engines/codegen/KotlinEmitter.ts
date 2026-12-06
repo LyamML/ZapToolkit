@@ -2,7 +2,7 @@ import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
 import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
-import { typeNote } from './TypeNotes';
+import { hasBigInteger, joinNotes, typeNote } from './TypeNotes';
 import { splitNull } from './TypeWalk';
 
 /** Kotlin options (spec 2.7). */
@@ -25,6 +25,27 @@ export const KOTLIN_DEFAULTS: KotlinOptions = {
 
 const INDENT = '    ';
 
+/** Types the generated code may import: a class of that name would hide one of them. */
+const IMPORTED_NAMES = [
+  'Serializable',
+  'SerialName',
+  'JsonElement',
+  'JsonPrimitive',
+  'JsonProperty',
+  'SerializedName',
+  'Json',
+  'JsonClass',
+  'LocalDate',
+  'OffsetDateTime',
+  'BigInteger',
+];
+
+/** Fixed notes on an integer past 64 bits (always in English). */
+const BIG_NOTES = {
+  kotlinx: 'A number past 64 bits: kept as its JSON value.',
+  moshi: 'BigInteger needs a JsonAdapter with Moshi.',
+} as const;
+
 /** The annotation that keeps a JSON name, and its import, per library. */
 const NAME_ANNOTATIONS = {
   kotlinx: { name: 'SerialName', from: 'kotlinx.serialization.SerialName' },
@@ -44,7 +65,7 @@ export class KotlinEmitter implements CodeEmitter<KotlinOptions> {
 
   naming(): EmitterNaming {
     return {
-      reserved: new Set([...RESERVED_NAMES.kotlin, 'JsonElement']),
+      reserved: new Set([...RESERVED_NAMES.kotlin, ...IMPORTED_NAMES]),
       inference: {},
     };
   }
@@ -93,7 +114,12 @@ class KotlinWriter {
       const maybeMissing = nullable || field.optional;
       const text = `${this.typeText(type)}${maybeMissing ? '?' : ''}`;
       const fallback = maybeMissing && this.options.nullDefaults ? ' = null' : '';
-      const note = typeNote(field.type);
+      const library = this.options.library;
+      const bigNote =
+        (library === 'kotlinx' || library === 'moshi') && hasBigInteger(field.type)
+          ? BIG_NOTES[library]
+          : undefined;
+      const note = joinNotes(typeNote(field.type), bigNote);
       return `${INDENT}${this.nameAnnotation(field.key, name)}${keyword} ${name}: ${text}${fallback},${note === undefined ? '' : ` // ${note}`}`;
     });
     return `${annotations}data class ${shape.name}(\n${properties.join('\n')}\n)\n`;
@@ -133,6 +159,11 @@ class KotlinWriter {
         }
         return 'String';
       case 'integer':
+        if (type.range === 'big' && this.options.library === 'kotlinx') {
+          // kotlinx.serialization has no serializer for BigInteger.
+          this.imports.add('kotlinx.serialization.json.JsonPrimitive');
+          return 'JsonPrimitive';
+        }
         if (type.range === 'big') {
           this.imports.add('java.math.BigInteger');
           return 'BigInteger';

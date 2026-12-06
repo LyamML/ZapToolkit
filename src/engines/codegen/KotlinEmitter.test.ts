@@ -102,7 +102,9 @@ data class RootItem(
     );
     expect(code).toContain('    val small: Int,');
     expect(code).toContain('    val large: Long,');
-    expect(code).toContain('    val huge: BigInteger,');
+    expect(code).toContain(
+      '    val huge: JsonPrimitive, // A number past 64 bits: kept as its JSON value.',
+    );
     expect(code).toContain('    val ratio: Double,');
     expect(code).toContain('    val scores: Map<String, List<Int?>>,');
     expect(code).toContain(
@@ -111,7 +113,7 @@ data class RootItem(
     expect(code).toContain(
       '    val mixed: List<JsonElement>, // Values of several types in the sample.',
     );
-    expect(code).toContain('import java.math.BigInteger');
+    expect(code).toContain('import kotlinx.serialization.json.JsonPrimitive');
     expect(code).toContain('import kotlinx.serialization.json.JsonElement');
     expect(emit('{"any": [1, "a"]}', { library: 'gson' })).toContain('val any: List<Any>,');
   });
@@ -158,5 +160,39 @@ data class RootItem(
     expect(code).toContain('@SerialName("\\"")');
     expect(code).toContain('@SerialName("a\\u202eb")');
     expect(code).toContain('@SerialName("class") val class_: Int,');
+  });
+
+  it('keeps integers past 64 bits as JSON with kotlinx, which has no BigInteger serializer', () => {
+    const big = '{"huge": 123456789012345678901234567890}';
+    const kotlinx = emit(big);
+    expect(kotlinx).toContain(
+      '    val huge: JsonPrimitive, // A number past 64 bits: kept as its JSON value.',
+    );
+    expect(kotlinx).toContain('import kotlinx.serialization.json.JsonPrimitive');
+    expect(kotlinx).not.toContain('BigInteger');
+    expect(emit(big, { library: 'jackson' })).toContain('    val huge: BigInteger,\n');
+    expect(emit(big, { library: 'moshi' })).toContain(
+      '    val huge: BigInteger, // BigInteger needs a JsonAdapter with Moshi.',
+    );
+  });
+
+  it('never names a class after a type it imports', () => {
+    const reserved = new KotlinEmitter().naming().reserved;
+    for (const name of [
+      'Serializable',
+      'SerialName',
+      'JsonElement',
+      'JsonPrimitive',
+      'JsonProperty',
+      'SerializedName',
+      'Json',
+      'JsonClass',
+      'LocalDate',
+      'OffsetDateTime',
+      'BigInteger',
+    ]) {
+      expect(reserved.has(name)).toBe(true);
+    }
+    expect(emit('{"jsonPrimitive": {"a": 1}}')).toContain('data class RootJsonPrimitive(');
   });
 });

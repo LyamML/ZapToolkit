@@ -167,7 +167,7 @@ class Node(BaseModel):
     expect(code).toContain('    json_: int = Field(alias="json")');
     expect(code).toContain('    class_: int = Field(alias="class")');
     expect(code).toContain('    str_: int = Field(alias="str")');
-    expect(code).toContain('    model_config_: int = Field(alias="model_config")');
+    expect(code).toContain('    field_model_config: int = Field(alias="model_config")');
   });
 
   it('turns hostile keys into valid fields and escapes their JSON names', () => {
@@ -200,5 +200,13 @@ class Node(BaseModel):
     expect(names).toHaveLength(keys.length);
     for (const name of names) expect(name).toMatch(/^[a-z_][a-z0-9_]*$/);
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('renames the keys Pydantic keeps for itself (model_*), through an alias', () => {
+    const code = emit('{"model_name": "a", "model_config": 1}');
+    expect(code).toContain('    field_model_name: str = Field(alias="model_name")');
+    expect(code).toContain('    field_model_config: int = Field(alias="model_config")');
+    expect(code).not.toMatch(/^ {4}model_/m);
+    expect(emit('{"model_name": "a"}', { style: 'dataclass' })).toContain('    model_name: str');
   });
 });

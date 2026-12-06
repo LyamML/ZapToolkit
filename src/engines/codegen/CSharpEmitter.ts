@@ -2,7 +2,7 @@ import type { CodeEmitter, EmitterNaming, GeneratedFile } from './CodeEmitter';
 import { quote } from './LiteralEscaper';
 import { MemberNamer, packageSegments, RESERVED_MEMBERS, RESERVED_NAMES } from './NameResolver';
 import type { ObjectShape, TypeModel, TypeRef } from './TypeModel';
-import { typeNote } from './TypeNotes';
+import { hasBigInteger, joinNotes, typeNote } from './TypeNotes';
 import { splitNull } from './TypeWalk';
 
 /** C# options (spec 2.7). */
@@ -28,6 +28,9 @@ export const CSHARP_DEFAULTS: CSharpOptions = {
 };
 
 const INDENT = '    ';
+
+/** Fixed note: System.Text.Json reads no BigInteger without a converter (in English). */
+const BIG_NOTE = 'BigInteger needs a JsonConverter with System.Text.Json.';
 
 const VALUE_TYPES: ReadonlySet<string> = new Set([
   'int',
@@ -106,7 +109,11 @@ class CSharpFile {
       const valueType = VALUE_TYPES.has(text);
       const mark = maybeMissing && (valueType || this.options.nullable) ? '?' : '';
       const required = !maybeMissing && !valueType && this.options.nullable ? 'required ' : '';
-      const note = typeNote(field.type);
+      const bigNote =
+        this.options.serializer === 'system-text-json' && hasBigInteger(field.type)
+          ? BIG_NOTE
+          : undefined;
+      const note = joinNotes(typeNote(field.type), bigNote);
       const lines: string[] = [];
       const attribute = this.nameAttribute(field.key, name);
       if (attribute !== undefined) lines.push(`${INDENT}${attribute}`);

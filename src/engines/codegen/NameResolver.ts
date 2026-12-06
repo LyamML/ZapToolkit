@@ -132,7 +132,8 @@ export const RESERVED_NAMES: Readonly<Record<NamingLanguage, ReadonlySet<string>
  */
 export const RESERVED_MEMBERS: Readonly<Record<NamingLanguage, ReadonlySet<string>>> = {
   typescript: new Set(),
-  java: wordSet(JAVA_KEYWORDS, '_'),
+  // Records may not have these components (JLS 8.10.1); classes keep them free too.
+  java: wordSet(JAVA_KEYWORDS, '_ hashCode toString getClass wait notify notifyAll clone finalize'),
   kotlin: wordSet(KOTLIN_KEYWORDS),
   csharp: wordSet(
     CSHARP_KEYWORDS,
@@ -210,17 +211,21 @@ export function memberName(key: string, style: CaseStyle): string {
 export class MemberNamer {
   private readonly given = new Set<string>();
 
-  /** @param taken names the class already uses, such as its own name in C#. */
+  /**
+   * @param taken names the class already uses, such as its own name in C#.
+   * @param adjust changes a name before it is checked, such as Pydantic's `model_` prefix.
+   */
   constructor(
     private readonly style: CaseStyle,
     private readonly reserved: ReadonlySet<string>,
     taken: Iterable<string> = [],
+    private readonly adjust: (name: string) => string = (name) => name,
   ) {
     for (const name of taken) this.given.add(name.toLowerCase());
   }
 
   name(key: string): string {
-    let base = memberName(key, this.style);
+    let base = this.adjust(memberName(key, this.style));
     if (this.reserved.has(base)) base = `${base}_`;
     let name = base;
     for (let suffix = 2; this.given.has(name.toLowerCase()); suffix += 1) {

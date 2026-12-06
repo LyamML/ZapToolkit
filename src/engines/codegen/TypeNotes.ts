@@ -47,3 +47,25 @@ export function typeNote(type: TypeRef): string | undefined {
   }
   return undefined;
 }
+
+/** An integer past 64 bits somewhere in the type: some libraries cannot read it as such. */
+export function hasBigInteger(type: TypeRef): boolean {
+  switch (type.kind) {
+    case 'integer':
+      return type.range === 'big';
+    case 'array':
+      return hasBigInteger(type.item);
+    case 'map':
+      return hasBigInteger(type.value);
+    case 'union':
+      return type.members.some(hasBigInteger);
+    default:
+      return false;
+  }
+}
+
+/** The notes of a field, joined: the type's own first. */
+export function joinNotes(...notes: readonly (string | undefined)[]): string | undefined {
+  const text = notes.filter((note) => note !== undefined).join(' ');
+  return text === '' ? undefined : text;
+}
