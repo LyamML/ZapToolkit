@@ -5,7 +5,7 @@ import { TypeInferrer } from '../TypeInferrer';
 import type { ObjectShape, TypeModel, TypeRef } from '../TypeModel';
 import { TYPESCRIPT_DEFAULTS, TypeScriptEmitter } from '../TypeScriptEmitter';
 import { SOURCE_READ_DEFAULTS, SourceReadError, type SourceReadOptions } from './Declarations';
-import { JavaDeclarationReader, javaString } from './JavaDeclarationReader';
+import { JavaDeclarationReader } from './JavaDeclarationReader';
 import { analyzeJson } from '../../json/JsonParser';
 
 const LIMITS = { maxDepth: 64, maxClasses: 500, maxFields: 2_000 };
@@ -345,10 +345,6 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
     const start = performance.now();
     expect(read(classes.join('\n')).model.shapes).toHaveLength(400);
     expect(performance.now() - start).toBeLessThan(2_000);
-  });
-
-  it('reads the escapes of a Java string', () => {
-    expect(javaString(String.raw`"a\"b\\c\nA\101\s"`)).toBe('a"b\\c\nAA ');
   });
 
   it('goes there and back: Java, example JSON, then types again', () => {

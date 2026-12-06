@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TypeRef } from '../TypeModel';
 import { DeclarationModelBuilder, union } from './DeclarationModelBuilder';
-import {
-  LineIndex,
-  LossLog,
-  SourceReadError,
-  type Declaration,
-  type TypeExpr,
-} from './Declarations';
+import { LossLog, SourceReadError, type Declaration, type TypeExpr } from './Declarations';
 
 const LIMITS = { maxDepth: 64, maxClasses: 500, maxFields: 2_000 };
 const STRING: TypeRef = { kind: 'string' };
@@ -114,7 +108,7 @@ describe('DeclarationModelBuilder', () => {
     }));
     const declarations: Declaration[] = [
       { kind: 'class', name: 'A', fields },
-      { kind: 'class', name: 'B', parent: 'A', fields: [] },
+      { kind: 'class', name: 'B', parents: ['A'], fields: [] },
     ];
     expect(() => build(declarations, { ...LIMITS, maxFields: 10 })).toThrow(
       expect.objectContaining({ code: 'too-many-fields', details: { count: 11 } }),
@@ -144,7 +138,7 @@ describe('union', () => {
   });
 });
 
-describe('LossLog and LineIndex', () => {
+describe('LossLog', () => {
   it('says each loss once, up to a thousand', () => {
     const log = new LossLog();
     log.add({ kind: 'method', name: 'a' });
@@ -155,14 +149,5 @@ describe('LossLog and LineIndex', () => {
     expect(log.losses).toHaveLength(3);
     for (let index = 0; index < 2_000; index += 1) log.add({ kind: 'method', name: String(index) });
     expect(log.losses).toHaveLength(1_000);
-  });
-
-  it('turns offsets into lines and columns', () => {
-    const index = new LineIndex('ab\ncd\n\nef');
-    expect(index.position(0)).toEqual({ line: 1, column: 1 });
-    expect(index.position(2)).toEqual({ line: 1, column: 3 });
-    expect(index.position(3)).toEqual({ line: 2, column: 1 });
-    expect(index.position(6)).toEqual({ line: 3, column: 1 });
-    expect(index.position(8)).toEqual({ line: 4, column: 2 });
   });
 });

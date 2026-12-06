@@ -1,11 +1,11 @@
 import type { SyntaxNode } from '@lezer/common';
 import { parser } from '@lezer/java';
 
+import { LineIndex } from '../../json/LineIndex';
 import { clipped } from '../NameResolver';
 import type { TypeRef } from '../TypeModel';
 import { DeclarationModelBuilder } from './DeclarationModelBuilder';
 import {
-  LineIndex,
   LossLog,
   SourceReadError,
   type Declaration,
@@ -17,6 +17,7 @@ import {
   type SourceReadOptions,
   type TypeExpr,
 } from './Declarations';
+import { children, firstError, stringValue } from './SyntaxTree';
 
 const type = (ref: TypeRef): TypeExpr => ({ kind: 'type', type: ref });
 const NULL = type({ kind: 'null' });
@@ -143,6 +144,8 @@ const TYPE_NODES = new Set([
   'AnnotatedType',
 ]);
 
+const TYPE_ARGUMENTS = new Set(['TypeArguments']);
+
 const DECLARATIONS = new Set(['ClassDeclaration', 'RecordDeclaration', 'EnumDeclaration']);
 const NOT_READ = new Set(['InterfaceDeclaration', 'AnnotationTypeDeclaration']);
 const SKIPPED = new Set([
@@ -166,28 +169,6 @@ interface JavaType {
   readonly primitive: boolean;
   /** `Optional<T>`: the field may be missing. */
   readonly optional: boolean;
-}
-
-function* children(node: SyntaxNode): Generator<SyntaxNode> {
-  for (let child = node.firstChild; child !== null; child = child.nextSibling) yield child;
-}
-
-/** The text of a Java string literal: quotes taken off, escapes read. */
-export function javaString(literal: string): string {
-  const body = literal.slice(1, -1);
-  return body.replace(/\\(u+[0-9a-fA-F]{4}|[0-7]{1,3}|.)/g, (_match, escape: string) => {
-    if (escape.startsWith('u')) return String.fromCharCode(parseInt(escape.slice(-4), 16));
-    if (/^[0-7]/.test(escape)) return String.fromCharCode(parseInt(escape, 8));
-    const simple: Readonly<Record<string, string>> = {
-      n: '\n',
-      t: '\t',
-      r: '\r',
-      b: '\b',
-      f: '\f',
-      s: ' ',
-    };
-    return simple[escape] ?? escape;
-  });
 }
 
 /**
@@ -232,7 +213,7 @@ class JavaReading {
       // Something that looks like a declaration but could not be read: say where.
       if (this.firstError !== undefined && /\b(?:class|record|enum)\b/.test(this.text)) {
         throw new SourceReadError('invalid-source', {
-          position: this.lines.position(this.firstError),
+          position: this.lines.at(this.firstError),
         });
       }
       throw new SourceReadError('no-declaration');
@@ -262,7 +243,7 @@ class JavaReading {
 
   private unreadable(offset: number): void {
     this.firstError ??= offset;
-    this.losses.add({ kind: 'unreadable', line: this.lines.position(offset).line });
+    this.losses.add({ kind: 'unreadable', line: this.lines.at(offset).line });
   }
 
   /**
@@ -271,15 +252,7 @@ class JavaReading {
    * right: an error inside type arguments does not count.
    */
   private errorIn(node: SyntaxNode): number | undefined {
-    const stack: SyntaxNode[] = [node];
-    for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
-      if (current.type.isError) return current.from;
-      if (current.name === 'TypeArguments') continue;
-      for (let child = current.lastChild; child !== null; child = child.prevSibling) {
-        stack.push(child);
-      }
-    }
-    return undefined;
+    return firstError(node, TYPE_ARGUMENTS);
   }
 
   private declaration(node: SyntaxNode, depth: number, outer: ReadonlySet<string>): void {
@@ -317,7 +290,7 @@ class JavaReading {
     const declaration: Declaration =
       parent === undefined
         ? { kind: 'class', name, fields }
-        : { kind: 'class', name, parent, fields };
+        : { kind: 'class', name, parents: [parent], fields };
     this.declarations.push(declaration);
     const body = node.getChild('ClassBody') ?? node.getChild('RecordBody');
     if (body !== null) this.members(body, depth, scope, fields);
@@ -483,7 +456,7 @@ class JavaReading {
       const key = pair.getChild('Identifier');
       if (key !== null && this.source(key) === 'value') literal = pair.getChild('StringLiteral');
     }
-    return literal === null ? undefined : javaString(this.source(literal));
+    return literal === null ? undefined : stringValue(this.source(literal));
   }
 
   private typeNodeIn(node: SyntaxNode): SyntaxNode | undefined {

@@ -90,19 +90,19 @@ export class DeclarationModelBuilder {
   private fill(declaration: ClassDeclaration): void {
     const chain: ClassDeclaration[] = [];
     const met = new Set<ClassDeclaration>();
-    for (
-      let current: ClassDeclaration | undefined = declaration;
-      current !== undefined && !met.has(current);
-      current = this.parentOf(current)
-    ) {
+    // Each class after the classes it extends; at most one level per class (500).
+    const visit = (current: ClassDeclaration): void => {
+      if (met.has(current)) return;
       met.add(current);
+      for (const parent of this.parentsOf(current)) visit(parent);
       chain.push(current);
       // A class others extend is no main type either.
       if (current !== declaration) this.used.add(this.shapeOf(current));
-    }
+    };
+    visit(declaration);
     const byKey = new Map<string, FieldDeclaration>();
-    for (let index = chain.length - 1; index >= 0; index -= 1) {
-      for (const field of chain[index]?.fields ?? []) byKey.set(field.key, field);
+    for (const current of chain) {
+      for (const field of current.fields) byKey.set(field.key, field);
     }
     const shape = this.shapeOf(declaration);
     for (const field of byKey.values()) {
@@ -119,11 +119,14 @@ export class DeclarationModelBuilder {
     }
   }
 
-  private parentOf(declaration: ClassDeclaration): ClassDeclaration | undefined {
-    if (declaration.parent === undefined) return undefined;
-    const parent = this.classes.get(declaration.parent);
-    if (parent === undefined) this.losses.add({ kind: 'unknown-type', name: declaration.parent });
-    return parent;
+  private parentsOf(declaration: ClassDeclaration): ClassDeclaration[] {
+    const parents: ClassDeclaration[] = [];
+    for (const name of declaration.parents ?? []) {
+      const parent = this.classes.get(name);
+      if (parent === undefined) this.losses.add({ kind: 'unknown-type', name });
+      else parents.push(parent);
+    }
+    return parents;
   }
 
   private resolve(expression: TypeExpr, depth: number, owner?: ObjectShape): TypeRef {

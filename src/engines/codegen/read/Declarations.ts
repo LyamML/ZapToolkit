@@ -1,3 +1,4 @@
+import type { LineColumn } from '../../json/LineIndex';
 import { ZapError } from '../../shared/ZapError';
 import type { TypeModel, TypeRef } from '../TypeModel';
 
@@ -28,8 +29,8 @@ export type Declaration =
   | {
       readonly kind: 'class';
       readonly name: string;
-      /** The class it extends, by name: its fields come first (inheritance flattened). */
-      readonly parent?: string;
+      /** The classes it extends, by name: their fields come first (inheritance flattened). */
+      readonly parents?: readonly string[];
       readonly fields: readonly FieldDeclaration[];
     }
   | { readonly kind: 'enum'; readonly name: string; readonly values: readonly string[] }
@@ -86,10 +87,7 @@ export interface SourceRead {
 }
 
 /** A place in the text, both counted from 1. */
-export interface SourcePosition {
-  readonly line: number;
-  readonly column: number;
-}
+export type SourcePosition = LineColumn;
 
 export type SourceReadErrorCode =
   'no-declaration' | 'invalid-source' | 'too-deep' | 'too-many-classes' | 'too-many-fields';
@@ -129,27 +127,5 @@ export class LossLog {
 
   get losses(): readonly ReadLoss[] {
     return this.list;
-  }
-}
-
-/** Turns offsets into lines and columns; the line starts are found once. */
-export class LineIndex {
-  private readonly starts: number[] = [0];
-
-  constructor(text: string) {
-    for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) {
-      this.starts.push(index + 1);
-    }
-  }
-
-  position(offset: number): SourcePosition {
-    let low = 0;
-    let high = this.starts.length - 1;
-    while (low < high) {
-      const middle = (low + high + 1) >> 1;
-      if ((this.starts[middle] ?? 0) <= offset) low = middle;
-      else high = middle - 1;
-    }
-    return { line: low + 1, column: offset - (this.starts[low] ?? 0) + 1 };
   }
 }
