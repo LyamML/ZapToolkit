@@ -369,7 +369,7 @@ export function TypeScriptTab({ w }: { readonly w: Workshop }): React.JSX.Elemen
           <Link
             to="/developer/convert"
             className="btn btn-ghost btn-small json-other-languages"
-            onClick={() => {
+            onNavigate={() => {
               converterHandoff.offer(state.text);
             }}
           >

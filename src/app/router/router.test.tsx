@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Link } from './Link';
@@ -90,6 +90,28 @@ describe('router', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Découper' }));
 
     expect(screen.getByRole('status')).toHaveTextContent('/');
+  });
+
+  it('calls onNavigate only when it navigates itself', () => {
+    const onNavigate = vi.fn();
+    render(
+      <Link to="/developer/convert" onNavigate={onNavigate}>
+        Convert
+      </Link>,
+    );
+    const link = screen.getByRole('link', { name: 'Convert' });
+
+    // New tab or window: the browser's own handling, left out in jsdom.
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    fireEvent.click(link, { shiftKey: true });
+    fireEvent.click(link, { button: 1 });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/');
+
+    fireEvent.click(link);
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe('/developer/convert');
   });
 
   it('moves focus to the top of the page after navigating', () => {

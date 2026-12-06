@@ -352,6 +352,10 @@ describe('JsonWorkshop, views', () => {
 
     const link = await screen.findByRole('link', { name: 'Other languages' });
     expect(link).toHaveAttribute('href', '/developer/convert');
+    // A new tab has its own sessionStorage: nothing is left behind for later.
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { button: 1 });
+    expect(converterHandoff.take()).toBeUndefined();
     await user.click(link);
     expect(converterHandoff.take()).toBe('{"id": 1}');
     expect(window.location.pathname).toBe('/developer/convert');
