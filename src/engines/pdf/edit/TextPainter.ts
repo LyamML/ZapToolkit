@@ -47,6 +47,8 @@ interface Resolved {
   readonly ref: PDFRef;
   /** The hex string that writes a line in this font. */
   encode(line: string): string;
+  /** Advance of a line, in thousandths of the text size. */
+  width(line: string): number;
 }
 
 /**
@@ -108,6 +110,13 @@ export class TextPainter {
     return parts.join('\n');
   }
 
+  /** Length of the longest line of a text, in points, in the font it is drawn with. */
+  width(text: string, style: TextStyle): number {
+    const resolved = this.resolve(style.font, text);
+    const lines = text.split('\n');
+    return Math.max(0, ...lines.map((line) => (resolved.width(line) * style.size) / 1000));
+  }
+
   /** Writes the subsets of the Liberation fonts used, once every text is drawn. */
   finish(): void {
     for (const { font, ref } of this.embedded.values()) {
@@ -163,6 +172,10 @@ export class TextPainter {
             const result = font.encode(line);
             return result.ok ? hex(result.bytes) : '<>';
           },
+          width: (line) => {
+            const result = font.encode(line);
+            return result.ok ? result.width : 0;
+          },
         };
       }
     }
@@ -174,7 +187,11 @@ export class TextPainter {
       const entry = this.embeddedFont(candidate);
       missing = entry.font.missing(content);
       if (missing.length === 0) {
-        return { ref: entry.ref, encode: (line) => hex(entry.font.encode(line)) };
+        return {
+          ref: entry.ref,
+          encode: (line) => hex(entry.font.encode(line)),
+          width: (line) => entry.font.width(line),
+        };
       }
     }
     throw new PdfEditError('unsupported-character', 'No Zap font has this character', {

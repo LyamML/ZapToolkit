@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 
 import type { Point, Rect } from '../../engines/pdf/content/Geometry';
 import type { AnnotationEdit, Edit, TextStyle } from '../../engines/pdf/edit/EditPlan';
+import { anchorPoint } from '../../engines/pdf/edit/LineAlignment';
 import type {
   EditorWord,
   FieldSummary,
@@ -11,6 +12,7 @@ import { LINE_HEIGHT } from '../../engines/pdf/edit/TextPainter';
 import { boundsOf, dragRect, screenFont } from './editTools';
 import { hexColour, rectBetween, svgMatrix, toPdf, type ViewTransform } from './geometry';
 import type { PageFrame, PdfView } from './pdfView';
+import { pinchZoom, scrollToKeep, spreadOf, travelled } from './touchGestures';
 
 /** What a press on the page does, from the tool in use. */
 export type Gesture = 'select' | 'click' | 'rect' | 'line' | 'ink';
@@ -34,6 +36,8 @@ export interface PageStageProps {
   readonly strokeColour: string;
   readonly onPress: (point: Point, event: React.PointerEvent) => void;
   readonly onDoublePress: (point: Point) => void;
+  /** Two fingers set a new zoom (D-062 § 4). */
+  readonly onZoom: (scale: number) => void;
   readonly onMove: (id: string, dx: number, dy: number) => void;
   readonly onRect: (from: Point, to: Point) => void;
   readonly onInk: (points: readonly Point[]) => void;
@@ -59,8 +63,31 @@ export interface Ghost {
   readonly format: 'png' | 'jpeg';
 }
 
+const SVG_ANCHORS = { left: 'start', centre: 'middle', right: 'end' } as const;
+
 /** The id of the page in view: the editor gives it the focus back. */
 export const PAGE_ID = 'ed-page';
+
+/** One finger on the page, before it is known to pan or to tap. */
+interface PanState {
+  readonly id: number;
+  readonly start: Point;
+  last: Point;
+  /** Where it touched, in PDF units: the point of a tap. */
+  readonly point: Point;
+  moved: boolean;
+}
+
+/** Two fingers down: their spread, the point between them, and the zoom they started from. */
+interface PinchStart {
+  readonly distance: number;
+  readonly client: Point;
+  /** The point between the fingers, in CSS pixels of the page at 100 %. */
+  readonly unit: Point;
+  /** The same point in CSS pixels of the page as drawn: the origin of the stretch. */
+  readonly origin: Point;
+  readonly zoom: number;
+}
 
 type Drag =
   | { readonly kind: 'move'; readonly id: string; readonly from: Point; readonly to: Point }
@@ -80,14 +107,23 @@ function imageUrl(bytes: Uint8Array, format: 'png' | 'jpeg'): string {
 
 interface SvgTextProps {
   readonly text: string;
+  /** The point the text holds on to: its start, or its centre or end with `anchor`. */
   readonly origin: Point;
   readonly angle: number;
   readonly style: TextStyle;
   readonly fonts: readonly FontSummary[];
+  readonly anchor?: 'start' | 'middle' | 'end';
 }
 
 /** A text in PDF units: the group flips it back upright under the page transform. */
-function SvgText({ text, origin, angle, style, fonts }: SvgTextProps): React.JSX.Element {
+function SvgText({
+  text,
+  origin,
+  angle,
+  style,
+  fonts,
+  anchor = 'start',
+}: SvgTextProps): React.JSX.Element {
   const font = screenFont(style.font, fonts);
   return (
     <g
@@ -99,6 +135,7 @@ function SvgText({ text, origin, angle, style, fonts }: SvgTextProps): React.JSX
         fontWeight={font.bold ? 700 : 400}
         fontStyle={font.italic ? 'italic' : 'normal'}
         fill={hexColour(style.colour)}
+        textAnchor={anchor}
         xmlSpace="preserve"
       >
         {text.split('\n').map((line, index) => (
@@ -254,12 +291,14 @@ function EditShape({
               fill="#ffffff"
             />
           ))}
+          {/* A centred or right-aligned line is drawn from its centre or its end (D-062). */}
           <SvgText
             text={edit.text}
-            origin={edit.origin}
+            origin={anchorPoint(edit.origin, edit.angle, edit.anchor)}
             angle={edit.angle}
             style={edit.style}
             fonts={fonts}
+            anchor={SVG_ANCHORS[edit.anchor?.align ?? 'left']}
           />
         </g>
       );
@@ -342,6 +381,13 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
   const [hover, setHover] = useState<EditorWord | undefined>(undefined);
   const [pointer, setPointer] = useState<Point | undefined>(undefined);
   const hintId = useId();
+  const pageElement = useRef<HTMLDivElement>(null);
+  // Fingers on the page (D-062 § 4), kept out of the state: they change at every move.
+  const fingers = useRef(new Map<number, Point>());
+  const pan = useRef<PanState | null>(null);
+  const pinchStart = useRef<PinchStart | null>(null);
+  const focus = useRef<{ unit: Point; client: Point } | null>(null);
+  const [pinch, setPinch] = useState<{ factor: number; origin: Point } | undefined>(undefined);
   const onCanvas = useRef(props.onCanvas);
   useLayoutEffect(() => {
     onCanvas.current = props.onCanvas;
@@ -367,6 +413,21 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
     };
   }, [view, page, scale]);
 
+  // After a pinch, the point under the fingers stays under them at the new zoom.
+  useLayoutEffect(() => {
+    const kept = focus.current;
+    const element = pageElement.current;
+    focus.current = null;
+    const scroller = element?.parentElement;
+    if (kept === null || element === null || scroller === null || scroller === undefined) {
+      return;
+    }
+    const box = element.getBoundingClientRect();
+    const shift = scrollToKeep(kept.unit, kept.client, { x: box.left, y: box.top }, scale);
+    scroller.scrollLeft += shift.x;
+    scroller.scrollTop += shift.y;
+  }, [scale]);
+
   const width = frame.width * scale;
   const height = frame.height * scale;
 
@@ -378,38 +439,148 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
     return toPdf(transform, { x: event.clientX - box.left, y: event.clientY - box.top });
   }
 
+  /** A second finger starts a pinch: what the first one began is dropped. */
+  function startPinch(): void {
+    const spread = spreadOf([...fingers.current.values()]);
+    const box = pageElement.current?.getBoundingClientRect();
+    if (spread === undefined || box === undefined) {
+      return;
+    }
+    setDrag(null);
+    pan.current = null;
+    pinchStart.current = {
+      distance: spread.distance,
+      client: spread.centre,
+      unit: { x: (spread.centre.x - box.left) / scale, y: (spread.centre.y - box.top) / scale },
+      origin: { x: spread.centre.x - box.left, y: spread.centre.y - box.top },
+      zoom: scale,
+    };
+    setPinch({
+      factor: 1,
+      origin: { x: spread.centre.x - box.left, y: spread.centre.y - box.top },
+    });
+  }
+
+  /** A touch on the page: two fingers zoom; one finger pans, or taps, or draws. */
+  function touchDown(event: React.PointerEvent<SVGSVGElement>, point: Point): boolean {
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.current.size === 2) {
+      startPinch();
+      return true;
+    }
+    if (fingers.current.size > 1 || pinchStart.current !== null) {
+      return true;
+    }
+    const draws = gesture === 'rect' || gesture === 'line' || gesture === 'ink';
+    if (draws || (gesture === 'select' && onSelected(point))) {
+      return false;
+    }
+    // Pan or tap: which one is known when the finger moves or lifts.
+    pan.current = {
+      id: event.pointerId,
+      start: { x: event.clientX, y: event.clientY },
+      last: { x: event.clientX, y: event.clientY },
+      point,
+      moved: false,
+    };
+    return true;
+  }
+
+  /** Whether a point is on the chosen object, which a press then drags. */
+  function onSelected(point: Point): boolean {
+    const selected = edits.find((edit) => edit.id === selectedId);
+    if (selected === undefined || selected.kind === 'replace') {
+      return false;
+    }
+    const bounds = boundsOf(selected, words);
+    return (
+      point.x >= bounds.x0 && point.x <= bounds.x1 && point.y >= bounds.y0 && point.y <= bounds.y1
+    );
+  }
+
   function handleDown(event: React.PointerEvent<SVGSVGElement>): void {
     const point = pointOf(event);
     if (point === undefined || event.button !== 0) {
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (event.pointerType === 'touch' && touchDown(event, point)) {
+      return;
+    }
     if (gesture === 'rect' || gesture === 'line') {
       setDrag({ kind: gesture, from: point, to: point });
     } else if (gesture === 'ink') {
       setDrag({ kind: 'ink', points: [point] });
-    } else if (gesture === 'select') {
-      const selected = edits.find((edit) => edit.id === selectedId);
-      const bounds = selected === undefined ? undefined : boundsOf(selected, words);
-      if (
-        selected !== undefined &&
-        bounds !== undefined &&
-        selected.kind !== 'replace' &&
-        point.x >= bounds.x0 &&
-        point.x <= bounds.x1 &&
-        point.y >= bounds.y0 &&
-        point.y <= bounds.y1
-      ) {
-        setDrag({ kind: 'move', id: selected.id, from: point, to: point });
-        return;
-      }
-      props.onPress(point, event);
+    } else if (gesture === 'select' && selectedId !== undefined && onSelected(point)) {
+      setDrag({ kind: 'move', id: selectedId, from: point, to: point });
     } else {
       props.onPress(point, event);
     }
   }
 
+  /** A finger moves: the pinch follows, or the page scrolls under a panning finger. */
+  function touchMove(event: React.PointerEvent<SVGSVGElement>): boolean {
+    if (!fingers.current.has(event.pointerId)) {
+      return false;
+    }
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const started = pinchStart.current;
+    if (started !== null) {
+      const spread = spreadOf([...fingers.current.values()]);
+      if (spread !== undefined) {
+        const zoom = pinchZoom(started.zoom, started.distance, spread.distance);
+        setPinch({ factor: zoom / started.zoom, origin: started.origin });
+      }
+      return true;
+    }
+    const current = pan.current;
+    if (current === null || current.id !== event.pointerId) {
+      return false;
+    }
+    const now = { x: event.clientX, y: event.clientY };
+    current.moved = current.moved || travelled(current.start, now);
+    if (current.moved) {
+      pageElement.current?.parentElement?.scrollBy(current.last.x - now.x, current.last.y - now.y);
+      current.last = now;
+    }
+    return true;
+  }
+
+  /** A finger lifts: the pinch sets its zoom, a finger that did not move taps. */
+  function touchUp(event: React.PointerEvent<SVGSVGElement>, cancelled: boolean): boolean {
+    if (!fingers.current.delete(event.pointerId)) {
+      return false;
+    }
+    const started = pinchStart.current;
+    if (started !== null) {
+      if (fingers.current.size < 2 && pinch !== undefined) {
+        const zoom = pinchZoom(started.zoom, 1, pinch.factor);
+        focus.current = { unit: started.unit, client: started.client };
+        setPinch(undefined);
+        if (zoom !== started.zoom) {
+          props.onZoom(zoom);
+        }
+      }
+      if (fingers.current.size === 0) {
+        pinchStart.current = null;
+      }
+      return true;
+    }
+    const current = pan.current;
+    if (current === null || current.id !== event.pointerId) {
+      return false;
+    }
+    pan.current = null;
+    if (!current.moved && !cancelled) {
+      props.onPress(current.point, event);
+    }
+    return true;
+  }
+
   function handleMove(event: React.PointerEvent<SVGSVGElement>): void {
+    if (event.pointerType === 'touch' && touchMove(event)) {
+      return;
+    }
     const point = pointOf(event);
     if (point === undefined) {
       return;
@@ -440,6 +611,9 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
   }
 
   function handleUp(event: React.PointerEvent<SVGSVGElement>): void {
+    if (event.pointerType === 'touch' && touchUp(event, false)) {
+      return;
+    }
     const current = drag;
     setDrag(null);
     if (current === null) {
@@ -516,9 +690,20 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
     // its role, application, says its keys are its own.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
+      ref={pageElement}
       id={PAGE_ID}
       className="ed-page"
-      style={{ width, height }}
+      style={{
+        width,
+        height,
+        // While two fingers pinch, the drawn page is only stretched; it is drawn again after.
+        ...(pinch === undefined
+          ? {}
+          : {
+              transform: `scale(${String(pinch.factor)})`,
+              transformOrigin: `${String(pinch.origin.x)}px ${String(pinch.origin.y)}px`,
+            }),
+      }}
       role="application"
       aria-label={props.label}
       aria-describedby={hintId}
@@ -549,6 +734,11 @@ export function PageStage(props: PageStageProps): React.JSX.Element {
         }}
         onPointerMove={handleMove}
         onPointerUp={handleUp}
+        onPointerCancel={(event) => {
+          if (!touchUp(event, true)) {
+            setDrag(null);
+          }
+        }}
         onPointerLeave={() => {
           setHover(undefined);
           setPointer(undefined);

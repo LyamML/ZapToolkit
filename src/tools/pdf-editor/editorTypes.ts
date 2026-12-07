@@ -1,5 +1,6 @@
 import type { Point } from '../../engines/pdf/content/Geometry';
 import type { TextStyle } from '../../engines/pdf/edit/EditPlan';
+import type { LineAnchor } from '../../engines/pdf/edit/LineAlignment';
 import type { FontCheck, SearchMatch } from '../../engines/pdf/edit/PdfEditorDocument';
 import type { PlacedImageFile } from './imageFiles';
 
@@ -15,15 +16,28 @@ export interface AnnotateSettings {
   readonly width: number;
 }
 
-/** "Replace text" in progress (spec § 2): the words, the new text and how it will be written. */
+/**
+ * "Replace text" in progress (spec § 2, D-062): a run of a line, the new text and how it will
+ * be written. The run keeps its start, centre or right edge (`anchor`).
+ */
 export interface ReplaceDraft {
   readonly page: number;
   readonly wordIds: readonly string[];
-  readonly scope: 'word' | 'line';
+  /** The text of these words in the document. */
   readonly original: string;
   readonly text: string;
+  /** The text the field opened with: Confirm waits for a change. */
+  readonly initial: string;
+  /** Characters chosen when the field opens: the word clicked, or all of a text replaced before. */
+  readonly selection: { readonly start: number; readonly end: number };
   readonly style: TextStyle;
   readonly check: FontCheck | undefined;
+  /** Start of the old text on its baseline, and the direction of the baseline. */
+  readonly origin: Point;
+  readonly angle: number;
+  readonly anchor: LineAnchor | undefined;
+  /** The replacement this draft changes, when the words were replaced before (D-062 § 2). */
+  readonly editId: string | undefined;
 }
 
 /** A text being typed on the page, before it becomes an edit. */

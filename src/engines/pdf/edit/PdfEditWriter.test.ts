@@ -13,6 +13,7 @@ import { layoutText } from '../content/TextLayout';
 import { testFontSource } from '../fonts/testing';
 import { decodedBytes } from '../pdfObjects';
 import type { Edit, EditPlan, ReplaceEdit } from './EditPlan';
+import type { LineAnchor } from './LineAlignment';
 import { formPdf, incrementalPdf, quotePdf, scannedPdf, winAnsi } from './fixtures';
 import { PdfEditError } from './PdfEditError';
 import { PdfEditWriter } from './PdfEditWriter';
@@ -189,6 +190,99 @@ describe('PdfEditWriter: replacing a text (spec § 6)', () => {
     await expect(writer.write(new Uint8Array([1, 2, 3]), plan([]))).rejects.toBeInstanceOf(
       PdfEditError,
     );
+  });
+});
+
+/** A replacement of a whole line of the first page, as the editor builds it (D-062). */
+async function replaceLine(
+  bytes: Uint8Array,
+  text: string,
+  by: string,
+  anchor?: LineAnchor,
+): Promise<ReplaceEdit> {
+  const { words, lines } = await wordsOf(bytes);
+  const line = lines.find((candidate) => candidate.text === text);
+  const chosen = words.filter((word) => line?.wordIds.includes(word.id) === true);
+  const first = chosen[0];
+  if (first === undefined) {
+    throw new Error(`No line ${text}`);
+  }
+  return {
+    kind: 'replace',
+    id: `r-${text}`,
+    page: 0,
+    glyphIds: chosen.flatMap((word) => word.glyphIds),
+    text: by,
+    origin: first.origin,
+    angle: first.angle,
+    style: {
+      font: { kind: 'document', fontKey: first.fontKey },
+      size: first.size,
+      colour: first.fill,
+    },
+    ...(anchor === undefined ? {} : { anchor }),
+  };
+}
+
+/** The glyphs drawn on the baseline of a point, in drawing order. */
+async function glyphsOnBaseline(bytes: Uint8Array, y: number): Promise<string[]> {
+  const document = await PDFDocument.load(bytes);
+  return scanPage(document.context, document.getPage(0))
+    .scan.glyphs.filter((glyph) => Math.abs(glyph.origin.y - y) < 0.5)
+    .map((glyph) => glyph.text);
+}
+
+describe('PdfEditWriter: replacing a whole line (D-062)', () => {
+  it.each([
+    ['in a kerned TJ', 'Bonjour Lyon'],
+    ['in a CID font', 'Ville de Lyon'],
+  ])(
+    'takes out every glyph of a line %s, spaces included, and writes the new one once',
+    async (_label, text) => {
+      const input = await quotePdf();
+      const edit = await replaceLine(input, text, 'Bonjour Lyon et Villeurbanne');
+      const output = await writer.write(input, plan([edit]));
+      expect((await glyphsOnBaseline(output, edit.origin.y)).join('')).toBe(
+        'Bonjour Lyon et Villeurbanne',
+      );
+      const { lines } = await wordsOf(output);
+      const written = lines.find((line) => line.text === 'Bonjour Lyon et Villeurbanne');
+      expect(written?.box.x0).toBeCloseTo(edit.origin.x, 1);
+      expect(lines.some((line) => line.text === text)).toBe(false);
+    },
+  );
+
+  it('keeps the centre of a centred line, with the width of the font really used', async () => {
+    const input = await quotePdf();
+    const old = (await wordsOf(input)).lines.find((line) => line.text === 'Ville de Lyon');
+    if (old === undefined) {
+      throw new Error('No line');
+    }
+    const width = old.box.x1 - old.box.x0;
+    const edit = await replaceLine(input, 'Ville de Lyon', 'Lyon', { align: 'centre', width });
+    const output = await writer.write(input, plan([edit]));
+    const written = (await wordsOf(output)).lines.find((line) => line.text === 'Lyon');
+    expect(written).toBeDefined();
+    const centre = ((written?.box.x0 ?? 0) + (written?.box.x1 ?? 0)) / 2;
+    expect(centre).toBeCloseTo((old.box.x0 + old.box.x1) / 2, 0);
+    expect(written?.box.y0).toBeCloseTo(old.box.y0, 1);
+  });
+
+  it('keeps the right edge of a right-aligned line, in a font of Zap too', async () => {
+    const input = await quotePdf();
+    const old = (await wordsOf(input)).lines.find((line) => line.text === 'Devis 2026-114');
+    if (old === undefined) {
+      throw new Error('No line');
+    }
+    const edit = await replaceLine(input, 'Devis 2026-114', 'Devis 2026-115 bis', {
+      align: 'right',
+      width: old.box.x1 - old.box.x0,
+    });
+    const output = await writer.write(input, plan([edit]));
+    const written = (await wordsOf(output)).lines.find(
+      (line) => line.text === 'Devis 2026-115 bis',
+    );
+    expect(written?.box.x1).toBeCloseTo(old.box.x1, 0);
   });
 });
 

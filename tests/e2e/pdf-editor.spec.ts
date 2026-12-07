@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, StandardFonts } from '@cantoo/pdf-lib';
 import { expect, test, type Page } from '@playwright/test';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
@@ -108,6 +108,37 @@ async function type3Pdf(): Promise<Buffer> {
   return Buffer.from(await document.save());
 }
 
+/** A title centred on an A4 page above a left-aligned paragraph, in Helvetica. */
+async function centredTitlePdf(): Promise<Buffer> {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  const page = document.addPage([595, 842]);
+  const title = 'Annual report';
+  const width = font.widthOfTextAtSize(title, 24);
+  page.drawText(title, { x: (595 - width) / 2, y: 760, size: 24, font });
+  for (const [index, line] of ['First line of the text.', 'Second line.'].entries()) {
+    page.drawText(line, { x: 72, y: 700 - index * 16, size: 11, font });
+  }
+  return Buffer.from(await document.save());
+}
+
+/** The pieces of text of the first page with where they start and how wide they are. */
+async function itemsOnFirstPage(
+  bytes: Uint8Array,
+): Promise<{ readonly text: string; readonly x: number; readonly width: number }[]> {
+  const pdf = await getDocument({ data: bytes }).promise;
+  const content = await (await pdf.getPage(1)).getTextContent();
+  return content.items.flatMap((item) =>
+    'str' in item ? [{ text: item.str, x: item.transform[4] as number, width: item.width }] : [],
+  );
+}
+
+/** Enter in the field, once the font of the new text is checked (Confirm is enabled). */
+async function confirmWhenChecked(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+  await page.locator('.ed-inline').press('Enter');
+}
+
 async function openFile(page: Page, path: string, name: string, bytes: Buffer): Promise<void> {
   await page.goto(path);
   await page
@@ -128,9 +159,12 @@ test.describe('Edit a PDF', () => {
     await openExample(page);
 
     await clickPdf(page, 440, 720);
+    // The whole line opens, the word clicked selected: typing replaces only that word.
     const field = page.locator('.ed-inline');
-    await expect(field).toHaveValue('Villeurbanne');
-    await field.fill('Lyon');
+    await expect(field).toHaveValue('69100 Villeurbanne');
+    await expect(field).toBeFocused();
+    await page.keyboard.type('Lyon');
+    await expect(field).toHaveValue('69100 Lyon');
     await field.press('Enter');
     await expect(page.locator('.ed-status .push')).toHaveText('Text replaced.');
 
@@ -141,8 +175,9 @@ test.describe('Edit a PDF', () => {
     const path = await file.path();
     const text = await textOf(new Uint8Array(await readFile(path)));
 
-    // The new word is written at the end of the page content, so it is read after the rest.
+    // The new line is written at the end of the page content, so it is read after the rest.
     expect(text[0]?.split('Lyon')).toHaveLength(3);
+    expect(text[0]).toContain('69100 Lyon');
     expect(text.join(' ')).not.toContain('Villeurbanne');
     expect(text[1]).toContain('Conditions générales');
     expect(unexpected).toEqual([]);
@@ -302,11 +337,12 @@ test.describe('Edit a PDF', () => {
     await expect(page.locator('.ed-search-count')).toHaveText('1 of 1');
 
     await page.getByRole('button', { name: 'Replace', exact: true }).click();
-    await expect(page.locator('.ed-inline')).toHaveValue('Villeurbanne');
+    await expect(page.locator('.ed-inline')).toHaveValue('69100 Villeurbanne');
     await page.keyboard.press('Escape');
     await expect(page.locator('.ed-inline')).toHaveCount(0);
 
     await page.keyboard.press('Control+f');
+    await expect(field).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByLabel('Find in the document', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Find in the document (Ctrl F)' })).toBeFocused();
@@ -407,6 +443,111 @@ test.describe('Edit a PDF', () => {
       page.locator('.ed-panel').getByText('This text cannot be replaced here.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use whiteout' })).toBeVisible();
+    await expect(page.locator('.ed-inline')).toHaveCount(0);
+  });
+
+  test('opens a replaced line again with its new text and changes it', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Aiming at a line is checked on a computer.');
+    await openExample(page);
+    await clickPdf(page, 440, 720);
+    const field = page.locator('.ed-inline');
+    await expect(field).toBeFocused();
+    await page.keyboard.type('Lyon');
+    await confirmWhenChecked(page);
+    await expect(page.locator('.ed-status .push')).toHaveText('Text replaced.');
+
+    await clickPdf(page, 400, 718);
+    await expect(field).toHaveValue('69100 Lyon');
+    await page.keyboard.type('69003 Lyon');
+    await confirmWhenChecked(page);
+    await expect(page.locator('.ed-status .push')).toHaveText('Text replaced.');
+
+    const text = (await textOf(await save(page)))[0] ?? '';
+    expect(text).toContain('69003 Lyon');
+    expect(text).not.toContain('69100');
+    expect(text).not.toContain('Villeurbanne');
+  });
+
+  test('keeps a centred title centred when it gets longer', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Aiming at a line is checked on a computer.');
+    await openFile(page, '/pdf/edit-text', 'report.pdf', await centredTitlePdf());
+    await clickPdf(page, 290, 768);
+    const field = page.locator('.ed-inline');
+    await expect(field).toHaveValue('Annual report');
+    await field.press('End');
+    await page.keyboard.type(' for 2026');
+    await confirmWhenChecked(page);
+    await expect(page.locator('.ed-status .push')).toHaveText('Text replaced.');
+
+    const items = await itemsOnFirstPage(await save(page));
+    const title = items.find((item) => item.text === 'Annual report for 2026');
+    expect(title).toBeDefined();
+    expect((title?.x ?? 0) + (title?.width ?? 0) / 2).toBeCloseTo(297.5, 0);
+    expect(items.some((item) => item.text === 'Annual report')).toBe(false);
+    expect(items.find((item) => item.text.startsWith('First line'))?.x).toBeCloseTo(72, 1);
+  });
+
+  test('zooms the page on a phone with the buttons and two fingers, and pans it with one', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'Pinching is for phones.');
+    await openExample(page);
+    const sheet = page.locator('#ed-page');
+    const width = async (): Promise<number> => (await sheet.boundingBox())?.width ?? 0;
+    const start = await width();
+
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(width).toBeGreaterThan(start + 10);
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await expect.poll(width).toBeLessThan(start + 10);
+    const before = await width();
+
+    // Two fingers spread apart over the page.
+    const box = await sheet.boundingBox();
+    if (box === null) {
+      throw new Error('No page');
+    }
+    const cdp = await page.context().newCDPSession(page);
+    const y = box.y + box.height / 3;
+    const centre = box.x + box.width / 2;
+    const fingers = (spread: number) => [
+      { x: centre - spread, y, id: 0 },
+      { x: centre + spread, y, id: 1 },
+    ];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(40) });
+    for (let step = 1; step <= 8; step += 1) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: fingers(40 + step * 10),
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(width).toBeGreaterThan(before * 1.5);
+
+    // One finger now moves the page in the window, and opens nothing.
+    const canvas = page.locator('.ed-canvas');
+    const scrolled = async (): Promise<number> =>
+      canvas.evaluate((element) => {
+        const scroller = element as unknown as { scrollLeft: number; scrollTop: number };
+        return scroller.scrollLeft + scroller.scrollTop;
+      });
+    const was = await scrolled();
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: centre, y: y + 100, id: 2 }],
+    });
+    for (let step = 1; step <= 6; step += 1) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: centre - step * 15, y: y + 100 - step * 15, id: 2 }],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(scrolled).toBeGreaterThan(was + 50);
     await expect(page.locator('.ed-inline')).toHaveCount(0);
   });
 });

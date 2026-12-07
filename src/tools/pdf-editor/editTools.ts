@@ -1,5 +1,6 @@
 import { union, type Point, type Rect } from '../../engines/pdf/content/Geometry';
 import type { Edit, FieldValue, FontSelection, TextStyle } from '../../engines/pdf/edit/EditPlan';
+import { alignedStart } from '../../engines/pdf/edit/LineAlignment';
 import type { EditorWord, FontSummary } from '../../engines/pdf/edit/PdfEditorDocument';
 import { LINE_HEIGHT } from '../../engines/pdf/edit/TextPainter';
 import { moveRect, rectBetween } from './geometry';
@@ -46,7 +47,9 @@ export function boundsOf(edit: Edit, words: readonly EditorWord[] = []): Rect {
       const boxes = words
         .filter((word) => word.glyphIds.some((id) => edit.glyphIds.includes(id)))
         .map((word) => word.box);
-      const written = textBox(edit.text, edit.origin, edit.style.size);
+      const guess = edit.text.length * edit.style.size * CHAR_WIDTH;
+      const start = alignedStart(edit.origin, edit.angle, edit.anchor, guess);
+      const written = textBox(edit.text, start, edit.style.size);
       return boxes.length === 0 ? written : union(boxes.reduce(union), written);
     }
   }
@@ -80,11 +83,6 @@ export function editAt(
 /** The word under a point. */
 export function wordAt(words: readonly EditorWord[], point: Point): EditorWord | undefined {
   return words.find((word) => contains(word.box, point, 1));
-}
-
-/** The words of the same line of text as a word (A1). */
-export function lineOf(words: readonly EditorWord[], word: EditorWord): EditorWord[] {
-  return words.filter((other) => other.lineId === word.lineId);
 }
 
 /** Moves an edit by a distance in PDF points; a replaced text stays where the old one was. */
@@ -188,30 +186,6 @@ export function isFilled(value: FieldValue): boolean {
     : typeof value === 'string'
       ? value !== ''
       : value.length > 0;
-}
-
-/**
- * Whether a replacing text, `width` points wide, runs over the next word of its line (A4).
- * The text is not cut: the panel only says so.
- */
-export function overflowsNext(
-  words: readonly EditorWord[],
-  chosen: readonly EditorWord[],
-  width: number,
-): boolean {
-  const first = chosen[0];
-  if (first === undefined) {
-    return false;
-  }
-  const ids = new Set(chosen.map((word) => word.id));
-  const end = Math.max(...chosen.map((word) => word.box.x1));
-  const next = lineOf(words, first)
-    .filter((word) => !ids.has(word.id) && word.box.x0 >= end - 0.5)
-    .reduce<EditorWord | undefined>(
-      (best, word) => (best === undefined || word.box.x0 < best.box.x0 ? word : best),
-      undefined,
-    );
-  return next !== undefined && first.origin.x + width > next.box.x0 + 0.5;
 }
 
 /** Width of a text on screen in points, from the canvas when it can measure, else a guess. */

@@ -10,9 +10,7 @@ import {
   fontValue,
   isFilled,
   isResizable,
-  lineOf,
   moveEdit,
-  overflowsNext,
   quadsUnder,
   resizeEdit,
   screenFont,
@@ -68,10 +66,9 @@ const INK: AnnotationEdit = {
 };
 
 describe('edit tools', () => {
-  it('finds the word under a point and the words of its line', () => {
+  it('finds the word under a point', () => {
     expect(wordAt(WORDS, { x: 35, y: 105 })?.id).toBe('b');
     expect(wordAt(WORDS, { x: 200, y: 105 })).toBeUndefined();
-    expect(lineOf(WORDS, WORDS[0] as EditorWord).map((one) => one.id)).toEqual(['a', 'b']);
   });
 
   it('picks the edit drawn last under a point, on its page only', () => {
@@ -95,6 +92,25 @@ describe('edit tools', () => {
       WORDS,
     );
     expect(box).toMatchObject({ x0: 0, x1: 20 });
+  });
+
+  it('frames a centred replaced text around its centre (D-062)', () => {
+    const box = boundsOf(
+      {
+        kind: 'replace',
+        id: 'r',
+        page: 0,
+        glyphIds: [],
+        text: 'abcdefghij',
+        origin: { x: 100, y: 102 },
+        angle: 0,
+        style: TEXT.style,
+        anchor: { align: 'centre', width: 20 },
+      },
+      [],
+    );
+    expect((box.x0 + box.x1) / 2).toBeCloseTo(110, 6);
+    expect(box.x0).toBeLessThan(100);
   });
 
   it('moves every point of an edit, but never a replaced text', () => {
@@ -185,18 +201,6 @@ describe('edit tools', () => {
 });
 
 describe('keyboard and sizes', () => {
-  it('says when a new text runs over the next word of its line (A4)', () => {
-    const [a, b] = WORDS;
-    if (a === undefined || b === undefined) {
-      throw new Error('words');
-    }
-    expect(overflowsNext(WORDS, [a], 25)).toBe(false);
-    expect(overflowsNext(WORDS, [a], 40)).toBe(true);
-    // The last word of its line has nothing to run over.
-    expect(overflowsNext(WORDS, [b], 400)).toBe(false);
-    expect(overflowsNext(WORDS, [], 400)).toBe(false);
-  });
-
   it('measures a text, with a guess where the canvas cannot', () => {
     expect(textWidth('abcd', 10, 'Arial', false)).toBeGreaterThan(0);
   });

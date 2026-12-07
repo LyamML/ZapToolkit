@@ -73,6 +73,8 @@ export interface EditorWord extends TextWord {
 export interface PageText {
   readonly words: readonly EditorWord[];
   readonly lines: readonly TextLine[];
+  /** The visible box of the page (crop box), in the space of the words. */
+  readonly pageBox: Rect;
   /** No visible text, but images: a scanned page (E5). */
   readonly scanned: boolean;
 }
@@ -224,7 +226,8 @@ export class PdfEditorDocument {
     if (known !== undefined) {
       return known;
     }
-    const { scan } = scanPage(this.document.context, this.document.getPage(page), this.fonts);
+    const pdfPage = this.document.getPage(page);
+    const { scan } = scanPage(this.document.context, pdfPage, this.fonts);
     const visible = scan.glyphs.filter((glyph) => !glyph.invisible && glyph.text !== '');
     const layout = layoutText(visible);
     const words = layout.words.map((word) => {
@@ -238,9 +241,11 @@ export class PdfEditorDocument {
         word.text.trim() !== '';
       return { ...word, replaceable };
     });
+    const crop = pdfPage.getCropBox();
     const text: PageText = {
       words,
       lines: layout.lines,
+      pageBox: { x0: crop.x, y0: crop.y, x1: crop.x + crop.width, y1: crop.y + crop.height },
       scanned: visible.length === 0 && scan.images.length > 0,
     };
     this.texts.set(page, text);

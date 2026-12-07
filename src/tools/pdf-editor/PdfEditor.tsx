@@ -2,7 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import type { Point, Rect } from '../../engines/pdf/content/Geometry';
-import type { Edit, FontSelection, TextStyle, WhiteoutEdit } from '../../engines/pdf/edit/EditPlan';
+import type {
+  Edit,
+  FontSelection,
+  ReplaceEdit,
+  TextStyle,
+  WhiteoutEdit,
+} from '../../engines/pdf/edit/EditPlan';
+import { alignedStart } from '../../engines/pdf/edit/LineAlignment';
 import {
   EDITOR_LIMITS,
   type DocumentSummary,
@@ -77,10 +84,8 @@ import {
   dragRect,
   editAt,
   isFilled,
-  lineOf,
   moveEdit,
   newEditId,
-  overflowsNext,
   quadsUnder,
   screenFont,
   textWidth,
@@ -94,6 +99,14 @@ import { messages, type EditorMessages } from './messages';
 import { FieldValues, ObjectLayer, ReplaceInline, TextDraftInline } from './PageOverlays';
 import { PageList } from './PageList';
 import { PAGE_ID, PageStage } from './PageStage';
+import {
+  replacementAt,
+  replaceOverflow,
+  replaceRun,
+  runAnchor,
+  runExtent,
+  runText,
+} from './replaceText';
 import type { PageFrame, PdfView } from './pdfView';
 import { SearchBar } from './SearchBar';
 import { SignatureDialog } from './SignatureDialog';
@@ -108,6 +121,14 @@ interface OpenDocument {
   readonly summary: DocumentSummary;
   readonly frames: readonly PageFrame[];
 }
+
+/** The text of a page the worker could not read: nothing to replace. */
+const EMPTY_PAGE_TEXT: PageText = {
+  words: [],
+  lines: [],
+  pageBox: { x0: 0, y0: 0, x1: 0, y1: 0 },
+  scanned: false,
+};
 
 /** How the zoom follows the window: as at opening, the width of the page, or as chosen. */
 type ZoomMode = 'opening' | 'fit' | 'manual';
@@ -299,7 +320,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       },
       () => {
         if (current) {
-          setTexts((known) => ({ ...known, [page]: { words: [], lines: [], scanned: false } }));
+          setTexts((known) => ({ ...known, [page]: EMPTY_PAGE_TEXT }));
         }
       },
     );
@@ -533,7 +554,11 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
             : current,
         );
       },
-      () => {
+      (caught: unknown) => {
+        // A check overtaken by the next key typed is not a failure: its answer is on its way.
+        if (failureOf(caught)?.code === 'superseded') {
+          return;
+        }
         setReplace((current) =>
           current === undefined
             ? current
@@ -544,16 +569,22 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     );
   }
 
-  function startReplace(
-    word: EditorWord | undefined,
-    scope: 'word' | 'line' = 'word',
-    chosen?: readonly EditorWord[],
-  ): void {
+  /**
+   * Opens "Replace text" on a word (D-062): its whole run of line in the field, the word
+   * selected; or, when the word was replaced before, that replacement, to change it.
+   * `picked` are the words of a search result.
+   */
+  function startReplace(word: EditorWord | undefined, picked?: readonly EditorWord[]): void {
     if (pageText?.scanned === true && word === undefined) {
       setPanelOpen(true);
       return;
     }
     if (word === undefined) {
+      return;
+    }
+    const replaced = replacementAt(plan.edits, page, picked ?? [word]);
+    if (replaced !== undefined) {
+      reopenReplace(replaced);
       return;
     }
     if (!word.replaceable) {
@@ -564,21 +595,68 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       tell(t.notReplaceable);
       return;
     }
-    const picked = chosen ?? (scope === 'line' ? lineOf(words, word) : [word]);
-    const original = picked.map((candidate) => candidate.text).join(' ');
-    const draft: ReplaceDraft = {
+    const taken = new Set(
+      words
+        .filter((other) => replacementAt(plan.edits, page, [other]) !== undefined)
+        .map((other) => other.id),
+    );
+    const run = replaceRun(words, picked ?? [word], taken);
+    const first = run[0] ?? word;
+    const { text, selection } = runText(run, picked ?? [word]);
+    const extent = runExtent(run);
+    openDraft({
       page,
-      wordIds: picked.map((candidate) => candidate.id),
-      scope,
-      original,
-      text: original,
+      wordIds: run.map((candidate) => candidate.id),
+      original: text,
+      text,
+      initial: text,
+      selection,
       style: {
-        font: { kind: 'document', fontKey: word.fontKey },
-        size: word.size,
-        colour: word.fill,
+        font: { kind: 'document', fontKey: first.fontKey },
+        size: first.size,
+        colour: first.fill,
       },
       check: undefined,
-    };
+      origin: extent.origin,
+      angle: extent.angle,
+      anchor: pageText === undefined ? undefined : runAnchor(run, pageText.lines, pageText.pageBox),
+      editId: undefined,
+    });
+  }
+
+  /** Opens a replacement made before with its own text, to change it (D-062 § 2). */
+  function reopenReplace(edit: ReplaceEdit): void {
+    const covered = words.filter((candidate) =>
+      candidate.glyphIds.some((id) => edit.glyphIds.includes(id)),
+    );
+    openDraft({
+      page: edit.page,
+      wordIds: covered.map((candidate) => candidate.id),
+      original: runText(covered, []).text,
+      text: edit.text,
+      initial: edit.text,
+      selection: { start: 0, end: edit.text.length },
+      style: edit.style,
+      check: undefined,
+      origin: edit.origin,
+      angle: edit.angle,
+      anchor: edit.anchor,
+      editId: edit.id,
+    });
+  }
+
+  /** The replacement whose new text is under a point, where no old word is left. */
+  function replacedAt(point: Point): ReplaceEdit | undefined {
+    const edit = editAt(
+      pageEdits.filter((candidate) => candidate.kind === 'replace'),
+      page,
+      point,
+      words,
+    );
+    return edit?.kind === 'replace' ? edit : undefined;
+  }
+
+  function openDraft(draft: ReplaceDraft): void {
     setReplace(draft);
     setReplaceBlocked(false);
     setSelectedId(undefined);
@@ -612,8 +690,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       return;
     }
     const chosen = replaceWords(draft);
-    const first = chosen[0];
-    if (first === undefined) {
+    if (chosen.length === 0) {
       return;
     }
     const check = draft.check;
@@ -621,19 +698,30 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       check.kind === 'zap'
         ? { kind: 'zap', family: check.family, bold: check.bold, italic: check.italic }
         : draft.style.font;
-    add(
-      {
-        kind: 'replace',
-        id: newEditId('replace'),
-        page: draft.page,
-        glyphIds: chosen.flatMap((word) => word.glyphIds),
-        text: draft.text,
-        origin: first.origin,
-        angle: first.angle,
-        style: { ...draft.style, font },
-      },
-      false,
-    );
+    const known = plan.edits.find((edit) => edit.id === draft.editId);
+    if (known?.kind === 'replace' && draft.text === draft.original) {
+      // Back to the text of the document: the replacement goes, Ctrl Z brings it back.
+      change((current) => removeEdit(current, known.id));
+    } else if (known?.kind === 'replace') {
+      change((current) =>
+        updateEdit(current, { ...known, text: draft.text, style: { ...draft.style, font } }),
+      );
+    } else {
+      add(
+        {
+          kind: 'replace',
+          id: newEditId('replace'),
+          page: draft.page,
+          glyphIds: chosen.flatMap((word) => word.glyphIds),
+          text: draft.text,
+          origin: draft.origin,
+          angle: draft.angle,
+          style: { ...draft.style, font },
+          ...(draft.anchor === undefined ? {} : { anchor: draft.anchor }),
+        },
+        false,
+      );
+    }
     setReplace(undefined);
     tell(t.replaced, { withChange: true });
     focusSoon(() => toolButton(tool));
@@ -647,13 +735,12 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     [replace],
   );
 
-  // A4: the panel says when the new text runs over the next word (nothing is cut).
+  // A4: the panel says when the new text runs over a word beside it or off the page.
   const fonts = doc?.summary.fonts;
-  const overflows = useMemo(() => {
-    if (replace === undefined || fonts === undefined) {
-      return false;
+  const overflow = useMemo(() => {
+    if (replace === undefined || fonts === undefined || pageText === undefined) {
+      return undefined;
     }
-    const chosen = words.filter((word) => replace.wordIds.includes(word.id));
     const check = replace.check;
     const font = screenFont(
       check?.kind === 'zap'
@@ -661,12 +748,15 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
         : replace.style.font,
       fonts,
     );
-    return overflowsNext(
+    const width = textWidth(replace.text, replace.style.size, font.family, font.bold);
+    return replaceOverflow(
       words,
-      chosen,
-      textWidth(replace.text, replace.style.size, font.family, font.bold),
+      words.filter((word) => replace.wordIds.includes(word.id)),
+      alignedStart(replace.origin, replace.angle, replace.anchor, width),
+      width,
+      pageText.pageBox,
     );
-  }, [replace, words, fonts]);
+  }, [replace, words, fonts, pageText]);
 
   // --- Images and signatures (A6, A7) ---
   function chooseImage(file: File): void {
@@ -749,7 +839,14 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
       }
       case 'replace':
         if (replace === undefined) {
-          startReplace(wordAt(words, point));
+          const word = wordAt(words, point);
+          // A replaced text that grew past its old words is still found by its new text.
+          const replaced = word === undefined ? replacedAt(point) : undefined;
+          if (replaced === undefined) {
+            startReplace(word);
+          } else {
+            reopenReplace(replaced);
+          }
         }
         break;
       case 'addText':
@@ -782,11 +879,17 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
   }
 
   function doublePress(point: Point): void {
-    if (tool === 'select') {
-      const word = wordAt(words, point);
-      if (word !== undefined) {
-        setToolState('replace');
+    if (tool !== 'select') {
+      return;
+    }
+    const word = wordAt(words, point);
+    const replaced = word === undefined ? replacedAt(point) : undefined;
+    if (word !== undefined || replaced !== undefined) {
+      setToolState('replace');
+      if (replaced === undefined) {
         startReplace(word);
+      } else {
+        reopenReplace(replaced);
       }
     }
   }
@@ -1185,6 +1288,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
           canRedo={history.future.length > 0}
           zoom={zoom}
           pageText={t.statusPage(page + 1, summary.pageCount)}
+          pageShort={`${String(page + 1)}/${String(summary.pageCount)}`}
           pagesOpen={pagesOpen}
           searchOpen={search !== undefined}
           searchButton={searchButton}
@@ -1227,7 +1331,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
               if (currentMatch !== undefined) {
                 const chosen = words.filter((word) => currentMatch.wordIds.includes(word.id));
                 setToolState('replace');
-                startReplace(chosen[0], 'word', chosen);
+                startReplace(chosen[0], chosen);
               }
             }}
             onClose={closeSearch}
@@ -1287,6 +1391,10 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
               onKeyDown={pageKey}
               onPress={press}
               onDoublePress={doublePress}
+              onZoom={(next) => {
+                setZoomMode('manual');
+                setZoom(next);
+              }}
               onMove={(id, dx, dy) => {
                 moved(id, dx, dy);
               }}
@@ -1317,6 +1425,13 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
                     onRemove={remove}
                     onDuplicate={duplicate}
                     onOpen={(id) => {
+                      const edit = pageEdits.find((candidate) => candidate.id === id);
+                      if (edit?.kind === 'replace') {
+                        // Enter on a replaced text opens it again (D-062 § 2).
+                        setToolState('replace');
+                        reopenReplace(edit);
+                        return;
+                      }
                       setSelectedId(id);
                       setPanelOpen(true);
                       focusSoon(() =>
@@ -1328,6 +1443,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
                   />
                   {replace?.page === page && (
                     <ReplaceInline
+                      key={`${replace.editId ?? 'new'}|${replace.wordIds.join(',')}`}
                       t={t}
                       transform={transform}
                       zoom={zoom}
@@ -1392,7 +1508,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
               scanned={pageText?.scanned === true}
               replace={replace}
               replaceBlocked={replaceBlocked}
-              overflows={overflows}
+              overflow={overflow}
               textStyle={textStyle}
               annotate={annotate}
               fieldValues={plan.fields}
@@ -1406,13 +1522,6 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
               onDuplicate={duplicate}
               onReplaceText={(text) => {
                 editReplace({ text });
-              }}
-              onReplaceScope={(scope) => {
-                const first =
-                  replace === undefined
-                    ? undefined
-                    : words.find((word) => word.id === replace.wordIds[0]);
-                startReplace(first, scope);
               }}
               onReplaceFont={(font) => {
                 editReplace({ font });
