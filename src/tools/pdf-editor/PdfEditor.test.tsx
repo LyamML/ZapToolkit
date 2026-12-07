@@ -90,8 +90,25 @@ const LOCKED: EditorWord = {
   replaceable: false,
 };
 
+/** A word of the same line in another font, far to the right: another run of the line. */
+const PAID: EditorWord = {
+  ...WORD,
+  id: 'w4',
+  glyphIds: ['g5'],
+  text: 'paid',
+  box: { x0: 200, y0: 700, x1: 220, y1: 712 },
+  origin: { x: 200, y: 702 },
+  fontKey: 'F9',
+};
+
 class FakeGateway implements EditorGateway {
   readonly saved: EditPlan[] = [];
+  pageText: PageText = {
+    words: [WORD, NEXT, LOCKED, PAID],
+    lines: [],
+    pageBox: { x0: 0, y0: 0, x1: 595, y1: PAGE_HEIGHT },
+    scanned: false,
+  };
   failure: PdfEditWorkerError | undefined;
   saveFailure: PdfEditWorkerError | undefined;
   remnants: readonly RemnantPlace[] = [];
@@ -104,10 +121,17 @@ class FakeGateway implements EditorGateway {
   }
 
   words(): Promise<PageText> {
-    return Promise.resolve({ words: [WORD, NEXT, LOCKED], lines: [], scanned: false });
+    return Promise.resolve(this.pageText);
   }
 
+  /** Failures of the next font checks, in order. */
+  checkFailures: PdfEditWorkerError[] = [];
+
   check(_font: FontSelection, text: string): Promise<FontCheck> {
+    const failure = this.checkFailures.shift();
+    if (failure !== undefined) {
+      return Promise.reject(failure);
+    }
     return Promise.resolve(
       text.includes('É')
         ? {
@@ -202,6 +226,15 @@ function pressPage(x: number, y: number): void {
   fireEvent.pointerUp(layer, { clientX: x, clientY: PAGE_HEIGHT - y, button: 0, pointerId: 1 });
 }
 
+/** The field laid over the page while a text is replaced. */
+async function inlineField(): Promise<HTMLInputElement> {
+  const [field] = await screen.findAllByRole('textbox', { name: 'New text' });
+  if (!(field instanceof HTMLInputElement)) {
+    throw new Error('No field');
+  }
+  return field;
+}
+
 describe('PdfEditor', () => {
   it('opens a PDF, lists its fonts and folds the sidebar', async () => {
     const { user, shell } = setup();
@@ -231,7 +264,7 @@ describe('PdfEditor', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('One PDF at a time');
   });
 
-  it('replaces a word, then saves the plan as a new file', async () => {
+  it('opens the whole line of a word, the word selected, then saves the plan', async () => {
     const { user, gateway, shell } = setup('pdf-edit-text');
     await open(user, pdf());
     await screen.findByText('Pages · 2');
@@ -242,13 +275,15 @@ describe('PdfEditor', () => {
     act(() => {
       pressPage(60, 705);
     });
-    const [field] = await screen.findAllByRole('textbox', { name: 'New text' });
-    if (field === undefined) {
-      throw new Error('No field');
-    }
+    const field = await inlineField();
+    expect(field).toHaveValue('1200 euros');
+    await waitFor(() => {
+      expect(field).toHaveFocus();
+    });
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4]);
     expect(screen.getByText('SourceSans, from the document')).toBeInTheDocument();
-    await user.clear(field);
-    await user.type(field, '1250{Enter}');
+    expect(screen.queryByRole('group', { name: /Scope/ })).toBeNull();
+    await user.keyboard('1250{Enter}');
 
     expect(await screen.findByText('Text replaced.', { selector: '.push' })).toBeVisible();
     await waitFor(() => {
@@ -264,9 +299,143 @@ describe('PdfEditor', () => {
       expect(saveFile).toHaveBeenCalledWith(expect.any(Uint8Array), 'quote.pdf', 'application/pdf');
     });
     expect(gateway.saved[0]?.edits).toEqual([
-      expect.objectContaining({ kind: 'replace', glyphIds: ['g1', 'g2'], text: '1250' }),
+      expect.objectContaining({
+        kind: 'replace',
+        glyphIds: ['g1', 'g2', 'g3'],
+        text: '1250 euros',
+        origin: WORD.origin,
+      }),
     ]);
+    expect(gateway.saved[0]?.edits[0]).not.toHaveProperty('anchor');
     expect(shell.fileOpened).toHaveBeenCalledWith('quote.pdf');
+  });
+
+  it('opens a replaced line with its new text and changes it in place (D-062)', async () => {
+    const { user, gateway } = setup('pdf-edit-text');
+    await ready(user);
+    act(() => {
+      pressPage(60, 705);
+    });
+    await waitFor(async () => {
+      expect(await inlineField()).toHaveFocus();
+    });
+    await user.keyboard('1250{Enter}');
+    await screen.findByText('Text replaced.', { selector: '.push' });
+
+    act(() => {
+      pressPage(90, 705);
+    });
+    const field = await inlineField();
+    expect(field).toHaveValue('1250 euros');
+    await waitFor(() => {
+      expect(field).toHaveFocus();
+    });
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 10]);
+    expect(screen.getByText('1200 euros', { selector: '.inp.ro' })).toBeInTheDocument();
+    await user.keyboard('1300 euros{Enter}');
+    await screen.findByText('Text replaced.', { selector: '.push' });
+
+    await user.keyboard('{Control>}s{/Control}');
+    await waitFor(() => {
+      expect(gateway.saved).toHaveLength(1);
+    });
+    expect(gateway.saved[0]?.edits).toEqual([
+      expect.objectContaining({ kind: 'replace', text: '1300 euros' }),
+    ]);
+
+    // Ctrl Z takes the change back, not the replacement.
+    await user.keyboard('{Control>}z{/Control}{Control>}s{/Control}');
+    await waitFor(() => {
+      expect(gateway.saved).toHaveLength(2);
+    });
+    expect(gateway.saved[1]?.edits).toEqual([
+      expect.objectContaining({ kind: 'replace', text: '1250 euros' }),
+    ]);
+  });
+
+  it('says nothing when a font check gives way to the next key typed', async () => {
+    const { user } = setup('pdf-edit-text', (fake) => {
+      fake.checkFailures = [new PdfEditWorkerError({ code: 'superseded' })];
+    });
+    await ready(user);
+    act(() => {
+      pressPage(60, 705);
+    });
+    await waitFor(async () => {
+      expect(await inlineField()).toHaveFocus();
+    });
+    await user.keyboard('1250');
+
+    expect(await screen.findByRole('button', { name: 'Confirm' })).toBeEnabled();
+    expect(screen.queryByText('The replacement font could not be loaded.')).toBeNull();
+  });
+
+  it('drops a replacement given its old text again', async () => {
+    const { user, gateway } = setup('pdf-edit-text');
+    await ready(user);
+    act(() => {
+      pressPage(60, 705);
+    });
+    await waitFor(async () => {
+      expect(await inlineField()).toHaveFocus();
+    });
+    await user.keyboard('1250{Enter}');
+    await screen.findByText('Text replaced.', { selector: '.push' });
+    act(() => {
+      pressPage(60, 705);
+    });
+    await waitFor(async () => {
+      expect(await inlineField()).toHaveFocus();
+    });
+    await user.keyboard('1200 euros{Enter}');
+    await screen.findByText('Text replaced.', { selector: '.push' });
+
+    await user.keyboard('{Control>}s{/Control}');
+    await waitFor(() => {
+      expect(gateway.saved).toHaveLength(1);
+    });
+    expect(gateway.saved[0]?.edits).toEqual([]);
+  });
+
+  it('keeps a centred line centred (D-062)', async () => {
+    const title: EditorWord = {
+      ...WORD,
+      id: 't1',
+      glyphIds: ['t1'],
+      text: 'Quote',
+      box: { x0: 272.5, y0: 780, x1: 322.5, y1: 792 },
+      origin: { x: 272.5, y: 782 },
+      lineId: 'title',
+    };
+    const { user, gateway } = setup('pdf-edit-text', (fake) => {
+      fake.pageText = {
+        ...fake.pageText,
+        words: [title, WORD, NEXT],
+        lines: [
+          { id: 'title', wordIds: ['t1'], text: 'Quote', box: title.box },
+          { id: 'l1', wordIds: ['w1', 'w2'], text: '1200 euros', box: { ...WORD.box, x1: 110 } },
+        ],
+      };
+    });
+    await ready(user);
+    act(() => {
+      pressPage(290, 785);
+    });
+    await waitFor(async () => {
+      expect(await inlineField()).toHaveFocus();
+    });
+    await user.keyboard('Quote 2026{Enter}');
+    await screen.findByText('Text replaced.', { selector: '.push' });
+    await user.keyboard('{Control>}s{/Control}');
+    await waitFor(() => {
+      expect(gateway.saved).toHaveLength(1);
+    });
+    expect(gateway.saved[0]?.edits).toEqual([
+      expect.objectContaining({
+        text: 'Quote 2026',
+        anchor: { align: 'centre', width: 50 },
+      }),
+    ]);
   });
 
   it('writes in a Zap font when the document font lacks a character (A2)', async () => {
@@ -314,6 +483,21 @@ describe('PdfEditor', () => {
     await user.type(await screen.findByLabelText('Find in the document'), '1200');
 
     expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+  });
+
+  it('replaces a search result with its whole line, the result selected', async () => {
+    const { user } = setup();
+    await ready(user);
+    await user.keyboard('{Control>}f{/Control}');
+    await user.type(await screen.findByLabelText('Find in the document'), '1200');
+    await screen.findByText('1 of 1');
+    await user.click(screen.getByRole('button', { name: /^Replace$/ }));
+
+    const field = await inlineField();
+    expect(field).toHaveValue('1200 euros');
+    await waitFor(() => {
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 4]);
+    });
   });
 
   it('chooses a tool with its letter', async () => {
@@ -386,8 +570,11 @@ describe('PdfEditor, from the keyboard', () => {
     });
     await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
 
-    const fields = await screen.findAllByRole('textbox', { name: 'New text' });
-    expect(fields[0]).toHaveValue('euros');
+    const field = await inlineField();
+    expect(field).toHaveValue('1200 euros');
+    await waitFor(() => {
+      expect([field.selectionStart, field.selectionEnd]).toEqual([5, 10]);
+    });
   });
 
   it('types a text from the keyboard, then resizes it with its handle', async () => {
@@ -474,16 +661,31 @@ describe('PdfEditor, from the keyboard', () => {
 });
 
 describe('PdfEditor, messages', () => {
-  it('says when the new text runs over the next word (A4)', async () => {
+  it('says when the new text runs over the words beside it or off the page (A4)', async () => {
     const { user } = setup('pdf-edit-text');
     await ready(user);
     act(() => {
       pressPage(60, 705);
     });
-    const [field] = await screen.findAllByRole('textbox', { name: 'New text' });
-    await user.type(field as HTMLElement, ' 000 000');
+    const field = await inlineField();
+    await user.clear(field);
+    await user.type(field, 'x'.repeat(30));
+    expect(await screen.findByText('The text runs over the words beside it.')).toBeInTheDocument();
+  });
 
-    expect(await screen.findByText('The text runs over the next word.')).toBeInTheDocument();
+  it('says when a line alone runs off the page (A4)', async () => {
+    const { user } = setup('pdf-edit-text', (fake) => {
+      fake.pageText = { ...fake.pageText, words: [WORD, NEXT] };
+    });
+    await ready(user);
+    act(() => {
+      pressPage(60, 705);
+    });
+    const field = await inlineField();
+    await user.clear(field);
+    await user.click(field);
+    await user.paste('x'.repeat(110));
+    expect(await screen.findByText('The text runs off the page.')).toBeInTheDocument();
   });
 
   it('offers whiteout for a text it cannot replace (E6)', async () => {

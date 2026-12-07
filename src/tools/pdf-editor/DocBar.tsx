@@ -13,6 +13,8 @@ interface DocBarProps {
   readonly canRedo: boolean;
   readonly zoom: number;
   readonly pageText: string;
+  /** The page as "3/12", for the narrowest phones, where the bar also holds the zoom. */
+  readonly pageShort: string;
   readonly pagesOpen: boolean;
   readonly searchOpen: boolean;
   readonly searchButton: RefObject<HTMLButtonElement | null>;
@@ -63,7 +65,7 @@ export function DocBar({ searchButton, ...props }: DocBarProps): React.JSX.Eleme
       <span className="org-sep ed-desk" aria-hidden="true" />
       <button
         type="button"
-        className="icon-button ed-desk"
+        className="icon-button"
         aria-label={t.zoomOut}
         disabled={zoom <= MIN_ZOOM}
         onClick={() => {
@@ -75,7 +77,7 @@ export function DocBar({ searchButton, ...props }: DocBarProps): React.JSX.Eleme
       <span className="ed-zoom ed-desk">{`${String(Math.round(zoom * 100))}\u00a0%`}</span>
       <button
         type="button"
-        className="icon-button ed-desk"
+        className="icon-button"
         aria-label={t.zoomIn}
         disabled={zoom >= MAX_ZOOM}
         onClick={() => {
@@ -93,7 +95,12 @@ export function DocBar({ searchButton, ...props }: DocBarProps): React.JSX.Eleme
         <Icon name="fit" size={18} />
       </button>
       <span className="org-sep ed-desk" aria-hidden="true" />
-      <span className="ed-phone ed-docbar-page">{props.pageText}</span>
+      <span className="ed-phone ed-docbar-page">
+        <span className="ed-page-long">{props.pageText}</span>
+        <span className="ed-page-short" aria-hidden="true">
+          {props.pageShort}
+        </span>
+      </span>
       <button
         type="button"
         className="icon-button ed-phone"

@@ -181,7 +181,8 @@
 }
 
 .ed-phone,
-.ed-phone-bar {
+.ed-phone-bar,
+.ed-page-short {
   display: none;
 }
 
@@ -1172,9 +1173,16 @@
     padding: 6px 10px;
   }
 
+  /* The bar holds undo, zoom, pages and find: 44 px each to touch (D-062). */
+  .ed-docbar .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
   .ed-docbar-page {
     flex: 1;
     justify-content: center;
+    white-space: nowrap;
     color: var(--zap-muted);
     font-size: 13px;
     font-weight: 600;
@@ -1262,6 +1270,27 @@
 
 .ed-ann-highlight {
   mix-blend-mode: multiply;
+}
+
+/* Under 400 px, the page in the bar shrinks to "1/2"; screen readers still hear it whole. */
+@media (max-width: 399px) {
+  .ed-docbar {
+    gap: 0;
+    padding: 6px 8px;
+  }
+
+  .ed-page-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ed-page-short {
+    display: inline;
+  }
 }
 
 /* At 320 px too, the name of the tool fits whole. */

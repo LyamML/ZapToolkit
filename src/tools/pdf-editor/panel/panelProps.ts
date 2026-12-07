@@ -26,8 +26,8 @@ export interface PanelProps {
   readonly replace: ReplaceDraft | undefined;
   /** The word clicked cannot be replaced (E6). */
   readonly replaceBlocked: boolean;
-  /** The new text runs over the next word of its line (A4). */
-  readonly overflows: boolean;
+  /** The new text runs over a word beside it, or off the page (A4). */
+  readonly overflow: 'words' | 'page' | undefined;
   readonly textStyle: TextStyle;
   readonly annotate: AnnotateSettings;
   readonly fieldValues: Readonly<Record<string, FieldValue>>;
@@ -38,7 +38,6 @@ export interface PanelProps {
   readonly onRemove: (id: string) => void;
   readonly onDuplicate: (id: string) => void;
   readonly onReplaceText: (text: string) => void;
-  readonly onReplaceScope: (scope: 'word' | 'line') => void;
   readonly onReplaceFont: (font: FontSelection) => void;
   readonly onReplaceConfirm: () => void;
   readonly onReplaceCancel: () => void;

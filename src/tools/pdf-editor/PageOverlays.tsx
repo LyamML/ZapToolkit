@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 
 import { union } from '../../engines/pdf/content/Geometry';
 import type { Edit, FieldValue, TextStyle } from '../../engines/pdf/edit/EditPlan';
@@ -29,37 +29,53 @@ interface ReplaceInlineProps {
   readonly onCancel: () => void;
 }
 
-/** The field that takes the place of the words being replaced, at their size (spec § 2). */
+/** The characters of the mirror line up with those of the field. */
+const MIRROR_JUSTIFY = { left: 'flex-start', centre: 'center', right: 'flex-end' } as const;
+
+/**
+ * The field that takes the place of the words being replaced, at their size (spec § 2). It
+ * opens with the word clicked selected (D-062), and grows from the start, the centre or the
+ * right edge of the old text, as the saved text will. A new draft needs a new field (`key`).
+ */
 export function ReplaceInline(props: ReplaceInlineProps): React.JSX.Element | null {
   const { replace, chosen, transform, zoom } = props;
+  const field = useRef<HTMLInputElement>(null);
+  const { start, end } = replace.selection;
+  useLayoutEffect(() => {
+    field.current?.setSelectionRange(start, end);
+  }, [start, end]);
   if (chosen.length === 0) {
     return null;
   }
   const box = screenBox(transform, chosen.map((word) => word.box).reduce(union));
   const font = screenFont(replace.style.font, props.fonts);
   const missing = new Set(props.missing);
+  const fontSize = replace.style.size * zoom;
   const textStyle = {
-    fontSize: replace.style.size * zoom,
+    fontSize,
     fontFamily: font.family,
     fontWeight: font.bold ? 700 : 400,
     fontStyle: font.italic ? 'italic' : 'normal',
   } as const;
+  const width = Math.max(box.width + 8, Math.max(replace.text.length, 4) * 0.62 * fontSize);
+  const align = replace.anchor?.align ?? 'left';
+  const left =
+    align === 'centre'
+      ? box.left + box.width / 2 - width / 2
+      : align === 'right'
+        ? box.left + box.width + 4 - width
+        : box.left - 4;
+  const textAlign = align === 'centre' ? 'center' : align;
   return (
     <span
       className="ed-inline-wrap"
-      style={{
-        left: box.left - 4,
-        top: box.top - 3,
-        minWidth: box.width + 8,
-        width: `${String(Math.max(replace.text.length, 4) * 0.62)}em`,
-        height: box.height + 6,
-        fontSize: textStyle.fontSize,
-      }}
+      style={{ left, top: box.top - 3, width, height: box.height + 6, fontSize }}
     >
       <input
+        ref={field}
         className="ed-inline"
         aria-label={props.t.newText}
-        style={textStyle}
+        style={{ ...textStyle, textAlign }}
         value={replace.text}
         // A click on a word opens this field to type at once (spec § 2).
         // eslint-disable-next-line jsx-a11y/no-autofocus
@@ -78,7 +94,11 @@ export function ReplaceInline(props: ReplaceInlineProps): React.JSX.Element | nu
         }}
       />
       {missing.size > 0 && (
-        <span className="ed-inline-mirror" style={textStyle} aria-hidden="true">
+        <span
+          className="ed-inline-mirror"
+          style={{ ...textStyle, justifyContent: MIRROR_JUSTIFY[align] }}
+          aria-hidden="true"
+        >
           {Array.from(replace.text).map((char, index) =>
             // The characters have no identity of their own: their place is their key.
             missing.has(char) ? (

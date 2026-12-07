@@ -68,29 +68,6 @@ export function ReplacePanel(props: PanelProps): React.JSX.Element {
       <PanelHead t={t} title={t.replacePanel} onClose={props.onClose} />
       <div className="ed-sec">
         <div className="fld ed-full-only">
-          <span className="lbl">{t.replaceWhat}</span>
-          <div className="seg" role="group" aria-label={t.scope}>
-            <button
-              type="button"
-              aria-pressed={replace.scope === 'word'}
-              onClick={() => {
-                props.onReplaceScope('word');
-              }}
-            >
-              {t.thisWord}
-            </button>
-            <button
-              type="button"
-              aria-pressed={replace.scope === 'line'}
-              onClick={() => {
-                props.onReplaceScope('line');
-              }}
-            >
-              {t.wholeLine}
-            </button>
-          </div>
-        </div>
-        <div className="fld ed-full-only">
           <span className="lbl">{t.originalText}</span>
           <span className="inp ro">{replace.original}</span>
         </div>
@@ -111,7 +88,8 @@ export function ReplacePanel(props: PanelProps): React.JSX.Element {
             }}
           />
         </div>
-        {props.overflows && <Info>{t.overflows}</Info>}
+        {props.overflow === 'words' && <Info>{t.overflows}</Info>}
+        {props.overflow === 'page' && <Info>{t.overflowsPage}</Info>}
       </div>
       {/* On a phone, the sheet keeps only the new text and the actions (mock-up screen 11). */}
       <div className="ed-sec ed-replace-style">
@@ -166,9 +144,7 @@ export function ReplacePanel(props: PanelProps): React.JSX.Element {
             type="button"
             className="btn btn-ink btn-small"
             disabled={
-              check === undefined ||
-              check.kind === 'impossible' ||
-              replace.text === replace.original
+              check === undefined || check.kind === 'impossible' || replace.text === replace.initial
             }
             onClick={props.onReplaceConfirm}
           >
