@@ -30,6 +30,7 @@ import { eraseAnnotations } from './AnnotationEraser';
 import { addAnnotation } from './AnnotationWriter';
 import type { Edit, EditPlan, FieldValue, ImageEdit, ReplaceEdit, WhiteoutEdit } from './EditPlan';
 import { ImageAreaEraser, ImageEraseError, type JpegCodec } from './ImageAreaEraser';
+import { alignedStart } from './LineAlignment';
 import { PdfEditError } from './PdfEditError';
 import { PdfGarbageCollector } from './PdfGarbageCollector';
 import { RemnantFinder, type RemnantPlace } from './RemnantFinder';
@@ -105,6 +106,41 @@ function runsOf(glyphs: readonly PlacedGlyph[], gone: ReadonlySet<PlacedGlyph>):
     runs.push(current);
   }
   return runs.filter((run) => run.trim() !== '');
+}
+
+/**
+ * The glyphs a replacement takes out: its own, and the spaces between two of them in the same
+ * stream. The words of a line leave their spaces out; left in the file, those would still
+ * read between the words of the new text (D-062).
+ */
+function replacedGlyphs(
+  glyphs: readonly PlacedGlyph[],
+  replaces: readonly ReplaceEdit[],
+): PlacedGlyph[] {
+  const owner = new Map<string, string>();
+  for (const edit of replaces) {
+    edit.glyphIds.forEach((id) => owner.set(id, edit.id));
+  }
+  const taken: PlacedGlyph[] = [];
+  let last: PlacedGlyph | undefined;
+  let spaces: PlacedGlyph[] = [];
+  for (const glyph of glyphs) {
+    const edit = owner.get(glyph.id);
+    if (edit !== undefined) {
+      if (last !== undefined && owner.get(last.id) === edit && last.stream === glyph.stream) {
+        taken.push(...spaces);
+      }
+      taken.push(glyph);
+      last = glyph;
+      spaces = [];
+    } else if (glyph.text.trim() === '' && last !== undefined) {
+      spaces.push(glyph);
+    } else {
+      last = undefined;
+      spaces = [];
+    }
+  }
+  return taken;
 }
 
 /**
@@ -297,8 +333,7 @@ export class PdfEditWriter {
       return undefined;
     }
     const { scan } = scanPage(document.context, page, fonts);
-    const wanted = new Set(replaces.flatMap((edit) => edit.glyphIds));
-    const replaced = scan.glyphs.filter((glyph) => wanted.has(glyph.id));
+    const replaced = replacedGlyphs(scan.glyphs, replaces);
     if (replaced.some((glyph) => glyph.vertical)) {
       throw new PdfEditError('not-replaceable', 'Vertical text cannot be replaced');
     }
@@ -450,9 +485,17 @@ export class PdfEditWriter {
     const parts: string[] = [];
     for (const edit of edits) {
       switch (edit.kind) {
-        case 'replace':
-          parts.push(painter.draw(page, edit.text, edit.origin, edit.angle, edit.style));
+        case 'replace': {
+          // A centred or right-aligned line keeps its place with the real width of the new text.
+          const start = alignedStart(
+            edit.origin,
+            edit.angle,
+            edit.anchor,
+            edit.anchor === undefined ? 0 : painter.width(edit.text, edit.style),
+          );
+          parts.push(painter.draw(page, edit.text, start, edit.angle, edit.style));
           break;
+        }
         case 'whiteout': {
           const { rect, colour } = edit;
           parts.push(

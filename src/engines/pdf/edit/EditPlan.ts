@@ -1,5 +1,6 @@
 import type { Point, Rect } from '../content/Geometry';
 import type { ZapFamily } from '../fonts/FontChooser';
+import type { LineAnchor } from './LineAlignment';
 
 /** A colour, each channel from 0 to 1. */
 export type Colour = readonly [number, number, number];
@@ -32,6 +33,8 @@ export interface ReplaceEdit {
   readonly origin: Point;
   readonly angle: number;
   readonly style: TextStyle;
+  /** A centred or right-aligned line keeps its centre or its right edge (D-062); else it starts at `origin`. */
+  readonly anchor?: LineAnchor;
 }
 
 /** "Whiteout" (A9): text and images under the zone leave the file; a filled box covers it. */

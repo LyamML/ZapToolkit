@@ -95,6 +95,11 @@ describe('PdfEditorDocument: words and search', () => {
     expect(document.text(0)).toBe(document.text(0));
   });
 
+  it('gives the visible box of the page, to tell how a line is aligned', async () => {
+    const document = await open(quotePdf());
+    expect(document.text(0).pageBox).toEqual({ x0: 0, y0: 0, x1: 595, y1: 842 });
+  });
+
   it('says a page with only an image is scanned (E5)', async () => {
     const { words, scanned } = (await open(scannedPdf())).text(0);
     expect(words).toEqual([]);
