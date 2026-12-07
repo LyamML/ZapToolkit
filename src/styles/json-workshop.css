@@ -19,7 +19,7 @@
 
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 61px);
+  height: calc(100dvh - 61px - var(--zap-mobile-nav));
   min-height: 560px;
   container: json-tool / inline-size;
 }
@@ -1139,12 +1139,13 @@
   .json-drawer {
     position: fixed;
     right: 0;
-    bottom: 68px;
+    bottom: calc(68px + var(--zap-mobile-nav));
     left: 0;
     z-index: 12;
     display: flex;
     flex-direction: column;
-    height: min(420px, 60dvh);
+    /* Less the site's bottom bar under it, so the drawer rises no higher (D-062 § 5). */
+    height: calc(min(420px, 60dvh) - var(--zap-mobile-nav));
     overflow: hidden;
     border-radius: 22px 22px 0 0;
     background: var(--zap-surface);
@@ -1185,10 +1186,11 @@
     padding: 14px 18px 18px;
   }
 
+  /* Right above the site's bottom bar (D-062 § 5). */
   .json-bottom {
     position: fixed;
     right: 0;
-    bottom: 0;
+    bottom: var(--zap-mobile-nav);
     left: 0;
     z-index: 13;
     display: flex;

@@ -79,6 +79,10 @@
   --zap-radius-sm: 12px;
   --zap-radius-md: 16px;
   --zap-radius-lg: 20px;
+
+  /* Height of a phone's bottom bar (shell.css, D-062 § 5); none on a computer. Tool bars
+     and drawers fixed to the bottom of the window stand on it. */
+  --zap-mobile-nav: 0px;
 }
 
 @media (prefers-color-scheme: dark) {

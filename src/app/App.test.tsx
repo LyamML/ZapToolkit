@@ -542,6 +542,20 @@ describe('App', () => {
       );
     });
 
+    it('stays on tool pages too, with no families button in the top bar (D-062 § 5)', async () => {
+      renderApp();
+
+      act(() => {
+        navigate('/test/tool');
+      });
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Test tool' })).toBeVisible();
+      expect(bottomBar()).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('banner')).queryByRole('button', { name: 'Tools' }),
+      ).not.toBeInTheDocument();
+    });
+
     it('opens the search palette from its middle button', async () => {
       const user = userEvent.setup();
       renderApp();
@@ -725,22 +739,21 @@ describe('App', () => {
       }
     });
 
-    it('leaves tool pages their own bottom bar, with the families still one tap away', async () => {
+    it('opens the families from a tool page too, the bar docked under the sheet', async () => {
       const user = userEvent.setup();
       window.history.replaceState(null, '', '/test/tool');
       renderApp();
       await screen.findByRole('heading', { level: 1, name: 'Test tool' });
 
-      expect(screen.queryByRole('navigation', { name: 'Quick access' })).not.toBeInTheDocument();
       const banner = screen.getByRole('banner');
       expect(within(banner).getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
 
-      const tools = within(banner).getByRole('button', { name: 'Tools' });
+      const tools = within(bottomBar()).getByRole('button', { name: 'Tools' });
       expect(tools).toHaveAttribute('aria-expanded', 'false');
       await user.click(tools);
       const sheet = screen.getByRole('dialog', { name: 'Tools' });
       expect(tools).toHaveAttribute('aria-expanded', 'true');
-      expect(within(sheet).queryByRole('navigation')).not.toBeInTheDocument();
+      expect(within(sheet).getByRole('navigation', { name: 'Quick access' })).toBeInTheDocument();
       await user.keyboard('{Escape}');
       expect(tools).toHaveFocus();
     });

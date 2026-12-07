@@ -123,7 +123,7 @@
 .ed-frame {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 61px);
+  height: calc(100dvh - 61px - var(--zap-mobile-nav));
   min-height: 560px;
 }
 
@@ -1219,10 +1219,10 @@
 
   .ed-panel {
     position: fixed;
-    inset: auto 0 75px;
+    inset: auto 0 calc(75px + var(--zap-mobile-nav));
     z-index: 5;
     display: none;
-    max-height: 55vh;
+    max-height: calc(55vh - var(--zap-mobile-nav));
     border: 0;
     border-radius: 22px 22px 0 0;
     box-shadow: 0 -10px 30px rgb(28 26 20 / 18%);
@@ -1244,7 +1244,7 @@
 
   .ed-phone-bar {
     position: sticky;
-    bottom: 0;
+    bottom: var(--zap-mobile-nav);
     z-index: 3;
     display: flex;
     gap: 10px;

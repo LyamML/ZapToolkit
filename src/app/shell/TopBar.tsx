@@ -11,7 +11,6 @@ import type { Theme } from '../theme/ThemePreference';
 const messages = defineMessages({
   en: {
     brand: 'zap, home',
-    tools: 'Tools',
     breadcrumb: 'Breadcrumb',
     local: 'Everything stays on this device',
     language: 'Language',
@@ -20,7 +19,6 @@ const messages = defineMessages({
   },
   fr: {
     brand: 'zap, accueil',
-    tools: 'Outils',
     breadcrumb: 'Fil d’Ariane',
     local: 'Tout reste sur cet appareil',
     language: 'Langue',
@@ -40,13 +38,6 @@ interface TopBarProps {
   readonly theme: Theme;
   readonly onToggleTheme: () => void;
   readonly onChangeLocale: (locale: Locale) => void;
-  /**
-   * Opens the sheet of families. Given on tool pages only: on a phone they have their own
-   * bottom bar, so this button stands in for the site's (D-049). Hidden on a computer.
-   */
-  readonly onBrowseTools?: (() => void) | undefined;
-  /** Whether the sheet of families is open. */
-  readonly toolsOpen?: boolean;
 }
 
 /**
@@ -58,26 +49,12 @@ export function TopBar({
   theme,
   onToggleTheme,
   onChangeLocale,
-  onBrowseTools,
-  toolsOpen = false,
 }: TopBarProps): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
   const dark = theme === 'dark';
   return (
     <header className="topbar">
-      {onBrowseTools !== undefined && (
-        <button
-          type="button"
-          className="icon-button topbar-menu"
-          aria-label={t.tools}
-          aria-haspopup="dialog"
-          aria-expanded={toolsOpen}
-          onClick={onBrowseTools}
-        >
-          <Icon name="menu" size={20} />
-        </button>
-      )}
       <Link to="/" className="brand topbar-brand" aria-label={t.brand}>
         <ZapIcon size={28} />
         <span className="brand-name">zap</span>

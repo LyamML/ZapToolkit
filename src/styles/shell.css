@@ -557,8 +557,7 @@ a.sidebar-tool:hover,
   border-bottom: 1px solid var(--zap-line);
 }
 
-/* Phones only: the logo (the sidebar is gone) and, on tool pages, the families button. */
-.topbar .topbar-menu,
+/* Phones only: the logo, since the sidebar is gone. */
 .topbar .topbar-brand {
   display: none;
 }
@@ -677,8 +676,13 @@ a.sidebar-tool:hover,
   display: none;
 }
 
-/* Below 900 px: no sidebar nor rail, the bottom bar instead, except on tool pages. */
+/* Below 900 px: no sidebar nor rail, the bottom bar instead, on every page (D-062 § 5). */
 @media (max-width: 899px) {
+  :root {
+    /* 56 px items, 6 px above and below them, the top line, and the home indicator. */
+    --zap-mobile-nav: calc(69px + env(safe-area-inset-bottom));
+  }
+
   .shell,
   .shell.is-folded {
     grid-template-columns: minmax(0, 1fr);
@@ -691,10 +695,6 @@ a.sidebar-tool:hover,
   .topbar {
     gap: 8px;
     padding: 8px 16px;
-  }
-
-  .topbar .topbar-menu {
-    display: inline-flex;
   }
 
   /* The logo keeps its size, so the empty width around it does not lead home. */
@@ -721,13 +721,16 @@ a.sidebar-tool:hover,
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     align-items: center;
+    box-sizing: border-box;
+    height: var(--zap-mobile-nav);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--zap-line);
     background: var(--zap-surface);
   }
 
-  .shell.has-mobile-nav .shell-main {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  /* The end of every page scrolls clear of the bar. */
+  .shell-main {
+    padding-bottom: var(--zap-mobile-nav);
   }
 }
 
@@ -813,11 +816,6 @@ a.sidebar-tool:hover,
   border-radius: 20px 20px 0 0;
   background: var(--zap-surface);
   box-shadow: var(--zap-shadow-dialog);
-}
-
-/* Without a bar under it (tool pages), the sheet reaches the bottom edge. */
-.tools-sheet-body:last-child {
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 
 .tools-sheet .mobile-nav {
