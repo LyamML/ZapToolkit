@@ -310,3 +310,24 @@ input[type='file']:focus-visible + .button,
     white-space: nowrap;
   }
 }
+
+/* A button of a tool's bottom bar named like a button of the site's bar (Tools,
+   Settings): on a phone, where both bars show, its icon alone, 44 px, its name still read
+   out (D-062 § 5, like Edit in QR codes, D-051 § 3). */
+@media (max-width: 899px) {
+  .btn.btn-ghost.btn-icon-on-phone {
+    position: relative;
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+
+  .btn-icon-on-phone .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

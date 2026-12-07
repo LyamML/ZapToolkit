@@ -191,4 +191,44 @@ test.describe('on a phone, the site’s bottom bar on every page (D-062 § 5)', 
       await expect(tools).toBeFocused();
     }
   });
+
+  test('a tool button named like a button of the site’s bar shows only its icon', async ({
+    page,
+  }) => {
+    const cases = [
+      { path: '/pdf/edit', bar: '.ed-phone-bar', name: 'Tools', main: 'Save', load: true },
+      {
+        path: '/images/optimize',
+        bar: '.img-bottom',
+        name: 'Settings',
+        main: 'Download',
+        load: true,
+      },
+      { path: '/data/json', bar: '.json-bottom', name: 'Settings', main: 'Save', load: false },
+    ];
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 740 });
+      for (const tool of cases) {
+        await page.goto(tool.path);
+        if (tool.load) {
+          await tryExample(page);
+        }
+        const where = `${tool.path} at ${String(width)} px`;
+        const bar = page.locator(tool.bar);
+        // Its name is still read out, from a label that is not shown.
+        const button = bar.getByRole('button', { name: tool.name, exact: true });
+        await expect(button, where).toBeVisible();
+        await expect(button.getByText(tool.name, { exact: true }), where).not.toBeInViewport();
+        const found = await button.boundingBox();
+        expect(found?.width, where).toBeCloseTo(44, 0);
+        expect(found?.height, where).toBeGreaterThanOrEqual(44);
+        // The main button takes the room left.
+        const main = await bar.getByRole('button', { name: tool.main, exact: true }).boundingBox();
+        expect(main?.width ?? 0, where).toBeGreaterThan(width - 44 - 80);
+        // The focus ring shows on the icon alone.
+        await button.focus();
+        await expect(button, where).toBeFocused();
+      }
+    }
+  });
 });
