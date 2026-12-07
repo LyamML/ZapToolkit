@@ -428,7 +428,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
               <button
                 ref={settingsButton}
                 type="button"
-                className="btn btn-ghost"
+                className="btn btn-ghost btn-icon-on-phone"
                 aria-expanded={drawerShown}
                 aria-controls={drawerId}
                 onClick={() => {
@@ -436,7 +436,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
                 }}
               >
                 <Icon name="sliders" size={18} />
-                {t.settings}
+                <span className="btn-label">{t.settings}</span>
               </button>
             )}
             <button

@@ -7,7 +7,7 @@
 .img-tool {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 61px);
+  height: calc(100dvh - 61px - var(--zap-mobile-nav));
   min-height: 560px;
 }
 
@@ -982,7 +982,7 @@ button.img-row-name:focus-visible {
 @media (max-width: 719px) {
   .img-tool {
     height: auto;
-    min-height: calc(100dvh - 61px);
+    min-height: calc(100dvh - 61px - var(--zap-mobile-nav));
   }
 
   .img-toolbar {
@@ -1078,12 +1078,13 @@ button.img-row-name:focus-visible {
   .img-drawer {
     position: fixed;
     right: 0;
-    bottom: 68px;
+    bottom: calc(68px + var(--zap-mobile-nav));
     left: 0;
     z-index: 12;
     display: flex;
     flex-direction: column;
-    height: min(376px, 52dvh);
+    /* Less the site's bottom bar under it, so the drawer rises no higher (D-062 § 5). */
+    height: calc(min(376px, 52dvh) - var(--zap-mobile-nav));
     overflow: hidden;
     border-radius: 22px 22px 0 0;
     background: var(--zap-surface);
@@ -1124,10 +1125,11 @@ button.img-row-name:focus-visible {
     padding: 14px 18px 18px;
   }
 
+  /* Right above the site's bottom bar (D-062 § 5). */
   .img-bottom {
     position: fixed;
     right: 0;
-    bottom: 0;
+    bottom: var(--zap-mobile-nav);
     left: 0;
     z-index: 13;
     display: flex;
@@ -1152,7 +1154,7 @@ button.img-row-name:focus-visible {
   }
 
   .img-tool:has(.img-drawer:not([hidden])) + .img-help {
-    padding-bottom: 470px;
+    padding-bottom: calc(470px - var(--zap-mobile-nav));
   }
 
   .img-help {

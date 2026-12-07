@@ -1399,15 +1399,16 @@
 
   /* Just above the bar at the bottom: the counts, and what just happened ("Page 2… removed"). */
   .org-statusbar {
-    bottom: var(--m-bottom-height);
+    bottom: calc(var(--m-bottom-height) + var(--zap-mobile-nav));
     padding: 6px 16px;
     background: var(--zap-surface);
     font-size: 12px;
   }
 
+  /* Right above the site's bottom bar (D-062 § 5). */
   .m-bottom {
     position: sticky;
-    bottom: 0;
+    bottom: var(--zap-mobile-nav);
     z-index: 3;
     display: flex;
     gap: 10px;

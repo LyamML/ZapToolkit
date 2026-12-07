@@ -11,7 +11,7 @@
 .qr-tool {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 61px);
+  height: calc(100dvh - 61px - var(--zap-mobile-nav));
   min-height: 560px;
 }
 
@@ -1473,7 +1473,7 @@ textarea.qr-input {
   /* The help starts below the window: nothing shows between the code and the drawer. */
   .qr-tool {
     height: auto;
-    min-height: calc(100dvh - 61px);
+    min-height: calc(100dvh - 61px - var(--zap-mobile-nav));
   }
 
   .qr-toolbar {
@@ -1527,12 +1527,13 @@ textarea.qr-input {
   .qr-drawer {
     position: fixed;
     right: 0;
-    bottom: 68px;
+    bottom: calc(68px + var(--zap-mobile-nav));
     left: 0;
     z-index: 12;
     display: flex;
     flex-direction: column;
-    height: min(336px, 50dvh);
+    /* Less the site's bottom bar under it, so the drawer rises no higher (D-062 § 5). */
+    height: calc(min(336px, 50dvh) - var(--zap-mobile-nav));
     overflow: hidden;
     border-radius: 22px 22px 0 0;
     background: var(--zap-surface);
@@ -1573,10 +1574,11 @@ textarea.qr-input {
     padding: 14px 18px 18px;
   }
 
+  /* Right above the site's bottom bar (D-062 § 5). */
   .qr-bottom {
     position: fixed;
     right: 0;
-    bottom: 0;
+    bottom: var(--zap-mobile-nav);
     left: 0;
     z-index: 13;
     display: flex;
@@ -1612,7 +1614,7 @@ textarea.qr-input {
   }
 
   .qr-tool:has(.qr-drawer:not([hidden])) + .qr-help {
-    padding-bottom: 430px;
+    padding-bottom: calc(430px - var(--zap-mobile-nav));
   }
 
   .qr-read {

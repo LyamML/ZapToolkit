@@ -507,7 +507,7 @@ test('on a computer, the strip stays hidden: the sidebar lists the families', as
   await expect(page.getByRole('navigation', { name: 'Other categories' })).toBeVisible();
 });
 
-test('on a phone, tool pages keep their own bottom bar, the families one tap away (D-049)', async ({
+test('on a phone, tool pages show the bottom bar too, the families one tap away (D-062 § 5)', async ({
   page,
   isMobile,
 }) => {
@@ -515,17 +515,20 @@ test('on a phone, tool pages keep their own bottom bar, the families one tap awa
   for (const path of ['/pdf/organize', '/everyday/qr-code']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(bottomBar(page)).toHaveCount(0);
+    await expect(bottomBar(page)).toBeInViewport();
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Tools' })).toHaveCount(0);
   }
 
-  const tools = page.getByRole('banner').getByRole('button', { name: 'Tools' });
+  const tools = bottomBar(page).getByRole('button', { name: 'Tools' });
   await tools.click();
   const sheet = page.getByRole('dialog', { name: 'Tools' });
   await expect(sheet).toBeVisible();
+  // The sheet rises above the bar, docked in it as on the home page.
+  await expect(sheet.getByRole('navigation', { name: 'Quick access' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(tools).toBeFocused();
 
-  await page.getByRole('banner').getByRole('link', { name: 'zap, home' }).click();
+  await bottomBar(page).getByRole('link', { name: 'Home' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(bottomBar(page)).toBeVisible();
 });

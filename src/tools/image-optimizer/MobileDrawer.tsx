@@ -84,13 +84,13 @@ export function MobileBar({
       <button
         ref={settingsButton}
         type="button"
-        className="btn btn-ghost"
+        className="btn btn-ghost btn-icon-on-phone"
         aria-expanded={drawerOpen}
         aria-controls={drawerId}
         onClick={onOpen}
       >
         <Icon name="sliders" size={18} />
-        {t.settings}
+        <span className="btn-label">{t.settings}</span>
       </button>
       {children}
     </div>

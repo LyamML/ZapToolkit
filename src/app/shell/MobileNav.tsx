@@ -65,8 +65,9 @@ function NavLink({
 
 /**
  * The bar at the bottom of a phone, in place of the sidebar (D-049): Home, Tools (the
- * sheet of families), Search in the middle, Recent and Settings. Not on tool pages, which
- * have their own. Hidden from 900 px up (shell.css).
+ * sheet of families), Search in the middle, Recent and Settings. On every page, tool pages
+ * included: their own bottom bar sits right above it (D-062 § 5). Hidden from 900 px up
+ * (shell.css).
  */
 export function MobileNav({
   pathname,

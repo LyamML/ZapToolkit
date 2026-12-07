@@ -1463,13 +1463,13 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
         <div className="m-bottom ed-phone-bar">
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost btn-icon-on-phone"
             onClick={() => {
               setToolsOpen(true);
             }}
           >
             <Icon name="sliders" size={18} />
-            {t.tools}
+            <span className="btn-label">{t.tools}</span>
           </button>
           <button
             type="button"

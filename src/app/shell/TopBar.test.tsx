@@ -9,7 +9,6 @@ function renderBar(
   trail: readonly Crumb[],
   handlers: {
     onToggleTheme?: () => void;
-    onBrowseTools?: () => void;
     onChangeLocale?: (locale: Locale) => void;
   } = {},
   locale: Locale = 'en',
@@ -20,7 +19,6 @@ function renderBar(
         trail={trail}
         theme="light"
         onToggleTheme={handlers.onToggleTheme ?? (() => undefined)}
-        onBrowseTools={handlers.onBrowseTools}
         onChangeLocale={handlers.onChangeLocale ?? (() => undefined)}
       />
     </LocaleContext>,
@@ -60,19 +58,7 @@ describe('TopBar', () => {
     expect(screen.getByRole('link', { name: 'zap, home' })).toHaveAttribute('href', '/');
   });
 
-  it('opens the families from a button only when asked to (tool pages on a phone)', async () => {
-    const user = userEvent.setup();
-    const onBrowseTools = vi.fn();
-    renderBar([], { onBrowseTools });
-
-    const tools = screen.getByRole('button', { name: 'Tools' });
-    expect(tools).toHaveAttribute('aria-haspopup', 'dialog');
-    await user.click(tools);
-
-    expect(onBrowseTools).toHaveBeenCalledOnce();
-  });
-
-  it('has no families button elsewhere', () => {
+  it('has no families button: phones reach them from the bottom bar (D-062 § 5)', () => {
     renderBar([]);
 
     expect(screen.queryByRole('button', { name: 'Tools' })).not.toBeInTheDocument();

@@ -28,9 +28,9 @@ interface ToolsSheetProps {
   readonly onClose: () => void;
   /**
    * The bottom bar, drawn under the sheet inside the window so it stays visible and usable
-   * above the backdrop (D-049). Absent on tool pages, which have their own bar.
+   * above the backdrop (D-049), on every page (D-062 § 5).
    */
-  readonly dock?: ReactNode;
+  readonly dock: ReactNode;
 }
 
 /**

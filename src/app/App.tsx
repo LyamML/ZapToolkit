@@ -349,11 +349,7 @@ export function App({
     content = <NotFound t={t} />;
   }
 
-  // Tool pages keep their own bottom bar on a phone (D-049).
-  const isToolPage = match !== undefined;
-  const shellClass = ['shell', sidebarFolded && 'is-folded', !isToolPage && 'has-mobile-nav']
-    .filter(Boolean)
-    .join(' ');
+  const shellClass = sidebarFolded ? 'shell is-folded' : 'shell';
   return (
     <LocaleContext value={locale}>
       <FavoritesContext value={favorites}>
@@ -375,39 +371,34 @@ export function App({
               theme={theme}
               onToggleTheme={toggleTheme}
               onChangeLocale={changeLocale}
-              onBrowseTools={isToolPage ? toggleSheet : undefined}
-              toolsOpen={sheetOpen}
             />
             <main id="content" ref={main} tabIndex={-1}>
               {content}
             </main>
           </div>
-          {!isToolPage && (
-            <MobileNav
-              pathname={pathname}
-              toolsOpen={sheetOpen}
-              onToggleTools={toggleSheet}
-              onOpenSearch={() => {
-                openSearch('');
-              }}
-              searchRef={barSearch}
-            />
-          )}
+          {/* On every page of a phone, tool pages included (D-062 § 5). */}
+          <MobileNav
+            pathname={pathname}
+            toolsOpen={sheetOpen}
+            onToggleTools={toggleSheet}
+            onOpenSearch={() => {
+              openSearch('');
+            }}
+            searchRef={barSearch}
+          />
         </div>
         <ToolsSheet
           catalog={catalog}
           open={sheetOpen}
           onClose={closeSheet}
           dock={
-            isToolPage ? undefined : (
-              <MobileNav
-                pathname={pathname}
-                toolsOpen
-                onToggleTools={closeSheet}
-                onOpenSearch={searchFromSheet}
-                onNavigate={closeSheet}
-              />
-            )
+            <MobileNav
+              pathname={pathname}
+              toolsOpen
+              onToggleTools={closeSheet}
+              onOpenSearch={searchFromSheet}
+              onNavigate={closeSheet}
+            />
           }
         />
         <SearchPalette
