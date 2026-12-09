@@ -14,7 +14,7 @@ async function loadExample(): Promise<File> {
   if (!response.ok) {
     throw new Error(`Example not found: ${String(response.status)}`);
   }
-  return new File([await response.blob()], 'contrat-moreau.pdf', { type: 'application/pdf' });
+  return new File([await response.blob()], 'contrat-exemple.pdf', { type: 'application/pdf' });
 }
 
 /** Wires the tool to its real worker and pdf.js; both stop when the page closes. */
