@@ -54,6 +54,34 @@ export function rasterScale(
   return scale * 72 < MIN_DPI ? undefined : scale;
 }
 
+/** The size in pixels of a page drawn within the limits, and its scale. */
+export interface RasterSize {
+  readonly width: number;
+  readonly height: number;
+  readonly scale: number;
+}
+
+/**
+ * The pixel size of a page of this size in points, checked against the ceilings before any
+ * canvas is made: rounding cannot push it past them. `undefined` when it does not fit.
+ */
+export function rasterSize(
+  width: number,
+  height: number,
+  limits: RasterLimits,
+): RasterSize | undefined {
+  const scale = rasterScale(width, height, limits);
+  if (scale === undefined) {
+    return undefined;
+  }
+  const pixelsWide = Math.max(1, Math.round(width * scale));
+  const pixelsHigh = Math.max(1, Math.round(height * scale));
+  const fits =
+    pixelsWide * pixelsHigh <= limits.maxPixels &&
+    Math.max(pixelsWide, pixelsHigh) <= limits.maxSide;
+  return fits ? { width: pixelsWide, height: pixelsHigh, scale } : undefined;
+}
+
 /** The pixels a rectangle of user space covers, rounded outwards, clipped to the image. */
 export function pixelBox(
   raster: Pick<PageRaster, 'width' | 'height' | 'transform'>,
@@ -94,6 +122,30 @@ export function paintZones(raster: PageRaster, zones: readonly Rect[]): void {
       }
     }
   }
+}
+
+/** Lighter than this (0 to 255) counts as paper: the antialiasing of white is not ink. */
+export const PAPER_LUMINANCE = 250;
+
+/** Whether anything darker than paper was drawn outside the zones. */
+export function inkOutside(raster: PageRaster, zones: readonly Rect[]): boolean {
+  const { rgba, width, height } = raster;
+  const covered = new Uint8Array(width * height);
+  for (const zone of zones) {
+    const box = pixelBox(raster, zone);
+    for (let y = box.top; y < box.bottom; y += 1) {
+      covered.fill(1, y * width + box.left, y * width + box.right);
+    }
+  }
+  for (let pixel = 0; pixel < covered.length; pixel += 1) {
+    const at = pixel * 4;
+    const luminance =
+      0.2126 * (rgba[at] ?? 255) + 0.7152 * (rgba[at + 1] ?? 255) + 0.0722 * (rgba[at + 2] ?? 255);
+    if (covered[pixel] === 0 && luminance < PAPER_LUMINANCE) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** The user-space rectangle the pixels of a raster cover (where the image goes on the page). */

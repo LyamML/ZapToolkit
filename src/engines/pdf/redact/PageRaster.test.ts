@@ -1,10 +1,12 @@
 import {
   DEFAULT_RASTER_LIMITS,
+  inkOutside,
   MIN_DPI,
   paintZones,
   pixelBox,
   rasterArea,
   rasterScale,
+  rasterSize,
   zonesAreBlack,
   type PageRaster,
 } from './PageRaster';
@@ -28,6 +30,31 @@ function pixel(raster: PageRaster, x: number, y: number): number[] {
 }
 
 describe('PageRaster', () => {
+  describe('inkOutside', () => {
+    it('tells a drawn page from a blank one, ignoring what the zones cover', () => {
+      const raster = white(10, 10);
+      const zone = { x0: 0, y0: 5, x1: 10, y1: 10 };
+      expect(inkOutside(raster, [zone])).toBe(false);
+      raster.rgba.fill(0, 0, 4);
+      expect(inkOutside(raster, [zone])).toBe(false);
+      raster.rgba.fill(200, 4 * 90, 4 * 91);
+      expect(inkOutside(raster, [zone])).toBe(true);
+    });
+  });
+
+  describe('rasterSize', () => {
+    it('gives the pixel size of a page, rounded, within the ceilings', () => {
+      const size = rasterSize(595, 842, DEFAULT_RASTER_LIMITS);
+      expect(size).toEqual({ width: 1653, height: 2339, scale: 200 / 72 });
+    });
+
+    it('refuses a size the rounding would push past the pixel ceiling', () => {
+      // 3 x 3 points at 1 pixel per point would round to 9 pixels; the ceiling is 8.
+      expect(rasterSize(2.5, 2.5, { dpi: 72, maxPixels: 8, maxSide: 100 })).toBeUndefined();
+      expect(rasterSize(0, 1, DEFAULT_RASTER_LIMITS)).toBeUndefined();
+    });
+  });
+
   describe('rasterScale', () => {
     it('draws an A4 page at 200 dpi', () => {
       const scale = rasterScale(595, 842, DEFAULT_RASTER_LIMITS) ?? 0;
@@ -36,8 +63,14 @@ describe('PageRaster', () => {
 
     it('lowers the resolution of a giant page under the pixel ceiling (E5)', () => {
       const scale = rasterScale(14_400, 14_400, DEFAULT_RASTER_LIMITS) ?? 0;
-      expect(14_400 * scale * 14_400 * scale).toBeLessThanOrEqual(40_000_001);
+      expect(14_400 * scale * 14_400 * scale).toBeLessThanOrEqual(16_000_001);
       expect(scale * 72).toBeLessThan(200);
+    });
+
+    it('keeps 200 dpi up to A2, with a ceiling of about 16 Mpx (a canvas and its pixels)', () => {
+      expect((rasterScale(842, 1191, DEFAULT_RASTER_LIMITS) ?? 0) * 72).toBeCloseTo(200);
+      expect(DEFAULT_RASTER_LIMITS.maxPixels).toBeLessThanOrEqual(16_000_000);
+      expect((rasterScale(1684, 2384, DEFAULT_RASTER_LIMITS) ?? 0) * 72).toBeLessThan(200);
     });
 
     it('keeps the longest side under what a canvas accepts', () => {

@@ -12,8 +12,12 @@ export const REDACT_LIMITS = {
   queryLength: 200,
   /** Resolution of a page turned into an image (§ 3). */
   dpi: 200,
-  /** A page drawn with more pixels than this is drawn at a lower resolution (E5). */
-  maxPixels: 40_000_000,
+  /**
+   * A page drawn with more pixels than this is drawn at a lower resolution (E5). About
+   * 16 Mpx keeps 200 dpi up to A3 (7.7 Mpx) and A2; a page costs its canvas and its pixels,
+   * 4 bytes each, so about 130 Mo at the peak.
+   */
+  maxPixels: 16_000_000,
   /** Longest side of a drawn page: browsers refuse larger canvases. */
   maxSide: 16_384,
 } as const;
