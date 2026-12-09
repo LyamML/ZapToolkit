@@ -19,7 +19,8 @@ import {
 import { useLocale } from '../../app/i18n/LocaleContext';
 import { useMessages } from '../../app/i18n/translations';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
-import { setLeaveGuard } from '../../app/router/router';
+import { fileHandoff } from '../../app/handoff/FileHandoff';
+import { navigate, setLeaveGuard } from '../../app/router/router';
 import { useToolShell } from '../../app/shell/ToolShellContext';
 import { Icon } from '../../ui/icons';
 import { saveFile } from '../../ui/saveFile';
@@ -1113,6 +1114,35 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     }
   }
 
+  /**
+   * "Redact" (D-059): the document with its edits goes to "Redact a PDF" in memory only, not
+   * in the address nor in the browser's storage; the edits are carried, so none is lost.
+   */
+  async function redactNext(): Promise<void> {
+    if (doc === undefined || saving) {
+      return;
+    }
+    const sent = history.present;
+    setSaving(true);
+    setError('');
+    try {
+      const saved = await gateway.save(sent);
+      const name = `${fileName.trim() === '' ? doc.name : fileName.trim()}.pdf`;
+      fileHandoff.offer([
+        new File([new Uint8Array(saved.bytes)], name, { type: 'application/pdf' }),
+      ]);
+      setHistory((current) => markSaved(current, sent));
+      // After the state is taken in: the guard must not ask about changes that travel along.
+      window.setTimeout(() => {
+        navigate('/pdf/redact');
+      }, 0);
+    } catch (caught) {
+      setError(saveFailureMessage(t, failureOf(caught)));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   // --- Shortcuts (spec § 6) ---
   useEditorKeyboard(doc !== undefined, {
     find: openSearch,
@@ -1317,6 +1347,7 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
           }}
           onFileName={setFileName}
           onSave={() => void save()}
+          onRedact={() => void redactNext()}
         />
 
         {search !== undefined && (
@@ -1611,6 +1642,18 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
             </div>
             <div className="m-toolgrid">
               <ToolButtons t={t} tool={tool} inSheet onChoose={chooseTool} />
+              <button
+                type="button"
+                className="ed-tool"
+                disabled={saving}
+                onClick={() => {
+                  setToolsOpen(false);
+                  void redactNext();
+                }}
+              >
+                <Icon name="redact" size={20} />
+                <span>{t.redact}</span>
+              </button>
             </div>
           </div>
         </dialog>

@@ -28,6 +28,8 @@ interface DocBarProps {
   readonly onSearch: () => void;
   readonly onFileName: (name: string) => void;
   readonly onSave: () => void;
+  /** Opens the document in "Redact a PDF" (D-059), in memory only. */
+  readonly onRedact: () => void;
 }
 
 /** The bar above the page (mock-up screen 2): open, undo, zoom, find, file name, save. */
@@ -132,6 +134,14 @@ export function DocBar({ searchButton, ...props }: DocBarProps): React.JSX.Eleme
         />
         <span>.pdf</span>
       </label>
+      <button
+        type="button"
+        className="btn btn-ghost btn-small ed-desk"
+        disabled={props.saving || props.busy}
+        onClick={props.onRedact}
+      >
+        {t.redact}
+      </button>
       <button
         type="button"
         className="btn btn-accent btn-small ed-desk"
