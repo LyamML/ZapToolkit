@@ -1,4 +1,4 @@
-import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib';
 
 import { PdfGarbageCollector } from '../edit/PdfGarbageCollector';
 import { DocumentScrubber } from './DocumentScrubber';
@@ -116,9 +116,10 @@ describe('DocumentScrubber', () => {
     expect(document.context.trailerInfo.ID).toBeUndefined();
   });
 
-  it('keeps only what draws a page, and the inherited boxes of the tree', async () => {
+  it('keeps only what draws a page; what the tree passed down now sits on the page', async () => {
     const document = await cluttered();
     const page = document.getPage(0).node;
+    page.delete(PDFName.of('MediaBox'));
     DocumentScrubber.scrub(document.context, document.catalog, [page]);
     expect(keys(page)).toEqual(
       ['Contents', 'MediaBox', 'Parent', 'Resources', 'Rotate', 'Type'].filter((key) =>
@@ -126,8 +127,55 @@ describe('DocumentScrubber', () => {
       ),
     );
     expect(page.has(PDFName.of('Annots'))).toBe(false);
+    expect(page.lookup(PDFName.of('MediaBox'), PDFArray).toString()).toBe('[ 0 0 300 300 ]');
     const tree = document.catalog.lookup(PDFName.of('Pages'), PDFDict);
-    expect(keys(tree)).toEqual(['Count', 'Kids', 'MediaBox', 'Type']);
+    expect(keys(tree)).toEqual(['Count', 'Kids', 'Type']);
+  });
+
+  it('moves resources inherited from the tree onto each page that relied on them', async () => {
+    const document = await PDFDocument.create();
+    const context = document.context;
+    const form = context.register(context.stream('', { Type: 'XObject', Subtype: 'Form' }));
+    const tree = document.catalog.lookup(PDFName.of('Pages'), PDFDict);
+    tree.set(PDFName.of('Resources'), context.obj({ XObject: { Fm1: form } }));
+    tree.set(PDFName.of('Rotate'), context.obj(90));
+    const own = context.obj({});
+    for (const index of [0, 1]) {
+      document.addPage([100, 100]).node.delete(PDFName.of('Resources'));
+      document.getPage(index).node.delete(PDFName.of('Rotate'));
+    }
+    document.getPage(1).node.set(PDFName.of('Resources'), own);
+    const pages = [0, 1].map((index) => document.getPage(index).node);
+    DocumentScrubber.scrub(context, document.catalog, pages);
+    expect(tree.has(PDFName.of('Resources'))).toBe(false);
+    expect(tree.has(PDFName.of('Rotate'))).toBe(false);
+    expect(pages[0]?.lookup(PDFName.of('Resources'), PDFDict).toString()).toContain('/Fm1');
+    expect(pages[1]?.get(PDFName.of('Resources'))).toBe(own);
+    expect(pages.map((page) => page.get(PDFName.of('Rotate'))?.toString())).toEqual(['90', '90']);
+  });
+
+  it.each([
+    ['PageLayout', 'SECRETNAME', false],
+    ['PageLayout', 'TwoPageRight', true],
+    ['PageMode', 'SECRETNAME', false],
+    ['Version', 'SECRETNAME', false],
+    ['Version', '1.7', true],
+    ['Version', '2.0', true],
+    ['Version', '1.9', false],
+  ])('keeps %s /%s only when it is a value the format defines: %s', async (key, value, kept) => {
+    const document = await PDFDocument.create();
+    document.addPage();
+    document.catalog.set(PDFName.of(key), PDFName.of(value));
+    DocumentScrubber.scrub(document.context, document.catalog, [document.getPage(0).node]);
+    expect(document.catalog.has(PDFName.of(key))).toBe(kept);
+  });
+
+  it.each(['PageLayout', 'PageMode', 'Version'])('drops a %s that is not a name', async (key) => {
+    const document = await PDFDocument.create();
+    document.addPage();
+    document.catalog.set(PDFName.of(key), PDFString.of('Jean Moreau'));
+    DocumentScrubber.scrub(document.context, document.catalog, [document.getPage(0).node]);
+    expect(document.catalog.has(PDFName.of(key))).toBe(false);
   });
 
   it('takes metadata off every object, images included', async () => {

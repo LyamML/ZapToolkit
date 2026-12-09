@@ -25,25 +25,33 @@ export interface ScrubReport {
 
 /** The only keys a catalogue keeps: the page tree and how a viewer opens the file. */
 const CATALOG_KEYS = new Set(['Type', 'Pages', 'PageLayout', 'PageMode', 'Version', 'Lang']);
-/** Opening modes that point at something removed fall back to the plain one. */
-const PAGE_MODES = new Set(['UseNone', 'FullScreen']);
+/**
+ * The values each opening key may hold (ISO 32000-2, § 7.7.2): a name is free text, so any
+ * other value could carry a hidden word. Opening modes that point at something removed
+ * (bookmarks, attachments, layers) fall back to the plain one.
+ */
+const CATALOG_VALUES: Readonly<Record<string, ReadonlySet<string>>> = {
+  PageLayout: new Set([
+    'SinglePage',
+    'OneColumn',
+    'TwoColumnLeft',
+    'TwoColumnRight',
+    'TwoPageLeft',
+    'TwoPageRight',
+  ]),
+  PageMode: new Set(['UseNone', 'FullScreen']),
+  Version: new Set(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '2.0']),
+};
 /**
  * A language tag (BCP 47 shape: a primary language of 2 or 3 letters, then short subtags).
  * Anything else in `Lang` could be free text, such as a name: it is dropped.
  */
 const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/;
 
-/** The only keys a node of the page tree keeps (its children and what pages inherit). */
-const TREE_KEYS = new Set([
-  'Type',
-  'Kids',
-  'Count',
-  'Parent',
-  'Resources',
-  'MediaBox',
-  'CropBox',
-  'Rotate',
-]);
+/** Keys a page inherits from the tree (ISO 32000-2, § 7.7.3.4): moved down onto the pages. */
+const INHERITED_KEYS = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
+/** The only keys a node of the page tree keeps: its children. */
+const TREE_KEYS = new Set(['Type', 'Kids', 'Count', 'Parent']);
 /** The only keys a page keeps: what draws it. No annotation, thumbnail, private data, action. */
 const PAGE_KEYS = new Set([
   'Type',
@@ -109,10 +117,13 @@ export const DocumentScrubber = {
     delete context.trailerInfo.Info;
     delete context.trailerInfo.ID;
 
-    const mode = nameOf(context, catalog.get(PDFName.of('PageMode')));
     keepOnly(catalog, CATALOG_KEYS);
-    if (mode !== undefined && !PAGE_MODES.has(mode)) {
-      catalog.delete(PDFName.of('PageMode'));
+    for (const [key, allowed] of Object.entries(CATALOG_VALUES)) {
+      const value = catalog.get(PDFName.of(key));
+      const name = nameOf(context, value);
+      if (value !== undefined && !(name !== undefined && allowed.has(name))) {
+        catalog.delete(PDFName.of(key));
+      }
     }
     const lang = resolve(context, catalog.get(PDFName.of('Lang')));
     const langText =
@@ -122,6 +133,9 @@ export const DocumentScrubber = {
     }
 
     const leaves = new Set(pages);
+    for (const page of pages) {
+      this.inherit(context, page);
+    }
     this.scrubTree(context, catalog, leaves);
     for (const page of pages) {
       keepOnly(page, PAGE_KEYS);
@@ -135,6 +149,31 @@ export const DocumentScrubber = {
       }
     }
     return report;
+  },
+
+  /**
+   * Writes on a page what it inherits from the tree, so that the tree can let go of it: a
+   * resource left on a node would stay reachable, and so in the file, after the pages that
+   * drew it are redacted (spec § 4.2.3).
+   */
+  inherit(context: PDFContext, page: PDFDict): void {
+    for (const key of INHERITED_KEYS) {
+      const name = PDFName.of(key);
+      if (page.has(name)) {
+        continue;
+      }
+      const seen = new Set<PDFDict>([page]);
+      let node = resolve(context, page.get(PDFName.of('Parent')));
+      while (node instanceof PDFDict && !seen.has(node)) {
+        seen.add(node);
+        const value = node.get(name);
+        if (value !== undefined) {
+          page.set(name, value);
+          break;
+        }
+        node = resolve(context, node.get(PDFName.of('Parent')));
+      }
+    }
   },
 
   /** Keeps only the structural keys of the intermediate nodes of the page tree. */
