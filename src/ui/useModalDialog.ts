@@ -14,7 +14,7 @@ interface ModalDialogOptions {
  * Runs a `<dialog>` as a modal window: opens it with `showModal()` (the page behind turns
  * inert), keeps Tab inside, closes on Escape or on a click outside its box, and gives the
  * focus back once it is gone, unless the page changed meanwhile: the new page takes it.
- * The dialog is meant to be rendered only while `open`.
+ * The dialog is rendered only while `open`, or kept in the page: it is closed when `open` ends.
  */
 export function useModalDialog({
   open,
@@ -82,6 +82,10 @@ export function useModalDialog({
       element.removeEventListener('keydown', keepFocusInside);
       element.removeEventListener('keydown', handleKey);
       element.removeEventListener('cancel', handleCancel);
+      // A window kept in the page (not rendered only while open) closes with `open`.
+      if (element.open) {
+        element.close();
+      }
     };
   }, [open]);
 
