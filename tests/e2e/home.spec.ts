@@ -151,7 +151,7 @@ test('a family card opens the page of the family', async ({ page }) => {
   await page.goto('/');
 
   await page
-    .getByRole('region', { name: 'The 145 tools, by family' })
+    .getByRole('region', { name: 'The 146 tools, by family' })
     .getByRole('link', { name: /PDF/ })
     .click();
 

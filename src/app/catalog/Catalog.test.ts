@@ -74,13 +74,13 @@ describe('the site catalogue', () => {
     catalog.categories.map((category) => [category.id, category.tools.length]),
   );
 
-  it('holds the 145 tools of phase 1 (D-025, D-054, D-058)', () => {
-    expect(catalog.toolCount).toBe(145);
+  it('holds the 146 tools of phase 1 (D-025, D-054, D-058)', () => {
+    expect(catalog.toolCount).toBe(146);
   });
 
   it('keeps the family totals of the backlog', () => {
     expect(totals).toEqual({
-      pdf: 12,
+      pdf: 13,
       images: 22,
       data: 6,
       text: 8,
