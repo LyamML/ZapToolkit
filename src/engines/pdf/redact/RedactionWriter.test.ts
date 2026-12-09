@@ -7,7 +7,15 @@ import { RedactError } from './RedactError';
 import type { RedactQuery, RedactZone, RedactionPlan } from './RedactionPlan';
 import { RedactionVerifier } from './RedactionVerifier';
 import { RedactionWriter, type RedactionProgress } from './RedactionWriter';
-import { line, occurrences, TEST_LIMITS, textPdf, whiteRasterizer, zapTextReader } from './testing';
+import {
+  blankRasterizer,
+  line,
+  occurrences,
+  TEST_LIMITS,
+  textPdf,
+  whiteRasterizer,
+  zapTextReader,
+} from './testing';
 
 /** Around `line('…')` at (50, 300): wide enough for a dozen characters. */
 const LINE_ZONE = { x0: 45, y0: 295, x1: 160, y1: 315 };
@@ -46,6 +54,72 @@ async function failure(promise: Promise<unknown>): Promise<RedactError> {
     throw error;
   }
   throw new Error('No error');
+}
+
+/** Pixel bytes that spell a marker: a stand-in for a photographed identity card. */
+const PIXELS = 'SECRETIMGPIXELS';
+
+/** An image drawn on page 1 only, in a resource dictionary page 2 shares (or not). */
+async function sharedImagePdf(shared: boolean): Promise<Uint8Array> {
+  return textPdf([line('Hello'), line('Page deux')], {
+    extra: (document, font) => {
+      const context = document.context;
+      const image = context.register(
+        context.stream(PIXELS, {
+          Type: 'XObject',
+          Subtype: 'Image',
+          Width: PIXELS.length,
+          Height: 1,
+          ColorSpace: 'DeviceGray',
+          BitsPerComponent: 8,
+        }),
+      );
+      const resources = context.register(
+        context.obj({ Font: { F1: font }, XObject: { Im1: image } }),
+      );
+      const [first, second] = [0, 1].map((index) => document.getPage(index).node);
+      first?.set(PDFName.of('Resources'), resources);
+      second?.set(
+        PDFName.of('Resources'),
+        shared ? resources : context.obj({ Font: { F1: font } }),
+      );
+      first?.set(
+        PDFName.of('Contents'),
+        context.register(context.flateStream('q 100 0 0 15 50 300 cm /Im1 Do Q')),
+      );
+    },
+  });
+}
+
+/** A Form with a name, in resources the page tree hands down to pages without their own. */
+async function inheritedFormPdf(pages: readonly string[]): Promise<Uint8Array> {
+  return textPdf(pages, {
+    extra: (document, font) => {
+      const context = document.context;
+      const form = context.register(
+        context.stream(line('SECRETNAME'), {
+          Type: 'XObject',
+          Subtype: 'Form',
+          BBox: [0, 0, 400, 400],
+          Resources: { Font: { F1: font } },
+        }),
+      );
+      const tree = document.catalog.lookup(PDFName.of('Pages'), PDFDict);
+      tree.set(
+        PDFName.of('Resources'),
+        context.obj({ XObject: { Fm1: form }, Font: { F1: font } }),
+      );
+      for (const page of document.getPages()) {
+        page.node.delete(PDFName.of('Resources'));
+      }
+      document
+        .getPage(0)
+        .node.set(
+          PDFName.of('Contents'),
+          context.register(context.flateStream(`${line('Hello', 50, 350)} /Fm1 Do`)),
+        );
+    },
+  });
 }
 
 describe('RedactionWriter', () => {
@@ -339,7 +413,84 @@ describe('RedactionWriter', () => {
     });
   });
 
+  describe('what a redacted page shared with a kept one (spec § 4.2.3)', () => {
+    const IMAGE_ZONE = { x0: 45, y0: 295, x1: 155, y1: 320 };
+
+    it('removes an image drawn only under a zone, even in resources a kept page shares', async () => {
+      for (const shared of [true, false]) {
+        const file = await sharedImagePdf(shared);
+        const outcome = await redact(file, { zones: [zone(0, IMAGE_ZONE)], queries: [] });
+        expect(await occurrences(outcome.bytes, PIXELS)).toBe(0);
+        const after = await PDFDocument.load(outcome.bytes);
+        expect(after.getPage(1).node.Resources()?.toString()).not.toContain('Im1');
+      }
+    });
+
+    it('removes a Form the page tree handed down, whether or not a kept page inherits it', async () => {
+      for (const pages of [[line('Hello'), line('Page deux')], [line('Hello')]]) {
+        const file = await inheritedFormPdf(pages);
+        for (const queries of [[], [query('SECRETNAME')]]) {
+          const outcome = await redact(file, { zones: [zone(0)], queries });
+          expect(await occurrences(outcome.bytes, 'SECRETNAME')).toBe(0);
+        }
+      }
+    });
+
+    it('keeps what a kept page really draws from the shared resources', async () => {
+      const file = await sharedImagePdf(true);
+      const document = await PDFDocument.load(file);
+      document
+        .getPage(1)
+        .node.set(
+          PDFName.of('Contents'),
+          document.context.register(document.context.flateStream('q 10 0 0 10 0 0 cm /Im1 Do Q')),
+        );
+      const both = await document.save();
+      const outcome = await redact(both, { zones: [zone(0, IMAGE_ZONE)], queries: [] });
+      expect(await occurrences(outcome.bytes, PIXELS)).toBeGreaterThan(0);
+    });
+  });
+
+  it('fails rather than give a blank page where the original had text outside the zones', async () => {
+    const file = await textPdf([`${line('Jean Moreau')} ${line('Article 2', 50, 200)}`]);
+    const blank = new RedactionWriter({
+      rasterizer: await blankRasterizer(file),
+      reader: zapTextReader,
+      limits: TEST_LIMITS,
+    });
+    const error = await failure(blank.write(file, { zones: [zone(0)], queries: [] }));
+    expect(error.code).toBe('render-failed');
+    const onlyHidden = await textPdf([line('Jean Moreau')]);
+    const fine = new RedactionWriter({
+      rasterizer: await blankRasterizer(onlyHidden),
+      reader: zapTextReader,
+      limits: TEST_LIMITS,
+    });
+    await expect(fine.write(onlyHidden, { zones: [zone(0)], queries: [] })).resolves.toBeDefined();
+  });
+
   describe('witness tests: a verification that sees nothing would pass these', () => {
+    it('fails when the kept pages keep the shared resources of a redacted page', async () => {
+      class NoPrune extends RedactionWriter {
+        protected override prune(): boolean {
+          return true;
+        }
+      }
+      const file = await sharedImagePdf(true);
+      const noPrune = new NoPrune({
+        rasterizer: await whiteRasterizer(file),
+        reader: zapTextReader,
+        limits: TEST_LIMITS,
+      });
+      const error = await failure(
+        noPrune.write(file, {
+          zones: [zone(0, { x0: 45, y0: 295, x1: 155, y1: 320 })],
+          queries: [],
+        }),
+      );
+      expect(error.problems).toContainEqual({ kind: 'part-left', part: 'drawings' });
+    });
+
     it('fails when the orphans are not swept', async () => {
       class NoSweep extends RedactionWriter {
         // Writes every object pdf-lib holds, as `save()` alone does.

@@ -1,4 +1,11 @@
-import { PDFDocument, PDFName, PDFNumber, type PDFContext, type PDFPage } from '@cantoo/pdf-lib';
+import {
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  type PDFContext,
+  type PDFPage,
+  type PDFPageLeaf,
+} from '@cantoo/pdf-lib';
 
 import type { PlacedGlyph } from '../content/ContentInterpreter';
 import { formatNumber as f } from '../content/ContentWriter';
@@ -14,6 +21,7 @@ import { DocumentScrubber, type ScrubReport } from './DocumentScrubber';
 import { encodePage, type PageImage } from './PageImage';
 import {
   DEFAULT_RASTER_LIMITS,
+  inkOutside,
   paintZones,
   rasterArea,
   type PageRaster,
@@ -28,6 +36,7 @@ import {
   type KeptText,
   type RedactionEvidence,
 } from './RedactionVerifier';
+import { fingerprint, ResourceUsage } from './ResourceUsage';
 
 /** A page turned into an image, as the result panel describes it. */
 export interface RedactedPage {
@@ -166,14 +175,18 @@ export class RedactionWriter {
     }
     checkPlan(plan, allPages.length);
     const touched = touchedPages(plan.zones);
-    const evidence = this.gather(context, allPages, plan.zones, touched);
+    const gathered = this.gather(context, allPages, plan.zones, touched);
+    const evidence: RedactionEvidence = {
+      runs: gathered.runs,
+      drawings: this.drawingsOf(context, allPages, touched),
+    };
     const pages: RedactedPage[] = [];
     this.options.progress?.({ phase: 'pages', done: 0, total: touched.length });
     for (const [done, index] of touched.entries()) {
       const page = allPages[index];
       if (page !== undefined) {
         const zones = plan.zones.filter((zone) => zone.page === index).map((zone) => zone.rect);
-        pages.push(await this.rebuild(context, page, index, zones));
+        pages.push(await this.rebuild(context, page, index, zones, gathered.inked.has(index)));
       }
       this.options.progress?.({ phase: 'pages', done: done + 1, total: touched.length });
     }
@@ -182,6 +195,11 @@ export class RedactionWriter {
       document.catalog,
       allPages.map((page) => page.node),
     );
+    for (const [index, page] of allPages.entries()) {
+      if (!touched.includes(index)) {
+        this.prune(context, page.node);
+      }
+    }
     this.sweep(context);
     const bytes = await document.save({
       useObjectStreams: true,
@@ -196,14 +214,43 @@ export class RedactionWriter {
     PdfGarbageCollector.collect(context);
   }
 
-  /** The texts and codes under the zones of each touched page, read from the original. */
+  /**
+   * Gives a kept page its own resources, pruned to what its content draws (spec § 4.2.3):
+   * what it shared with a redacted page, unused, goes with the sweep. The witness test
+   * turns it off.
+   */
+  protected prune(context: PDFContext, node: PDFPageLeaf): boolean {
+    return ResourceUsage.prunePage(context, node);
+  }
+
+  /** The prints of the images and Forms the touched pages could reach in the original. */
+  private drawingsOf(
+    context: PDFContext,
+    pages: readonly PDFPage[],
+    touched: readonly number[],
+  ): string[] {
+    const prints = new Set<string>();
+    for (const index of touched) {
+      const page = pages[index];
+      for (const stream of page === undefined ? [] : ResourceUsage.drawings(context, page.node)) {
+        prints.add(fingerprint(stream));
+      }
+    }
+    return [...prints];
+  }
+
+  /**
+   * The texts and codes under the zones of each touched page, read from the original, and
+   * the touched pages that show text outside their zones (their image cannot be blank).
+   */
   private gather(
     context: PDFContext,
     pages: readonly PDFPage[],
     zones: readonly RedactZone[],
     touched: readonly number[],
-  ): RedactionEvidence {
+  ): { runs: HiddenRun[]; inked: Set<number> } {
     const runs: HiddenRun[] = [];
+    const inked = new Set<number>();
     const fonts = new Map<string, PdfFont>();
     for (const index of touched) {
       const page = pages[index];
@@ -219,6 +266,21 @@ export class RedactionWriter {
         continue;
       }
       const rects = zones.filter((zone) => zone.page === index).map((zone) => zone.rect);
+      const crop = page.getCropBox();
+      const cropRect = {
+        x0: crop.x,
+        y0: crop.y,
+        x1: crop.x + crop.width,
+        y1: crop.y + crop.height,
+      };
+      const shown = (glyph: PlacedGlyph): boolean =>
+        !glyph.invisible &&
+        glyph.text.trim() !== '' &&
+        intersects(cropRect, glyph.box) &&
+        !rects.some((rect) => intersects(rect, glyph.box));
+      if (glyphs.some(shown)) {
+        inked.add(index);
+      }
       for (const run of runsUnder(glyphs, rects)) {
         const text = run.map((glyph) => glyph.text).join('');
         if (text.trim() !== '') {
@@ -226,7 +288,7 @@ export class RedactionWriter {
         }
       }
     }
-    return { runs };
+    return { runs, inked };
   }
 
   /**
@@ -239,6 +301,7 @@ export class RedactionWriter {
     page: PDFPage,
     index: number,
     zones: readonly Rect[],
+    inked: boolean,
   ): Promise<RedactedPage> {
     const node = page.node;
     const mediaBox = numbersOf(context, node.MediaBox());
@@ -249,6 +312,11 @@ export class RedactionWriter {
     const parent = node.get(PDFName.of('Parent'));
 
     const raster = await this.render(index);
+    if (inked && !inkOutside(raster, zones)) {
+      // pdf.js drew nothing where the original shows text: most often a font it could not
+      // load. A blank page would lose the text the user meant to keep (spec I1).
+      throw new RedactError('render-failed', 'A page with text came out blank');
+    }
     paintZones(raster, zones);
     const image = await encodePage(raster, zones, this.options.jpeg);
     const imageRef = context.register(

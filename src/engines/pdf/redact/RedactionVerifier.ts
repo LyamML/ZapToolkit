@@ -24,6 +24,7 @@ import { decodedBytes, dictAt, nameAt, numberAt, resolve, streamAt } from '../pd
 import { containsBytes, findNeedles, needleOf, syntaxStrings, type Needle } from './ByteSearch';
 import { zonesAreBlack, type PageRaster } from './PageRaster';
 import type { RedactQuery, RedactZone } from './RedactionPlan';
+import { fingerprint, ResourceUsage } from './ResourceUsage';
 
 /** A run of glyphs the zones covered in the original, as the writer read it before. */
 export interface HiddenRun {
@@ -36,6 +37,11 @@ export interface HiddenRun {
 /** What the original said under the zones, gathered before anything changes. */
 export interface RedactionEvidence {
   readonly runs: readonly HiddenRun[];
+  /**
+   * Prints (`fingerprint`) of the images and Forms the touched pages could reach: none may
+   * stay in the file unless a kept page draws it (spec § 4.2.3).
+   */
+  readonly drawings?: readonly string[];
 }
 
 /** A part of a document that § 4.3 removes. */
@@ -47,7 +53,9 @@ export type DocumentPart =
   | 'attachments'
   | 'bookmarks'
   | 'structure'
-  | 'scripts';
+  | 'scripts'
+  /** An image or a Form of a redacted page, still in the file and drawn by no kept page. */
+  | 'drawings';
 
 /** A failed check of spec § 6: any of them means no file is offered (E6). */
 export type VerificationProblem =
@@ -262,7 +270,8 @@ function isBinary(context: PDFContext, stream: PDFStream): boolean {
  * 3. the text of every page as an independent reader (pdf.js) extracts it;
  * 4. each touched page holds its image only;
  * 5. the pixels of each zone are black in that image;
- * 6. the parts of § 4.3 are gone from the document.
+ * 6. the parts of § 4.3 are gone from the document;
+ * 7. no image or Form of a touched page is left but what a kept page draws (§ 4.2.3).
  * A hidden text found on a page the user did not redact is reported as kept, not as a failure,
  * unless it is a searched text the user did not untick there (A2).
  */
@@ -287,6 +296,7 @@ export class RedactionVerifier {
       }
     }
     problems.push(...this.checkParts(document));
+    problems.push(...this.checkDrawings(document, touched, input.evidence.drawings ?? []));
 
     const targets = targetsOf(input);
     const hits = new Hits();
@@ -563,6 +573,41 @@ export class RedactionVerifier {
   }
 
   /** Check 6: the parts of § 4.3 left anywhere in the document. */
+  /**
+   * Point 7 (spec § 4.2.3): an image or a Form a touched page could reach in the original may
+   * stay only if a kept page of the written file draws it. A Form's strings are searched with
+   * the other objects, but an image holds no text: this is what proves it is gone.
+   */
+  private checkDrawings(
+    document: PDFDocument,
+    touched: ReadonlySet<number>,
+    prints: readonly string[],
+  ): VerificationProblem[] {
+    if (prints.length === 0) {
+      return [];
+    }
+    const context = document.context;
+    const wanted = new Set(prints);
+    const drawn = new Set<string>();
+    document.getPages().forEach((page, index) => {
+      if (!touched.has(index)) {
+        for (const ref of ResourceUsage.drawnBy(context, page.node)) {
+          drawn.add(ref);
+        }
+      }
+    });
+    for (const [ref, object] of context.enumerateIndirectObjects()) {
+      if (
+        object instanceof PDFStream &&
+        !drawn.has(ref.toString()) &&
+        wanted.has(fingerprint(object))
+      ) {
+        return [{ kind: 'part-left', part: 'drawings' }];
+      }
+    }
+    return [];
+  }
+
   private checkParts(document: PDFDocument): VerificationProblem[] {
     const context = document.context;
     const parts = new Set<DocumentPart>();
