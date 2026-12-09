@@ -11,18 +11,15 @@ import { PdfRedactWorkerHost } from './PdfRedactWorkerHost';
 import type { WorkerStarted } from './RequestWorkerClient';
 
 /**
- * Where pdf.js finds the outlines of the 14 standard fonts. Left unset until the licence of
- * the font files is settled (owner decision pending): a font the PDF does not embed may then
- * be drawn without its text. One constant to change.
+ * Where pdf.js finds the outlines of the 14 standard fonts, so that a font the PDF does not
+ * embed is drawn the same on every machine instead of with whatever the system falls back to.
+ * The folder holds pdf.js's Foxit files (BSD) and Liberation Sans 2.1.5 (OFL), served by Zap.
  */
-const STANDARD_FONT_DATA_URL = undefined as string | undefined;
+const STANDARD_FONT_DATA_URL = new URL('/fonts/pdf-standard/', self.location.origin).href;
 
 const host = new PdfRedactWorkerHost({
   openRasterizer: (bytes) =>
-    PdfJsPageRasterizer.open(
-      bytes,
-      STANDARD_FONT_DATA_URL === undefined ? {} : { standardFontDataUrl: STANDARD_FONT_DATA_URL },
-    ),
+    PdfJsPageRasterizer.open(bytes, { standardFontDataUrl: STANDARD_FONT_DATA_URL }),
   jpeg: new BrowserJpegCodec(),
   reader: new PdfJsTextReader(),
 });
