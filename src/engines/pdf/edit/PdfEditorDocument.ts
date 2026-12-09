@@ -154,6 +154,49 @@ function fieldOptions(field: PDFField): string[] {
 }
 
 /**
+ * Reads a PDF for the editor and the redaction tool (spec § 5): one file of 100 MB and 500
+ * pages at most, readable and not encrypted.
+ * @throws PdfError when the file is not a readable, unencrypted PDF within the limits.
+ */
+export async function loadWithinLimits(bytes: Uint8Array, name: string): Promise<PDFDocument> {
+  if (bytes.length > EDITOR_LIMITS.fileBytes) {
+    throw new PdfError('file-too-large', 'File over the editor limit', { fileName: name });
+  }
+  if (!PdfSignature.isPdf(bytes)) {
+    throw new PdfError('not-a-pdf', 'No PDF signature in the first bytes', { fileName: name });
+  }
+  let document: PDFDocument;
+  try {
+    document = await PDFDocument.load(bytes, { updateMetadata: false });
+  } catch (error) {
+    const code = error instanceof EncryptedPDFError ? 'encrypted' : 'unreadable';
+    throw new PdfError(code, 'pdf-lib could not read the document', {
+      fileName: name,
+      cause: error,
+    });
+  }
+  if (document.isEncrypted) {
+    throw new PdfError('encrypted', 'The document is encrypted', { fileName: name });
+  }
+  let count: number;
+  try {
+    count = document.getPageCount();
+  } catch (error) {
+    throw new PdfError('unreadable', 'The page tree cannot be read', {
+      fileName: name,
+      cause: error,
+    });
+  }
+  if (count === 0) {
+    throw new PdfError('unreadable', 'The document has no page', { fileName: name });
+  }
+  if (count > EDITOR_LIMITS.pages) {
+    throw new PdfError('too-many-pages', 'Too many pages for the editor', { fileName: name });
+  }
+  return document;
+}
+
+/**
  * The document the editor has open, inside the worker: what the panels show (fonts, form,
  * signature), the words of each page and the fonts a text will be written in. The file is
  * read with pdf-lib; pdf.js draws it on the page side.
@@ -169,41 +212,7 @@ export class PdfEditorDocument {
 
   /** @throws PdfError when the file is not a readable, unencrypted PDF within the limits. */
   static async open(bytes: Uint8Array, name: string): Promise<PdfEditorDocument> {
-    if (bytes.length > EDITOR_LIMITS.fileBytes) {
-      throw new PdfError('file-too-large', 'File over the editor limit', { fileName: name });
-    }
-    if (!PdfSignature.isPdf(bytes)) {
-      throw new PdfError('not-a-pdf', 'No PDF signature in the first bytes', { fileName: name });
-    }
-    let document: PDFDocument;
-    try {
-      document = await PDFDocument.load(bytes, { updateMetadata: false });
-    } catch (error) {
-      const code = error instanceof EncryptedPDFError ? 'encrypted' : 'unreadable';
-      throw new PdfError(code, 'pdf-lib could not read the document', {
-        fileName: name,
-        cause: error,
-      });
-    }
-    if (document.isEncrypted) {
-      throw new PdfError('encrypted', 'The document is encrypted', { fileName: name });
-    }
-    let count: number;
-    try {
-      count = document.getPageCount();
-    } catch (error) {
-      throw new PdfError('unreadable', 'The page tree cannot be read', {
-        fileName: name,
-        cause: error,
-      });
-    }
-    if (count === 0) {
-      throw new PdfError('unreadable', 'The document has no page', { fileName: name });
-    }
-    if (count > EDITOR_LIMITS.pages) {
-      throw new PdfError('too-many-pages', 'Too many pages for the editor', { fileName: name });
-    }
-    return new PdfEditorDocument(bytes, document);
+    return new PdfEditorDocument(bytes, await loadWithinLimits(bytes, name));
   }
 
   summary(): DocumentSummary {

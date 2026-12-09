@@ -38,10 +38,15 @@ export class BrowserJpegCodec implements JpegCodec {
     return { width: data.width, height: data.height, rgba: data.data };
   }
 
-  async encode(rgba: Uint8ClampedArray, width: number, height: number): Promise<Uint8Array> {
+  async encode(
+    rgba: Uint8ClampedArray,
+    width: number,
+    height: number,
+    quality = 0.92,
+  ): Promise<Uint8Array> {
     const canvas = new OffscreenCanvas(width, height);
     context2d(canvas).putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0);
-    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
     return new Uint8Array(await blob.arrayBuffer());
   }
 }
