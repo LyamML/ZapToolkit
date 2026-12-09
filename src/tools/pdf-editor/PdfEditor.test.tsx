@@ -10,6 +10,7 @@ import type {
   PageText,
   SearchMatch,
 } from '../../engines/pdf/edit/PdfEditorDocument';
+import { fileHandoff } from '../../app/handoff/FileHandoff';
 import { navigate } from '../../app/router/router';
 import { ToolShellContext, type ToolShell } from '../../app/shell/ToolShellContext';
 import { saveFile } from '../../ui/saveFile';
@@ -245,6 +246,28 @@ describe('PdfEditor', () => {
     expect(screen.getByText('Partly embedded, reusable')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /File name/ })).toHaveValue('quote');
     expect(shell.requestRail).toHaveBeenLastCalledWith(true);
+  });
+
+  it('hands the document with its edits to Redact a PDF, in memory only (D-059)', async () => {
+    const { user, gateway } = setup();
+    await open(user, pdf('contract.pdf'));
+    await screen.findByText('Pages · 2');
+    fileHandoff.take();
+
+    await user.click(screen.getAllByRole('button', { name: 'Redact ↗' })[0] as HTMLElement);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/pdf/redact');
+    });
+    expect(gateway.saved).toHaveLength(1);
+    expect(saveFile).not.toHaveBeenCalled();
+    const [file, ...others] = fileHandoff.take();
+    expect(others).toEqual([]);
+    expect(file?.name).toBe('contract.pdf');
+    expect(file?.type).toBe('application/pdf');
+    expect(window.location.search).toBe('');
+    expect(window.sessionStorage.length).toBe(0);
+    navigate('/');
   });
 
   it('says why a protected PDF does not open', async () => {

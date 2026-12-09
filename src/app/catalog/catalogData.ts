@@ -100,6 +100,17 @@ export const catalog = new Catalog([
         'pdf-inspector pdf-remove-metadata pdf-structure pdf-page-counter pdf-page-dimensions pdf-version pdf-fonts pdf-attachments pdf-color-space',
       ),
       tool(
+        'pdf-redact',
+        { en: 'Redact a PDF', fr: 'Caviarder un PDF' },
+        {
+          en: 'Hide a name or a number in a PDF for good.',
+          fr: 'Masquer pour de bon un nom ou un numéro dans un PDF.',
+        },
+        'redact',
+        'pdf-redact',
+        '/pdf/redact',
+      ),
+      tool(
         'printable-document',
         { en: 'Printable document', fr: 'Document imprimable' },
         {

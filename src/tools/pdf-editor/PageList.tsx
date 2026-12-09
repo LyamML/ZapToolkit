@@ -4,26 +4,33 @@ import { Link } from '../../app/router/Link';
 import type { EditorMessages } from './messages';
 import type { PageFrame, PdfView } from './pdfView';
 
+/** A small mark on a thumbnail: what it shows, and what a screen reader hears instead. */
+export interface ThumbnailMark {
+  readonly text: string;
+  readonly spoken: string;
+}
+
 interface ThumbnailProps {
   readonly view: PdfView;
   readonly page: number;
   readonly frame: PageFrame;
   readonly current: boolean;
-  readonly edited: boolean;
-  readonly t: EditorMessages;
+  /** "Page 3", as a screen reader hears it. */
+  readonly label: string;
+  readonly mark: ThumbnailMark | undefined;
   readonly onClick: () => void;
 }
 
 const THUMB_WIDTH = 84;
 
 /** A page in the list on the left, drawn when it comes into view. */
-function Thumbnail({
+export function Thumbnail({
   view,
   page,
   frame,
   current,
-  edited,
-  t,
+  label,
+  mark,
   onClick,
 }: ThumbnailProps): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -70,12 +77,12 @@ function Thumbnail({
         style={{ width: THUMB_WIDTH, height: (THUMB_WIDTH * frame.height) / frame.width }}
         aria-hidden="true"
       />
-      <span className="visually-hidden">{t.pageNumber(page + 1)}</span>
+      <span className="visually-hidden">{label}</span>
       <span aria-hidden="true">{page + 1}</span>
-      {edited && (
+      {mark !== undefined && (
         <span className="ed-thumb-mark">
-          <span aria-hidden="true">●</span>
-          <span className="visually-hidden">, {t.edited}</span>
+          <span aria-hidden="true">{mark.text}</span>
+          <span className="visually-hidden">, {mark.spoken}</span>
         </span>
       )}
     </button>
@@ -114,8 +121,8 @@ export function PageList({
               page={index}
               frame={frame}
               current={index === page}
-              edited={edited.has(index)}
-              t={t}
+              label={t.pageNumber(index + 1)}
+              mark={edited.has(index) ? { text: '●', spoken: t.edited } : undefined}
               onClick={() => {
                 onPage(index);
               }}

@@ -27,6 +27,14 @@
   top: 1rem;
 }
 
+@media (max-width: 899px) {
+  .skip-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 main:focus {
   outline: none;
 }
@@ -287,8 +295,9 @@ input[type='file']:focus-visible + .button,
     height: 36px;
   }
 
+  /* The longest names (French) fit whole at 375 px: Syne is wide. */
   .tool-band h1 {
-    font-size: 22px;
+    font-size: clamp(16px, 4.4vw, 22px);
   }
 
   .tool-band p {

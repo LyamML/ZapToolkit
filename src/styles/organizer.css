@@ -1152,6 +1152,12 @@
   cursor: pointer;
 }
 
+@media (max-width: 899px) {
+  .org-drop-sample {
+    min-height: 44px;
+  }
+}
+
 .org-drop-sample:hover:not(:disabled) {
   background: var(--zap-paper);
 }
@@ -1217,6 +1223,12 @@
   color: var(--zap-ink);
   font: 600 14px/1 var(--zap-font-body);
   cursor: pointer;
+}
+
+@media (max-width: 899px) {
+  .outline-button {
+    min-height: 44px;
+  }
 }
 
 .outline-button:hover:not(:disabled) {

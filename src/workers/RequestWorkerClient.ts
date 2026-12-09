@@ -26,15 +26,30 @@ export interface WorkerStarted {
   readonly kind: 'started';
 }
 
+/** Sent now and then by a long request, so that its time limit counts the time of each step. */
+export interface WorkerProgress {
+  readonly id: number;
+  readonly kind: 'progress';
+  readonly progress: unknown;
+}
+
+export type WorkerMessage<Failure> =
+  WorkerStarted | WorkerProgress | WorkerResponse<unknown, Failure>;
+
 /** What a client needs to know of its protocol. */
 export interface RequestWorkerSetup<Type extends string, Failure> {
-  readonly startWorker: () => RequestWorkerPort<WorkerStarted | WorkerResponse<unknown, Failure>>;
+  readonly startWorker: () => RequestWorkerPort<WorkerMessage<Failure>>;
   /** Time limit of each kind of request, in milliseconds. */
   readonly limits: Readonly<Record<Type, number>>;
   /** A failure of the client itself, in the failures of the protocol. */
   readonly failure: (failure: CommonFailure<Type>) => Failure;
   /** The error a failed request rejects with. */
   readonly error: (failure: Failure) => Error;
+  /**
+   * Called for each progress message of a request. It returns the time the next step may
+   * take, in milliseconds, which replaces the time left; `undefined` keeps the timer as is.
+   */
+  readonly onProgress?: (type: Type, progress: unknown) => number | undefined;
 }
 
 interface Pending<Body, Failure> {
@@ -63,7 +78,7 @@ export class RequestWorkerClient<
 > {
   private nextId = 1;
   private readonly pending = new Map<number, Pending<Body, Failure>>();
-  private port: RequestWorkerPort<WorkerStarted | WorkerResponse<unknown, Failure>> | undefined;
+  private port: RequestWorkerPort<WorkerMessage<Failure>> | undefined;
 
   constructor(private readonly setup: RequestWorkerSetup<Type, Failure>) {}
 
@@ -123,7 +138,7 @@ export class RequestWorkerClient<
     }
   }
 
-  private connect(): RequestWorkerPort<WorkerStarted | WorkerResponse<unknown, Failure>> {
+  private connect(): RequestWorkerPort<WorkerMessage<Failure>> {
     if (this.port === undefined) {
       const port = this.setup.startWorker();
       port.addEventListener('message', (event) => {
@@ -188,23 +203,38 @@ export class RequestWorkerClient<
     }
   }
 
-  private receive(message: WorkerStarted | WorkerResponse<unknown, Failure>): void {
+  private receive(message: WorkerMessage<Failure>): void {
     const pending = this.pending.get(message.id);
     if (pending === undefined) {
       return;
     }
     if ('kind' in message) {
       const kind = pending.body.type;
-      pending.timer ??= setTimeout(() => {
-        this.finish(message.id, {
-          id: message.id,
-          ok: false,
-          failure: this.setup.failure({ code: 'timeout', kind }),
-        });
-        this.restart();
-      }, this.setup.limits[kind]);
+      if (message.kind === 'started') {
+        this.arm(message.id, pending, this.setup.limits[kind]);
+        return;
+      }
+      const next = this.setup.onProgress?.(kind, message.progress);
+      if (next !== undefined && pending.timer !== undefined) {
+        clearTimeout(pending.timer);
+        pending.timer = undefined;
+        this.arm(message.id, pending, next);
+      }
       return;
     }
     this.finish(message.id, message);
+  }
+
+  /** Starts the time limit of a request, unless it already runs. */
+  private arm(id: number, pending: Pending<Body, Failure>, limit: number): void {
+    const kind = pending.body.type;
+    pending.timer ??= setTimeout(() => {
+      this.finish(id, {
+        id,
+        ok: false,
+        failure: this.setup.failure({ code: 'timeout', kind }),
+      });
+      this.restart();
+    }, limit);
   }
 }

@@ -16,7 +16,13 @@ export interface JpegCodec {
   decode(
     bytes: Uint8Array,
   ): Promise<{ readonly width: number; readonly height: number; readonly rgba: Uint8ClampedArray }>;
-  encode(rgba: Uint8ClampedArray, width: number, height: number): Promise<Uint8Array>;
+  /** `quality` from 0 to 1; the codec's own default when absent. */
+  encode(
+    rgba: Uint8ClampedArray,
+    width: number,
+    height: number,
+    quality?: number,
+  ): Promise<Uint8Array>;
 }
 
 /** Raised when an image under a whiteout zone cannot be rewritten: the save fails safely. */

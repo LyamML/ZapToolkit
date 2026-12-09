@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
 
 import { quotePdf, scannedPdf } from '../edit/fixtures';
 import { scanPage } from './PageContent';
@@ -13,6 +13,27 @@ function textOf(glyphs: readonly { text: string }[]): string {
 }
 
 describe('scanPage', () => {
+  it('reads a Form the page tree hands down to a page without resources', async () => {
+    const document = await PDFDocument.create();
+    const context = document.context;
+    const font = context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' });
+    const form = context.register(
+      context.stream('BT /F1 12 Tf 50 300 Td (Hidden) Tj ET', {
+        Type: 'XObject',
+        Subtype: 'Form',
+        BBox: [0, 0, 400, 400],
+        Resources: { Font: { F1: font } },
+      }),
+    );
+    const page = document.addPage([400, 400]);
+    page.node.delete(PDFName.of('Resources'));
+    page.node.set(PDFName.of('Contents'), context.register(context.stream('/Fm1 Do')));
+    document.catalog
+      .lookup(PDFName.of('Pages'), PDFDict)
+      .set(PDFName.of('Resources'), context.obj({ XObject: { Fm1: form } }));
+    const { scan } = await scanOf(await document.save());
+    expect(textOf(scan.glyphs)).toBe('Hidden');
+  });
   it('finds the text of each font, with its stream and operation', async () => {
     const { scan } = await scanOf(await quotePdf());
     const page = scan.glyphs.filter((glyph) => glyph.stream === '');

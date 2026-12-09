@@ -412,6 +412,12 @@ const ICONS = {
       <path d="M7 10h10M7 14h6" strokeWidth="3" />
     </>
   ),
+  shield: (
+    <>
+      <path d="M12 3.5 19 6v5.5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z" />
+      <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </>
+  ),
   fit: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
   zoomIn: (
     <>

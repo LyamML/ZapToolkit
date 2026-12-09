@@ -39,27 +39,51 @@ export function PdfInput({
   );
 }
 
+/** The words of an empty screen, so that the tools that open a PDF the same way share it. */
+export interface EmptyScreenCopy {
+  readonly dropTitle: string;
+  readonly dropText: string;
+  readonly choose: string;
+  readonly paste: string;
+  readonly tryExample: string;
+  readonly uses: string;
+  /** Three things the tool does: icon, title, one sentence. */
+  readonly useList: readonly (readonly [IconName, string, string])[];
+}
+
 interface EmptyScreenProps {
   readonly busy: boolean;
   readonly status: string;
+  /** Texts of the screen; the editor's own when omitted. */
+  readonly copy?: EmptyScreenCopy;
   readonly onFiles: (files: File[]) => void;
   readonly onExample: () => void;
 }
 
-/** "Edit a PDF" with no document yet (mock-up screen 1): the drop zone and three uses. */
+/** A PDF tool with no document yet (mock-up screen 1): the drop zone and three uses. */
 export function EmptyScreen({
   busy,
   status,
+  copy,
   onFiles,
   onExample,
 }: EmptyScreenProps): React.JSX.Element {
-  const t = useMessages(messages);
+  const editor = useMessages(messages);
+  const t: EmptyScreenCopy = copy ?? {
+    dropTitle: editor.dropTitle,
+    dropText: editor.dropText,
+    choose: editor.choose,
+    paste: editor.paste,
+    tryExample: editor.tryExample,
+    uses: editor.uses,
+    useList: [
+      ['replaceText', editor.useFixTitle, editor.useFixText],
+      ['sign', editor.useSignTitle, editor.useSignText],
+      ['form', editor.useFillTitle, editor.useFillText],
+    ],
+  };
   const { dragging, handlers } = useFileDrop(onFiles, busy);
-  const uses: [IconName, string, string][] = [
-    ['replaceText', t.useFixTitle, t.useFixText],
-    ['sign', t.useSignTitle, t.useSignText],
-    ['form', t.useFillTitle, t.useFillText],
-  ];
+  const uses = t.useList;
   return (
     <div className="org-empty">
       {/* Dropping is a shortcut; the "Choose" button does the same with a keyboard. */}
