@@ -7,9 +7,16 @@ import type { SearchView } from './RedactPanel';
 /** How long a typed search waits before it runs, so that typing does not pile work up. */
 export const SEARCH_DELAY_MS = 250;
 
-type Found = Pick<SearchView, 'state' | 'hits' | 'ticked'>;
+/** What a search found, with the text and case it was made for. */
+interface Found {
+  readonly state: SearchView['state'];
+  readonly query: string;
+  readonly matchCase: boolean;
+  readonly hits: readonly TextHit[];
+  readonly ticked: ReadonlySet<string>;
+}
 
-const NOTHING: Found = { state: 'idle', hits: [], ticked: new Set() };
+const NOTHING: Found = { state: 'idle', query: '', matchCase: false, hits: [], ticked: new Set() };
 
 export interface RedactSearch {
   readonly view: SearchView;
@@ -18,26 +25,29 @@ export interface RedactSearch {
   readonly tick: (id: string, on: boolean) => void;
   /** Forgets the typed text and what it found (a new document). */
   readonly reset: () => void;
-  /** Forgets what was found, not the typed text (the occurrences were hidden). */
-  readonly clearFound: () => void;
+  /** The ticked occurrences were hidden: the unticked ones stay listed, to tick later. */
+  readonly keepUnticked: () => void;
 }
 
 /**
  * The search of "Find a text" (A1, A2): typing waits a moment, then the worker looks in the
  * whole document; every occurrence starts ticked. Nothing typed is kept anywhere but here.
- * `onFound` hears the occurrences as they arrive, to show the first one.
+ * While the text or the case changed and the new answer is not in, the old list is
+ * "searching": it cannot be acted on. `onFound` hears the occurrences as they arrive, to show
+ * the first one; `onLost` hears that the worker lost the document.
  */
 export function useRedactSearch(
   active: boolean,
   gateway: RedactGateway,
   onFound: (hits: readonly TextHit[]) => void,
+  onLost: () => void,
 ): RedactSearch {
   const [text, setText] = useState({ query: '', matchCase: false });
   const [found, setFound] = useState<Found>(NOTHING);
   const { query, matchCase } = text;
-  const heard = useRef(onFound);
+  const heard = useRef({ onFound, onLost });
   useEffect(() => {
-    heard.current = onFound;
+    heard.current = { onFound, onLost };
   });
 
   useEffect(() => {
@@ -53,14 +63,24 @@ export function useRedactSearch(
       gateway.search(query, matchCase).then(
         (hits) => {
           if (current) {
-            setFound({ state: 'done', hits, ticked: new Set(hits.map((hit) => hit.id)) });
-            heard.current(hits);
+            setFound({
+              state: 'done',
+              query,
+              matchCase,
+              hits,
+              ticked: new Set(hits.map((hit) => hit.id)),
+            });
+            heard.current.onFound(hits);
           }
         },
         (caught: unknown) => {
+          const code = failureOf(caught)?.code;
           // A newer search took its place: its answer is the one that counts.
-          if (current && failureOf(caught)?.code !== 'superseded') {
-            setFound({ state: 'failed', hits: [], ticked: new Set() });
+          if (current && code !== 'superseded') {
+            setFound({ ...NOTHING, state: 'failed', query, matchCase });
+            if (code === 'no-document' || code === 'timeout') {
+              heard.current.onLost();
+            }
           }
         },
       );
@@ -71,8 +91,12 @@ export function useRedactSearch(
     };
   }, [active, query, matchCase, gateway]);
 
+  const blank = query.trim() === '';
+  const stale = found.state === 'done' && (found.query !== query || found.matchCase !== matchCase);
+  const shown: Found = blank ? NOTHING : stale ? { ...found, state: 'searching' } : found;
+
   return {
-    view: { query, matchCase, ...(query.trim() === '' ? NOTHING : found) },
+    view: { query, matchCase, state: shown.state, hits: shown.hits, ticked: shown.ticked },
     setQuery: (next) => {
       setText((known) => ({ ...known, query: next }));
       if (next.trim() === '') {
@@ -97,8 +121,16 @@ export function useRedactSearch(
       setText({ query: '', matchCase: false });
       setFound(NOTHING);
     },
-    clearFound: () => {
-      setFound(NOTHING);
+    keepUnticked: () => {
+      setFound((known) => {
+        const left = known.hits.filter((hit) => !known.ticked.has(hit.id));
+        return {
+          ...known,
+          state: left.length === 0 ? 'idle' : known.state,
+          hits: left,
+          ticked: new Set(),
+        };
+      });
     },
   };
 }

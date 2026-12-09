@@ -6,28 +6,25 @@ import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { setLeaveGuard } from '../../app/router/router';
 import { useToolShell } from '../../app/shell/ToolShellContext';
 import type { Rect } from '../../engines/pdf/content/Geometry';
-import { EDITOR_LIMITS } from '../../engines/pdf/edit/PdfEditorDocument';
 import { redactedName } from '../../engines/pdf/redact/RedactedName';
 import { REDACT_LIMITS } from '../../engines/pdf/redact/RedactionPlan';
 import type { RedactionProgress } from '../../engines/pdf/redact/RedactionWriter';
-import type { TextHit } from '../../engines/pdf/redact/TextSearch';
 import { Icon } from '../../ui/icons';
 import { saveFile } from '../../ui/saveFile';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
 import { useModalDialog } from '../../ui/useModalDialog';
-import type { OpenedDocument } from '../../workers/pdfRedactProtocol';
 import { baseName, stepZoom } from '../pdf-editor/editorHelpers';
-import { EmptyScreen, type EmptyScreenCopy } from '../pdf-editor/EmptyScreen';
-import type { PageFrame, PdfView } from '../pdf-editor/pdfView';
+import type { PdfView } from '../pdf-editor/pdfView';
 import { PDF_REDACT_ID } from './aliases';
 import { ConfirmDialog } from './ConfirmDialog';
 import { messages } from './messages';
 import { RedactDocBar } from './RedactDocBar';
+import { RedactEmpty } from './RedactEmpty';
 import { failureOf, type RedactGateway } from './RedactGateway';
 import { RedactPageList } from './RedactPageList';
-import { EditPanel, ResultPanel } from './RedactPanel';
+import { RedactSidePanel } from './RedactSidePanel';
 import {
   REDACT_PAGE_ID,
   RedactStage,
@@ -51,27 +48,13 @@ import {
   zonesOfHits,
   type RedactDraft,
 } from './redactState';
-import {
-  confirmLines,
-  fileSize,
-  openFailureMessage,
-  redactFailureText,
-  resultLines,
-  type RedactFailureText,
-} from './redactText';
+import { confirmLines, fileSize, redactFailureText, resultLines } from './redactText';
 import type { RedactionOutcomeFile } from './redactTypes';
 import { RedactToolBar, type RedactTool } from './RedactToolBar';
+import { failure, useRedactDocument } from './useRedactDocument';
 import { useRedactKeyboard } from './useRedactKeyboard';
 import { useRedactSearch } from './useRedactSearch';
 import { wholePage } from './zoneGeometry';
-
-/** The document in view: its frames come from pdf.js, its summary from the worker. */
-interface OpenDocument {
-  readonly summary: OpenedDocument;
-  readonly frames: readonly PageFrame[];
-  /** Changes when the pages shown are another file (the result): thumbnails draw again. */
-  readonly version: number;
-}
 
 /** The new file, with the marks it was made from (the panel names what was searched). */
 interface Result {
@@ -96,10 +79,6 @@ function focusSoon(find: () => HTMLElement | null): void {
   }, 0);
 }
 
-function failure(message: string): RedactFailureText {
-  return { message, details: [] };
-}
-
 /**
  * "Redact a PDF" (spec `pdf-redact.md`, mock-up D-059): the user marks zones and searches
  * texts, then one confirmation; the worker redraws the pages touched as images, strips the
@@ -111,12 +90,10 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
   const shell = useToolShell();
+  const docs = useRedactDocument(gateway, view, t);
+  const { doc, busy, error, setError } = docs;
 
-  const [doc, setDoc] = useState<OpenDocument | undefined>(undefined);
-  const [sourceName, setSourceName] = useState('');
   const [fileName, setFileName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<RedactFailureText | undefined>(undefined);
   const [phase, setPhase] = useState<Phase>('edit');
   const [progress, setProgress] = useState<RedactionProgress | undefined>(undefined);
   const [result, setResult] = useState<Result | undefined>(undefined);
@@ -137,7 +114,6 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
   const geometry = useRef<PageGeometry | undefined>(undefined);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
-  const version = useRef(0);
 
   const draft = history.present;
   const touched = useMemo(() => touchedOf(draft), [draft]);
@@ -151,11 +127,14 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
   const search = useRedactSearch(
     doc !== undefined && phase === 'edit',
     gateway,
-    (hits: readonly TextHit[]) => {
+    (hits) => {
       const first = hits[0];
       if (first !== undefined && !hits.some((hit) => hit.page === page)) {
         setPage(first.page);
       }
+    },
+    () => {
+      void docs.recover();
     },
   );
 
@@ -215,6 +194,21 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
     };
   }, [doc, manualZoom, pageWidth, fitScale]);
 
+  // A new document is fitted to the width, once its page area is on screen.
+  const version = doc?.version;
+  const firstWidth = doc?.frames[0]?.width;
+  useEffect(() => {
+    if (version === undefined) {
+      return undefined;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      setZoom(Math.min(1, fitScale(firstWidth)));
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [version, firstWidth, fitScale]);
+
   function changeZoom(by: 1 | -1 | 0): void {
     if (by === 0) {
       setManualZoom(false);
@@ -239,42 +233,18 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const closeDocument = useCallback(() => {
-    view.close();
-    setDoc(undefined);
-    resetMarks();
-  }, [view, resetMarks]);
-
-  const openFile = useCallback(
+  const { openFile } = docs;
+  const openChosen = useCallback(
     async (file: File) => {
-      setError(undefined);
-      if (file.size > EDITOR_LIMITS.fileBytes) {
-        setError(failure(t.tooLarge));
-        return;
-      }
-      setBusy(true);
-      try {
-        const bytes = await file.arrayBuffer();
-        const summary = await gateway.open(file.name, bytes.slice(0));
-        const frames = await view.load(new Uint8Array(bytes));
+      if (await openFile(file)) {
         resetMarks();
-        version.current += 1;
-        setDoc({ summary, frames, version: version.current });
-        setSourceName(file.name);
         setFileName(baseName(file.name));
         setManualZoom(false);
-        window.requestAnimationFrame(() => {
-          setZoom(Math.min(1, fitScale(frames[0]?.width)));
-        });
         setToolState('search');
         focusSoon(() => searchInput.current);
-      } catch (caught) {
-        setError(failure(openFailureMessage(t, failureOf(caught), file.name)));
-      } finally {
-        setBusy(false);
       }
     },
-    [gateway, view, t, resetMarks, fitScale],
+    [openFile, resetMarks],
   );
 
   const takeFiles = useCallback(
@@ -291,9 +261,9 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
         setConfirmFile(file);
         return;
       }
-      void openFile(file);
+      void openChosen(file);
     },
-    [doc, dirty, openFile, t],
+    [doc, dirty, openChosen, setError, t],
   );
 
   // Files dropped on the home page, or handed over by the editor, opened once.
@@ -305,6 +275,7 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
     }
   }, [props.initialFiles, takeFiles]);
 
+  const { setBusy } = docs;
   function loadTheExample(): void {
     setBusy(true);
     props.loadExample().then(
@@ -332,10 +303,13 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
   // --- Marks ---
   function hideTicked(): void {
     const { view: shown } = search;
+    if (shown.state !== 'done') {
+      return;
+    }
     const zones = zonesOfHits(shown.hits, shown.ticked, draft.zones);
     const kept = queryOfSearch(shown.query, shown.matchCase, shown.hits, shown.ticked);
     setHistory((current) => markSearch(current, zones, kept));
-    search.clearFound();
+    search.keepUnticked();
     announce(t.hitsAdded(zones.length));
   }
 
@@ -403,20 +377,18 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
     const marks = draft;
     try {
       const file = await gateway.redact(planOf(marks), setProgress);
-      let frames = doc.frames;
-      try {
-        frames = await view.load(file.bytes);
-      } catch {
-        // The new file is good, only its preview failed: it can still be saved.
-      }
-      version.current += 1;
-      setDoc({ ...doc, frames, version: version.current });
+      await docs.showResult(file.bytes);
       setResult({ file, draft: marks, saved: false });
-      setFileName(baseName(redactedName(sourceName, locale)));
+      setFileName(baseName(redactedName(docs.sourceName, locale)));
       setSelectedId(undefined);
       setPhase('result');
       announce(t.statusDone(file.pages.length));
     } catch (caught) {
+      const code = failureOf(caught)?.code;
+      if (code === 'timeout' || code === 'no-document') {
+        // The worker was replaced: it is given the document again before anything else.
+        await docs.recover();
+      }
       setError(redactFailureText(t, failureOf(caught)));
       setPhase('edit');
     } finally {
@@ -429,7 +401,7 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
       return;
     }
     const base =
-      fileName.trim() === '' ? baseName(redactedName(sourceName, locale)) : fileName.trim();
+      fileName.trim() === '' ? baseName(redactedName(docs.sourceName, locale)) : fileName.trim();
     // Neither the name nor a copy goes to the recent files (D-059).
     saveFile(result.file.bytes, `${base}.pdf`, 'application/pdf');
     setResult({ ...result, saved: true });
@@ -438,23 +410,13 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
 
   /** A7: "Redact something else" starts again from the new file, without zones. */
   async function redactMore(): Promise<void> {
-    if (result === undefined || doc === undefined) {
+    if (result === undefined) {
       return;
     }
-    setBusy(true);
-    try {
-      const summary = await gateway.open(
-        redactedName(sourceName, locale),
-        result.file.bytes.slice().buffer,
-      );
+    if (await docs.continueWith(redactedName(docs.sourceName, locale), result.file.bytes)) {
       resetMarks();
-      setDoc({ ...doc, summary });
       setToolState('search');
       focusSoon(() => searchInput.current);
-    } catch (caught) {
-      setError(failure(openFailureMessage(t, failureOf(caught), sourceName)));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -525,7 +487,7 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
             {t.tryExample}
           </button>
         }
-        tips={[t.helpTip1, t.helpTip2, t.helpTip3, t.helpTip4]}
+        tips={[t.helpTip1, t.helpTip2, t.helpTip3, t.helpTip4, t.helpTip5]}
       />
     </div>
   );
@@ -541,62 +503,34 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
   );
 
   if (doc === undefined || frame === undefined) {
-    const copy: EmptyScreenCopy = {
-      dropTitle: t.dropTitle,
-      dropText: t.dropText,
-      choose: t.choose,
-      paste: t.paste,
-      tryExample: t.tryExample,
-      uses: t.uses,
-      useList: [
-        ['search', t.useSearchTitle, t.useSearchText],
-        ['redact', t.useZoneTitle, t.useZoneText],
-        ['shield', t.useCheckTitle, t.useCheckText],
-      ],
-    };
     return (
-      <div className="ed ed-is-empty">
-        {band}
-        {error !== undefined && (
-          <div role="alert" className="org-errors">
-            <ul>
-              <li>{error.message}</li>
-            </ul>
-          </div>
-        )}
-        <EmptyScreen
-          busy={busy}
-          status={busy ? t.opening : ''}
-          copy={copy}
-          onFiles={takeFiles}
-          onExample={loadTheExample}
-        />
-        {help}
-      </div>
+      <RedactEmpty
+        t={t}
+        band={band}
+        help={help}
+        busy={busy}
+        error={error}
+        onFiles={takeFiles}
+        onExample={loadTheExample}
+      />
     );
   }
 
   const summary = doc.summary;
   const pageZones = draft.zones.filter((zone) => zone.page === page);
-  const counts = new Map(zoneCounts(draft));
   const imagePages = new Set(result?.file.pages.map((entry) => entry.page) ?? []);
-  const hitMarks: HitMark[] = search.view.hits
-    .filter((hit) => hit.page === page)
-    .map((hit) => ({
-      id: hit.id,
-      rects: hit.rects,
-      ticked: search.view.ticked.has(hit.id),
-    }));
+  const listed = search.view.state !== 'searching';
+  const hitMarks: HitMark[] = listed
+    ? search.view.hits
+        .filter((hit) => hit.page === page)
+        .map((hit) => ({ id: hit.id, rects: hit.rects, ticked: search.view.ticked.has(hit.id) }))
+    : [];
   const selected = pageZones.find((zone) => zone.id === selectedId);
   const mode: StageMode = phase !== 'edit' ? 'locked' : tool === 'zone' ? 'zone' : 'select';
   const toolLabel = { select: t.select, zone: t.drawZone, search: t.search }[tool];
   const hint = { select: t.hintSelect, zone: t.hintZone, search: t.hintSearch }[tool];
   const running = phase === 'running';
   const finished = phase === 'result' ? result : undefined;
-  const lines =
-    finished === undefined
-      ? undefined
-      : resultLines(t, finished.draft, finished.file, summary.pageCount);
 
   let status: string;
   if (running) {
@@ -656,7 +590,7 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
 
         <RedactToolBar
           t={t}
-          tool={tool}
+          tool={phase === 'edit' ? tool : undefined}
           hint={hint}
           disabled={phase !== 'edit'}
           onChoose={chooseTool}
@@ -701,7 +635,7 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
             frames={doc.frames}
             page={page}
             open={pagesOpen}
-            zones={finished === undefined ? counts : undefined}
+            zones={finished === undefined ? new Map(zoneCounts(draft)) : undefined}
             images={imagePages}
             onPage={goToPage}
           />
@@ -733,75 +667,63 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
             />
           </div>
 
-          <aside
-            className={`ed-panel${panelOpen || running || finished !== undefined ? ' is-open' : ''}`}
-            aria-labelledby="rd-panel-title"
-          >
-            {running ? (
-              <>
-                <div className="ed-panel-head">
-                  <h2 id="rd-panel-title">{t.working}</h2>
-                </div>
-                <div className="ed-sec">
-                  <progress
-                    className="rd-progress"
-                    aria-label={t.working}
-                    max={progress?.phase === 'pages' ? progress.total : undefined}
-                    value={progress?.phase === 'pages' ? progress.done : undefined}
-                  />
-                  <p className="ed-text">{status}</p>
-                </div>
-              </>
-            ) : finished !== undefined && lines !== undefined ? (
-              <ResultPanel
-                t={t}
-                lines={lines}
-                name={`${fileName}.pdf`}
-                info={t.fileInfo(fileSize(finished.file.bytes.length, locale), summary.pageCount)}
-                onMore={() => void redactMore()}
-                onSave={save}
-                onClose={() => {
-                  setPanelOpen(false);
-                }}
-              />
-            ) : (
-              <EditPanel
-                t={t}
-                search={search.view}
-                input={searchInput}
-                noText={!summary.hasText}
-                searchOpen={tool === 'search'}
-                draft={draft}
-                page={page}
-                tooMany={tooMany}
-                selected={
-                  selected === undefined
-                    ? undefined
-                    : { label: t.zoneLabel(page + 1, pageZones.indexOf(selected) + 1) }
+          <RedactSidePanel
+            t={t}
+            open={panelOpen}
+            running={running}
+            progress={progress}
+            status={status}
+            result={
+              finished === undefined
+                ? undefined
+                : {
+                    lines: resultLines(t, finished.draft, finished.file, summary.pageCount),
+                    name: `${fileName}.pdf`,
+                    info: t.fileInfo(
+                      fileSize(finished.file.bytes.length, locale),
+                      summary.pageCount,
+                    ),
+                    onMore: () => void redactMore(),
+                    onSave: save,
+                    onClose: () => {
+                      setPanelOpen(false);
+                    },
+                  }
+            }
+            edit={{
+              search: search.view,
+              input: searchInput,
+              noText: !summary.hasText,
+              searchOpen: tool === 'search',
+              draft,
+              page,
+              tooMany,
+              selected:
+                selected === undefined
+                  ? undefined
+                  : { label: t.zoneLabel(page + 1, pageZones.indexOf(selected) + 1) },
+              onQuery: search.setQuery,
+              onMatchCase: search.setMatchCase,
+              onTick: search.tick,
+              onHitFocus: (hit) => {
+                if (hit.page !== page) {
+                  goToPage(hit.page);
                 }
-                onQuery={search.setQuery}
-                onMatchCase={search.setMatchCase}
-                onTick={search.tick}
-                onHitFocus={(hit) => {
-                  if (hit.page !== page) {
-                    goToPage(hit.page);
-                  }
-                }}
-                onHide={hideTicked}
-                onGoToPage={goToPage}
-                onHidePage={hidePage}
-                onRemoveSelected={() => {
-                  if (selectedId !== undefined) {
-                    dropZone(selectedId);
-                    focusSoon(() => document.getElementById(REDACT_PAGE_ID));
-                  }
-                }}
-                onClose={() => {
-                  setPanelOpen(false);
-                }}
-              />
-            )}
-          </aside>
+              },
+              onHide: hideTicked,
+              onGoToPage: goToPage,
+              onHidePage: hidePage,
+              onRemoveSelected: () => {
+                if (selectedId !== undefined) {
+                  dropZone(selectedId);
+                  focusSoon(() => document.getElementById(REDACT_PAGE_ID));
+                }
+              },
+              onClose: () => {
+                setPanelOpen(false);
+              },
+            }}
+          />
         </div>
 
         <div className="ed-status">
@@ -849,17 +771,16 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
         </div>
       </div>
 
-      {confirmOpen && (
-        <ConfirmDialog
-          t={t}
-          pages={touched.length}
-          lines={confirmLines(t, draft, summary)}
-          onCancel={() => {
-            setConfirmOpen(false);
-          }}
-          onConfirm={() => void run()}
-        />
-      )}
+      <ConfirmDialog
+        t={t}
+        open={confirmOpen}
+        pages={touched.length}
+        lines={confirmLines(t, draft, summary)}
+        onCancel={() => {
+          setConfirmOpen(false);
+        }}
+        onConfirm={() => void run()}
+      />
 
       {confirmFile !== undefined && (
         <dialog ref={replaceDialog} className="ed-modal" aria-labelledby="rd-replace-title">
@@ -880,8 +801,7 @@ export function PdfRedact(props: PdfRedactProps): React.JSX.Element {
               onClick={() => {
                 const file = confirmFile;
                 setConfirmFile(undefined);
-                closeDocument();
-                void openFile(file);
+                void openChosen(file);
               }}
             >
               {t.replaceDocumentConfirm}

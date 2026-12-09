@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { expect, test, type Page } from '@playwright/test';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 /** Fails the test if anything but a plain GET to the site itself leaves the page. */
 function watchNetwork(page: Page, baseURL: string | undefined): string[] {
@@ -32,13 +32,69 @@ function watchPolicy(page: Page): string[] {
 
 /** The text of every page of a PDF, as pdf.js reads it. */
 async function textOf(bytes: Uint8Array): Promise<string[]> {
-  const pdf = await getDocument({ data: bytes }).promise;
+  const pdf = await getDocument({ data: bytes.slice() }).promise;
   const pages: string[] = [];
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const content = await (await pdf.getPage(index)).getTextContent();
     pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
   }
   return pages;
+}
+
+/** The pixels of the one image a redrawn page is made of, with how they are laid out. */
+interface PageBitmap {
+  readonly width: number;
+  readonly height: number;
+  /** Brightness 0 to 255 of the pixel at a column and a row (row 0 is the top). */
+  readonly at: (column: number, row: number) => number;
+}
+
+async function bitmapOfPage(bytes: Uint8Array, pageNumber: number): Promise<PageBitmap> {
+  const pdf = await getDocument({ data: bytes.slice() }).promise;
+  const page = await pdf.getPage(pageNumber);
+  const operators = await page.getOperatorList();
+  const index = operators.fnArray.indexOf(OPS.paintImageXObject);
+  if (index < 0) {
+    throw new Error(`Page ${String(pageNumber)} paints no image`);
+  }
+  const name = (operators.argsArray[index] as string[])[0];
+  const image = await new Promise<{ data: Uint8ClampedArray; width: number; height: number }>(
+    (resolve) => {
+      page.objs.get(name, resolve);
+    },
+  );
+  const channels = image.data.length / (image.width * image.height);
+  return {
+    width: image.width,
+    height: image.height,
+    at: (column, row) => {
+      const start = (row * image.width + column) * channels;
+      return image.data[start] ?? 255;
+    },
+  };
+}
+
+/** How many pixels of a box, given in PDF units on an A4 page, are darker than a threshold. */
+function darkShare(
+  bitmap: PageBitmap,
+  box: { x0: number; y0: number; x1: number; y1: number },
+): { dark: number; total: number } {
+  const scale = bitmap.width / 595;
+  let dark = 0;
+  let total = 0;
+  for (
+    let row = Math.floor((842 - box.y1) * scale);
+    row < Math.ceil((842 - box.y0) * scale);
+    row += 1
+  ) {
+    for (let column = Math.floor(box.x0 * scale); column < Math.ceil(box.x1 * scale); column += 1) {
+      total += 1;
+      if (bitmap.at(column, row) < 80) {
+        dark += 1;
+      }
+    }
+  }
+  return { dark, total };
 }
 
 async function openExample(page: Page): Promise<void> {
@@ -99,7 +155,7 @@ test.describe('Redact a PDF', () => {
     await dialog.getByRole('button', { name: 'Redact', exact: true }).click();
 
     await expect(page.getByText('Text removed from the file')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('“Moreau” not found in the new file')).toBeVisible();
+    await expect(page.getByText('“Moreau” removed from the file’s text')).toBeVisible();
 
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Save' }).first().click();
@@ -114,6 +170,16 @@ test.describe('Redact a PDF', () => {
     // Every page had a zone: the price and the IBAN are gone with the text of their pages.
     expect(pages.join(' ')).not.toContain('4 800');
     expect(pages.join(' ')).not.toContain('FR76');
+
+    // The pages are real images, not blank ones: black where the zone was, text elsewhere.
+    const price = await bitmapOfPage(bytes, 3);
+    const inside = darkShare(price, { x0: 70, y0: 708, x1: 500, y1: 722 });
+    expect(inside.dark / inside.total).toBeGreaterThan(0.97);
+    const rest = darkShare(price, { x0: 50, y0: 630, x1: 560, y1: 695 });
+    expect(rest.dark).toBeGreaterThan(100);
+    expect(rest.dark / rest.total).toBeLessThan(0.3);
+    const margin = darkShare(price, { x0: 0, y0: 0, x1: 595, y1: 200 });
+    expect(margin.dark).toBe(0);
     expect(unexpected).toEqual([]);
     expect(violations).toEqual([]);
   });
@@ -157,6 +223,19 @@ test.describe('Redact a PDF', () => {
       .locator('html')
       .evaluate((root) => (root as unknown as { scrollWidth: number }).scrollWidth);
     expect(overflow).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+
+    // The name of the tool is whole, and the search sheet shows "Hide" without scrolling.
+    const title = await page
+      .locator('.tool-band h1')
+      .evaluate(
+        (h1) =>
+          (h1 as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth <=
+          (h1 as unknown as { clientWidth: number }).clientWidth,
+      );
+    expect(title).toBe(true);
+    await page.getByRole('button', { name: /^Find a text/ }).click();
+    await page.getByRole('textbox', { name: 'Text to hide' }).fill('Moreau');
+    await expect(page.getByRole('button', { name: /^Hide the \d+$/ })).toBeInViewport();
 
     await bar.getByRole('button', { name: 'Zone' }).click();
     await expect(page.getByText('Press and hold, then drag')).toBeVisible();

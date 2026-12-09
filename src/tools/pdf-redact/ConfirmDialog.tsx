@@ -1,11 +1,10 @@
-import { useEffect, useRef } from 'react';
-
 import { Icon, type IconName } from '../../ui/icons';
 import { useModalDialog } from '../../ui/useModalDialog';
 import type { RedactMessages } from './messages';
 
 interface ConfirmDialogProps {
   readonly t: RedactMessages;
+  readonly open: boolean;
   readonly pages: number;
   /** What goes, what the pages lose, the original (spec § 2.1), one sentence each. */
   readonly lines: readonly string[];
@@ -17,21 +16,19 @@ const ICONS: readonly IconName[] = ['redact', 'image', 'file', 'alert', 'alert']
 
 /**
  * The only confirmation of the site (D-059): what a redaction cannot take back. The focus
- * starts on Cancel; Escape cancels. Rendered only while it is open.
+ * starts on Cancel; Escape cancels and the focus goes back to what opened it. Always
+ * mounted, so that the window sees itself close.
  */
 export function ConfirmDialog({
   t,
+  open,
   pages,
   lines,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps): React.JSX.Element {
-  const dialog = useModalDialog({ open: true, onClose: onCancel });
-  const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // After the dialog's own focus: the safe choice is the one that starts focused.
-    cancel.current?.focus();
-  }, []);
+  // The first button is Cancel: the safe choice starts focused.
+  const dialog = useModalDialog({ open, onClose: onCancel });
   return (
     <dialog
       ref={dialog}
@@ -50,7 +47,7 @@ export function ConfirmDialog({
         ))}
       </ul>
       <div className="ed-modal-foot">
-        <button ref={cancel} type="button" className="btn btn-ghost" onClick={onCancel}>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>
           {t.cancel}
         </button>
         <button type="button" className="btn btn-danger" onClick={onConfirm}>

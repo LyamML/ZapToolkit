@@ -94,7 +94,7 @@ describe('result', () => {
   it('lists each check, the pages in image and the low resolution (E5)', () => {
     const lines = resultLines(fr, draftOf([0, 3], 'Moreau'), { pages, kept: [] }, 4);
     expect(lines.checks).toEqual([
-      '«\u00a0Moreau\u00a0» introuvable dans le nouveau fichier',
+      '«\u00a0Moreau\u00a0» retiré du texte du fichier',
       'Aucun texte sous les 2 zones',
       'Métadonnées, commentaires et pièces jointes retirés',
     ]);
@@ -118,14 +118,49 @@ describe('result', () => {
       },
       4,
     );
-    expect(lines.notes).toContain('“Moreau” left on purpose, page 3');
+    // The note is part of the check line: no second sentence for the same text.
+    expect(lines.notes.join(' ')).not.toContain('left on purpose, page 3');
     expect(lines.warnings).toEqual([
       '“Lyon” is still in the pages you did not redact: pages 2 and 4',
     ]);
   });
 });
 
+describe('an unticked occurrence (A2)', () => {
+  it('is named on the check line even when its page is redrawn anyway', () => {
+    const draft = addQuery(addZones(emptyHistory(), [zone('a', 0), zone('b', 2)]), {
+      text: 'Moreau',
+      matchCase: false,
+      keptPages: [2],
+    }).present;
+    const lines = resultLines(
+      en,
+      draft,
+      {
+        pages: [
+          { page: 0, dpi: 200, filter: 'FlateDecode' as const },
+          { page: 2, dpi: 200, filter: 'FlateDecode' as const },
+        ],
+        kept: [],
+      },
+      4,
+    );
+    expect(lines.checks[0]).toBe(
+      '“Moreau” removed from the file’s text, except page 3 (left on purpose)',
+    );
+  });
+});
+
 describe('failures', () => {
+  it('says the document is gone when the worker lost it', () => {
+    expect(redactFailureText(en, { code: 'no-document' }).message).toBe(
+      'The document was lost. Open it again. Nothing was saved.',
+    );
+    expect(openFailureMessage(en, { code: 'no-document' }, 'a.pdf')).toBe(
+      'The document was lost. Open it again. Nothing was saved.',
+    );
+  });
+
   it('gives the messages of the editor for a file that does not open (E1 to E3)', () => {
     expect(openFailureMessage(en, { code: 'encrypted', fileName: 'a.pdf' }, 'a.pdf')).toBe(
       '“a.pdf” is protected by a password. Remove the protection, then try again.',

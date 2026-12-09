@@ -15,6 +15,8 @@ export const messages = defineMessages({
     helpTip3:
       'Look yourself at images that hold text (a photo of an ID), at headers and footers, and at the other pages.',
     helpTip4: 'Up to 100 MB and 500 pages, 100 redacted pages at a time.',
+    helpTip5:
+      'The check reads the text of the new file. It does not read what an image shows: look at it yourself.',
     // Empty screen
     dropTitle: 'Drop the PDF to redact',
     dropText: 'Choose what to hide: it leaves the file.',
@@ -74,7 +76,8 @@ export const messages = defineMessages({
     noResult: 'No result.',
     noText: 'This PDF has no text to search: draw the zones by hand.',
     tooManyHits: (limit: number) => `Only the first ${limit.toLocaleString('en')} are listed.`,
-    hitPage: (page: number) => `Page ${String(page)}`,
+    hitOpen: (page: number) => `Page ${String(page)}: “`,
+    hitClose: '”',
     hide: (count: number) => (count === 1 ? 'Hide it' : `Hide the ${String(count)}`),
     hitsAdded: (count: number) => (count === 1 ? '1 zone added.' : `${String(count)} zones added.`),
     searchFailed: 'The search failed.',
@@ -131,7 +134,9 @@ export const messages = defineMessages({
     // Result
     resultTitle: 'Check',
     verdict: 'Text removed from the file',
-    textGone: (text: string) => `“${text}” not found in the new file`,
+    textGone: (text: string) => `“${text}” removed from the file’s text`,
+    textGoneExcept: (text: string, pages: string) =>
+      `“${text}” removed from the file’s text, except ${pages} (left on purpose)`,
     noTextUnder: (zones: number) =>
       zones === 1 ? 'No text under the zone' : `No text under the ${String(zones)} zones`,
     partsGone: 'Metadata, comments and attachments removed',
@@ -175,6 +180,7 @@ export const messages = defineMessages({
     renderFailed: 'A page could not be drawn. Nothing was saved.',
     redactFailed: 'The redaction failed. Nothing was saved.',
     noFileOffered: 'Your document has not changed.',
+    documentLost: 'The document was lost. Open it again. Nothing was saved.',
     leaveWarning: 'Leave this page? Your marks will be lost.',
     replaceDocument: 'Open this file? Your marks will be lost.',
     replaceDocumentConfirm: 'Open the file',
@@ -193,6 +199,8 @@ export const messages = defineMessages({
     helpTip3:
       'Regarde toi-même les images qui contiennent du texte (une photo de carte d’identité), les en-têtes et pieds de page, et les autres pages.',
     helpTip4: 'Jusqu’à 100\u00a0Mo et 500 pages, 100 pages caviardées à la fois.',
+    helpTip5:
+      'La vérification lit le texte du nouveau fichier, pas ce que montre une image\u00a0: regarde-la toi-même.',
     dropTitle: 'Dépose le PDF à caviarder',
     dropText: 'Choisis ce qui doit disparaître\u00a0: ça quitte le fichier.',
     choose: 'Choisir un PDF',
@@ -252,7 +260,8 @@ export const messages = defineMessages({
     noResult: 'Aucun résultat.',
     noText: 'Ce PDF n’a pas de texte à chercher\u00a0: trace les zones à la main.',
     tooManyHits: (limit: number) => `Seuls les ${limit.toLocaleString('fr')} premiers sont listés.`,
-    hitPage: (page: number) => `Page ${String(page)}`,
+    hitOpen: (page: number) => `Page ${String(page)}\u00a0: «\u00a0`,
+    hitClose: '\u00a0»',
     hide: (count: number) => (count === 1 ? 'Le masquer' : `Masquer les ${String(count)}`),
     hitsAdded: (count: number) =>
       count === 1 ? '1 zone ajoutée.' : `${String(count)} zones ajoutées.`,
@@ -306,7 +315,9 @@ export const messages = defineMessages({
     verifying: 'Vérification du nouveau fichier…',
     resultTitle: 'Vérification',
     verdict: 'Texte retiré du fichier',
-    textGone: (text: string) => `«\u00a0${text}\u00a0» introuvable dans le nouveau fichier`,
+    textGone: (text: string) => `«\u00a0${text}\u00a0» retiré du texte du fichier`,
+    textGoneExcept: (text: string, pages: string) =>
+      `«\u00a0${text}\u00a0» retiré du texte du fichier, sauf ${pages} (laissé volontairement)`,
     noTextUnder: (zones: number) =>
       zones === 1 ? 'Aucun texte sous la zone' : `Aucun texte sous les ${String(zones)} zones`,
     partsGone: 'Métadonnées, commentaires et pièces jointes retirés',
@@ -351,6 +362,7 @@ export const messages = defineMessages({
     renderFailed: 'Une page n’a pas pu être dessinée. Rien n’a été enregistré.',
     redactFailed: 'Le caviardage a échoué. Rien n’a été enregistré.',
     noFileOffered: 'Ton document n’a pas changé.',
+    documentLost: 'Le document a été perdu. Ouvre-le de nouveau. Rien n’a été enregistré.',
     leaveWarning: 'Quitter cette page\u00a0? Tes marques seront perdues.',
     replaceDocument: 'Ouvrir ce fichier\u00a0? Tes marques seront perdues.',
     replaceDocumentConfirm: 'Ouvrir le fichier',

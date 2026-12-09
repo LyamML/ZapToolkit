@@ -50,6 +50,7 @@ const OUTCOME: RedactionOutcomeFile = {
 class FakeGateway implements RedactGateway {
   readonly plans: RedactionPlan[] = [];
   readonly searches: string[] = [];
+  readonly opened: string[] = [];
   summary: OpenedDocument = SUMMARY;
   hits: readonly TextHit[] = [hit('h1', 0), hit('h2', 1)];
   openFailure: PdfRedactWorkerError | undefined;
@@ -57,7 +58,8 @@ class FakeGateway implements RedactGateway {
   /** Held until the test releases it, to look at the progress. */
   hold: Promise<void> = Promise.resolve();
 
-  open(): Promise<OpenedDocument> {
+  open(name: string): Promise<OpenedDocument> {
+    this.opened.push(name);
     return this.openFailure === undefined
       ? Promise.resolve(this.summary)
       : Promise.reject(this.openFailure);
@@ -83,12 +85,20 @@ class FakeGateway implements RedactGateway {
   }
 }
 
+/** The next load fails, as a file that opens in the worker but cannot be drawn. */
+const failLoad = { next: false };
+
 const view: PdfView = {
-  load: () =>
-    Promise.resolve([
+  load: () => {
+    if (failLoad.next) {
+      failLoad.next = false;
+      return Promise.reject(new Error('cannot draw'));
+    }
+    return Promise.resolve([
       { width: 595, height: PAGE_HEIGHT },
       { width: 595, height: PAGE_HEIGHT },
-    ]),
+    ]);
+  },
   render: () => Promise.resolve(TRANSFORM),
   transform: () => Promise.resolve(TRANSFORM),
   close: () => undefined,
@@ -125,7 +135,7 @@ function setup(prepare: (gateway: FakeGateway) => void = () => undefined, files:
       />
     </ToolShellContext>,
   );
-  return { gateway, shell: { requestRail, fileOpened }, user: userEvent.setup() };
+  return { gateway, failLoad, shell: { requestRail, fileOpened }, user: userEvent.setup() };
 }
 
 async function open(user: ReturnType<typeof userEvent.setup>): Promise<void> {
@@ -207,7 +217,10 @@ describe('PdfRedact', () => {
     expect(screen.getByText('Page 1: 1 zone')).toBeInTheDocument();
     expect(screen.queryByText('Page 2: 1 zone')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Redact 1 page…' })[0]).toBeEnabled();
-    expect(screen.queryAllByRole('checkbox', { name: /Page \d/ })).toHaveLength(0);
+    // The occurrence left unticked stays listed, to tick later.
+    const left = screen.getAllByRole('checkbox', { name: /Page \d/ });
+    expect(left).toHaveLength(1);
+    expect(left[0]).not.toBeChecked();
   });
 
   it('says when nothing is found, and when the PDF has no text (A3)', async () => {
@@ -223,7 +236,7 @@ describe('PdfRedact', () => {
     ).toBeInTheDocument();
   });
 
-  it('undoes a search with its zones in one step', async () => {
+  it('undoes a search with its zones in one step (A6)', async () => {
     const { user } = setup();
     await open(user);
     await search(user);
@@ -235,7 +248,7 @@ describe('PdfRedact', () => {
     expect(screen.getByText('Nothing marked yet.')).toBeInTheDocument();
   });
 
-  it('marks a whole page', async () => {
+  it('marks a whole page (A5)', async () => {
     const { user } = setup();
     await open(user);
     await waitFor(() => {
@@ -248,7 +261,7 @@ describe('PdfRedact', () => {
     expect(screen.getByRole('button', { name: 'Zone 1 on page 1' })).toBeInTheDocument();
   });
 
-  it('asks once, with Cancel first, then redacts and shows the check (A4)', async () => {
+  it('asks once, with Cancel first, then redacts and shows the check (points 9 to 11)', async () => {
     const { user, gateway, shell } = setup();
     await open(user);
     await search(user);
@@ -268,7 +281,7 @@ describe('PdfRedact', () => {
     expect(gateway.plans[0]?.queries).toEqual([
       expect.objectContaining({ text: 'Moreau', matchCase: false }),
     ]);
-    expect(screen.getByText('“Moreau” not found in the new file')).toBeInTheDocument();
+    expect(screen.getByText('“Moreau” removed from the file’s text')).toBeInTheDocument();
 
     await user.click(screen.getAllByRole('button', { name: 'Save' })[0] as HTMLElement);
 
@@ -290,12 +303,14 @@ describe('PdfRedact', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
 
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.querySelector('dialog.rd-confirm')).not.toHaveAttribute('open');
+    // The focus is back on the button that opened the window.
+    expect(screen.getAllByRole('button', { name: 'Redact 2 pages…' })[0]).toHaveFocus();
     expect(gateway.plans).toHaveLength(0);
     expect(screen.getByText('Page 1: 1 zone')).toBeInTheDocument();
   });
 
-  it('shows the progress while the pages are redrawn (A5)', async () => {
+  it('shows the progress while the pages are redrawn (point 10)', async () => {
     let release: () => void = () => undefined;
     const { user } = setup((gateway) => {
       gateway.hold = new Promise<void>((resolve) => {
@@ -335,6 +350,103 @@ describe('PdfRedact', () => {
     expect(saveFile).not.toHaveBeenCalled();
     // The marks are still there, to try again.
     expect(screen.getByText('Page 1: 1 zone')).toBeInTheDocument();
+  });
+
+  it('says on the check line what was left unticked, even on a page redrawn anyway (A2)', async () => {
+    const { user } = setup();
+    await open(user);
+    await search(user);
+    await user.click(screen.getAllByRole('checkbox', { name: /Page 2/ })[0] as HTMLElement);
+    await user.click(screen.getByRole('button', { name: 'Hide it' }));
+    // Another zone on page 2: the page is redrawn, and the unticked name is in the image.
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await user.click(screen.getByRole('button', { name: 'Hide the whole page' }));
+    await user.click(screen.getAllByRole('button', { name: 'Redact 2 pages…' })[0] as HTMLElement);
+    await user.click(await screen.findByRole('button', { name: 'Redact' }));
+
+    expect(
+      await screen.findByText(
+        '“Moreau” removed from the file’s text, except page 2 (left on purpose)',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the list of an older search from being hidden while the new one runs', async () => {
+    const { user } = setup();
+    await open(user);
+    await search(user);
+    await user.type(screen.getByRole('textbox', { name: 'Text to hide' }), 'x');
+
+    expect(screen.getByRole('button', { name: 'Hide the 2' })).toBeDisabled();
+    expect(screen.getAllByRole('checkbox', { name: /Page \d/ })[0]).toBeDisabled();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Hide the 2' })).toBeEnabled();
+    });
+  });
+
+  it('gives the worker its document again after a timeout and says why (review)', async () => {
+    const { user, gateway } = setup((fake) => {
+      fake.redactFailure = new PdfRedactWorkerError({ code: 'timeout', kind: 'redact' });
+    });
+    await open(user);
+    await search(user);
+    await user.click(screen.getByRole('button', { name: 'Hide the 2' }));
+    await user.click(screen.getAllByRole('button', { name: 'Redact 2 pages…' })[0] as HTMLElement);
+    await user.click(await screen.findByRole('button', { name: 'Redact' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('too heavy');
+    expect(gateway.opened).toHaveLength(2);
+    expect(gateway.opened[1]).toBe('contract.pdf');
+  });
+
+  it('says the document was lost when the worker no longer has it', async () => {
+    const { user } = setup((fake) => {
+      fake.redactFailure = new PdfRedactWorkerError({ code: 'no-document' });
+    });
+    await open(user);
+    await search(user);
+    await user.click(screen.getByRole('button', { name: 'Hide the 2' }));
+    await user.click(screen.getAllByRole('button', { name: 'Redact 2 pages…' })[0] as HTMLElement);
+    await user.click(await screen.findByRole('button', { name: 'Redact' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The document was lost.');
+  });
+
+  it('keeps the first document, in the worker too, when the second cannot be drawn', async () => {
+    const { user, gateway, failLoad } = setup();
+    await open(user);
+    await search(user);
+    await user.click(screen.getByRole('button', { name: 'Hide the 2' }));
+    failLoad.next = true;
+    const input = screen.getByLabelText('Open');
+    await user.upload(input, pdf('second.pdf'));
+    await user.click(await screen.findByRole('button', { name: 'Open the file' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    // The marks are the first document's; the worker holds it again.
+    expect(screen.getByText('Page 1: 1 zone')).toBeInTheDocument();
+    expect(gateway.opened.at(-1)).toBe('contract.pdf');
+  });
+
+  it('adds a zone with the keyboard, moves it and removes it (A4)', async () => {
+    const { user } = setup();
+    await open(user);
+    await waitFor(() => {
+      expect(screen.getByRole('img', { name: 'Page 1' }).querySelector('g')).not.toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'Draw a zone' }));
+    screen.getByRole('application', { name: 'Page 1' }).focus();
+
+    await user.keyboard('{Enter}');
+    const zone = await screen.findByRole('button', { name: 'Zone 1 on page 1' });
+    expect(screen.getByText('Page 1: 1 zone')).toBeInTheDocument();
+    zone.focus();
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+    expect(screen.getByRole('button', { name: 'Zone 1 on page 1' })).toBeInTheDocument();
+    await user.keyboard('{Delete}');
+
+    expect(screen.queryByRole('button', { name: 'Zone 1 on page 1' })).toBeNull();
+    expect(screen.getByText('Nothing marked yet.')).toBeInTheDocument();
   });
 
   it('refuses more pages than one pass takes (E4)', async () => {

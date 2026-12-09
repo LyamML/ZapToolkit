@@ -11,7 +11,8 @@ const TOOLS: readonly (readonly [RedactTool, IconName])[] = [
 
 interface RedactToolBarProps {
   readonly t: RedactMessages;
-  readonly tool: RedactTool;
+  /** `undefined` while the tools are locked (the file is made): none is pressed. */
+  readonly tool: RedactTool | undefined;
   readonly hint: string;
   /** The file is made: nothing more is marked. */
   readonly disabled: boolean;
@@ -57,7 +58,7 @@ export function RedactToolBar({
           data-tool={name}
           disabled={disabled}
           aria-pressed={tool === name}
-          tabIndex={tool === name ? 0 : -1}
+          tabIndex={tool === name || (tool === undefined && name === 'select') ? 0 : -1}
           onClick={() => {
             onChoose(name);
           }}

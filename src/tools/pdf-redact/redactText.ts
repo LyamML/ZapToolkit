@@ -96,7 +96,26 @@ export function resultLines(
 ): ResultLines {
   const redone = file.pages.map((page) => page.page);
   const others = othersOf(redone, pageCount);
-  const checks = draft.queries.map((query) => t.textGone(query.text));
+  // What the user unticked stays readable, even on a page redrawn for another zone (A2).
+  const onPurpose = new Map<string, Set<number>>();
+  for (const query of draft.queries) {
+    const pages = onPurpose.get(query.text) ?? new Set<number>();
+    query.keptPages.forEach((page) => pages.add(page));
+    onPurpose.set(query.text, pages);
+  }
+  for (const kept of file.kept) {
+    if (kept.deliberate) {
+      const pages = onPurpose.get(kept.text) ?? new Set<number>();
+      kept.pages.forEach((page) => pages.add(page));
+      onPurpose.set(kept.text, pages);
+    }
+  }
+  const checks = draft.queries.map((query) => {
+    const pages = [...(onPurpose.get(query.text) ?? [])].sort((a, b) => a - b);
+    return pages.length === 0
+      ? t.textGone(query.text)
+      : t.textGoneExcept(query.text, t.pagesWord(pages.length, pageList(pages, t)));
+  });
   checks.push(t.noTextUnder(draft.zones.length), t.partsGone);
   const notes = [
     t.pagesImages(
@@ -119,7 +138,9 @@ export function resultLines(
   for (const kept of file.kept) {
     const where = t.pagesWord(kept.pages.length, pageList(kept.pages, t));
     if (kept.deliberate) {
-      notes.push(t.keptOnPurpose(kept.text, where));
+      if (!draft.queries.some((query) => query.text === kept.text)) {
+        notes.push(t.keptOnPurpose(kept.text, where));
+      }
     } else {
       warnings.push(t.keptElsewhere(kept.text, where));
     }
@@ -147,6 +168,8 @@ export function openFailureMessage(
       return t.tooHeavy;
     case 'worker-failed':
       return t.redactFailed;
+    case 'no-document':
+      return t.documentLost;
     default:
       return t.notAPdf;
   }
@@ -194,6 +217,8 @@ export function redactFailureText(
       return { message: `${t.tooHeavy} ${t.noFileOffered}`, details: [] };
     case 'render-failed':
       return { message: t.renderFailed, details: [] };
+    case 'no-document':
+      return { message: t.documentLost, details: [] };
     default:
       return { message: t.redactFailed, details: [] };
   }

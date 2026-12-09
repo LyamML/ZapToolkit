@@ -49,6 +49,8 @@ function SearchSection({
   const { hits } = search;
   const ticked = hits.filter((hit) => search.ticked.has(hit.id)).length;
   const typed = search.query.trim() !== '';
+  // A list for an older text or case cannot be acted on: its answer is on the way.
+  const settled = search.state !== 'searching';
   const summary =
     search.state === 'searching'
       ? t.searching
@@ -88,17 +90,30 @@ function SearchSection({
         />
         {t.matchCase}
       </label>
-      <p className="rd-found" role="status" aria-live="polite">
-        {summary}
-      </p>
+      <div className="rd-found-line">
+        <p className="rd-found" role="status" aria-live="polite">
+          {summary}
+        </p>
+        {hits.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-ink btn-small"
+            disabled={ticked === 0 || !settled}
+            onClick={onHide}
+          >
+            {t.hide(ticked)}
+          </button>
+        )}
+      </div>
       {hits.length > 0 && (
         <>
-          <ul className="hits">
+          <ul className="hits" aria-busy={!settled}>
             {hits.map((hit) => (
               <li key={hit.id}>
                 <label className="chk">
                   <input
                     type="checkbox"
+                    disabled={!settled}
                     checked={search.ticked.has(hit.id)}
                     onChange={(event) => {
                       onTick(hit.id, event.target.checked);
@@ -109,26 +124,17 @@ function SearchSection({
                   />
                   {/* A text from the PDF: always shown as text, never as HTML (STRIDE). */}
                   <span>
-                    {t.hitPage(hit.page + 1)}
-                    {'\u00a0: «\u00a0'}
+                    {t.hitOpen(hit.page + 1)}
                     {hit.before}
                     <b>{hit.match}</b>
                     {hit.after}
-                    {'\u00a0»'}
+                    {t.hitClose}
                   </span>
                 </label>
               </li>
             ))}
           </ul>
           {hits.length >= MAX_HITS && <p className="ed-text ed-muted">{t.tooManyHits(MAX_HITS)}</p>}
-          <button
-            type="button"
-            className="btn btn-ink btn-small"
-            disabled={ticked === 0}
-            onClick={onHide}
-          >
-            {t.hide(ticked)}
-          </button>
         </>
       )}
     </div>
