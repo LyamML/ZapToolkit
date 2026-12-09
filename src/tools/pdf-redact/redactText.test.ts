@@ -152,6 +152,18 @@ describe('an unticked occurrence (A2)', () => {
 });
 
 describe('failures', () => {
+  it('names an image left under a zone, and a page that came out blank', () => {
+    expect(
+      redactFailureText(en, {
+        code: 'verification-failed',
+        problems: [{ kind: 'part-left', part: 'drawings' }],
+      }).details,
+    ).toEqual(['An image or a drawing under a zone is still in the file.']);
+    expect(redactFailureText(en, { code: 'render-failed', problems: [] }).message).toContain(
+      'blank',
+    );
+  });
+
   it('says the document is gone when the worker lost it', () => {
     expect(redactFailureText(en, { code: 'no-document' }).message).toBe(
       'The document was lost. Open it again. Nothing was saved.',
@@ -210,7 +222,7 @@ describe('failures', () => {
       'too heavy',
     );
     expect(redactFailureText(en, { code: 'render-failed', problems: [] }).message).toBe(
-      'A page could not be drawn. Nothing was saved.',
+      'A page could not be drawn, or came out blank. Nothing was saved.',
     );
     expect(redactFailureText(en, undefined).message).toBe(
       'The redaction failed. Nothing was saved.',

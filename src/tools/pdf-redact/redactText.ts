@@ -190,7 +190,7 @@ function problemLine(t: RedactMessages, problem: VerificationProblem): string {
     case 'zone-not-black':
       return t.problemNotBlack(problem.page + 1);
     case 'part-left':
-      return t.problemPart;
+      return problem.part === 'drawings' ? t.problemDrawings : t.problemPart;
   }
 }
 
