@@ -29,6 +29,21 @@ function clean(text: string): string {
     .trim();
 }
 
+/**
+ * The name of a file opened without its known extension, made safe on every system (or
+ * the default word when nothing is left); a device name of Windows gets `_` in front.
+ * Shared with the data formats tool.
+ */
+export function safeFileStem(
+  sourceName: string | undefined,
+  fallback: string,
+  knownExtension: RegExp,
+): string {
+  const stem = clean((sourceName ?? '').replace(knownExtension, '')) || clean(fallback) || 'data';
+  const device = RESERVED.test(stem.split('.')[0]?.trim() ?? '');
+  return `${device ? '_' : ''}${stem}`;
+}
+
 /** The names of the files the workshop saves, safe on every system. */
 export const JsonOutputName = {
   /**
@@ -36,9 +51,6 @@ export const JsonOutputName = {
    * replaced by the one of what is saved: "orders.json" gives "orders.ts".
    */
   for(sourceName: string | undefined, fallback: string, kind: JsonOutputKind): string {
-    const stem =
-      clean((sourceName ?? '').replace(KNOWN_EXTENSION, '')) || clean(fallback) || 'data';
-    const device = RESERVED.test(stem.split('.')[0]?.trim() ?? '');
-    return `${device ? '_' : ''}${stem}${SUFFIX[kind]}`;
+    return `${safeFileStem(sourceName, fallback, KNOWN_EXTENSION)}${SUFFIX[kind]}`;
   },
 };
