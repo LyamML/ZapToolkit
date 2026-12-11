@@ -70,6 +70,24 @@ describe('failureText', () => {
     ).toBe('');
   });
 
+  it('tells why a JSON Schema cannot be read (lot 3)', () => {
+    expect(failureText({ code: 'invalid-schema' }, en, 'en', 'JSON Schema')).toBe(
+      'This JSON Schema cannot be read.',
+    );
+    expect(failureText({ code: 'invalid-schema', name: 'strng' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Type inconnu dans ce JSON Schema\u00a0: strng.',
+    );
+    expect(failureText({ code: 'too-complex' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce JSON Schema se déplie en types trop grands pour être écrits.',
+    );
+    expect(failureText({ code: 'no-declaration' }, en, 'en', 'JSON Schema')).toBe(
+      'No type found in this JSON Schema.',
+    );
+    expect(failureText({ code: 'too-deep' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce JSON Schema est imbriqué sur plus de 64 niveaux.',
+    );
+  });
+
   it('says nothing for what a banner or nothing tells', () => {
     expect(failureText({ code: 'empty' }, en, 'en', 'JSON')).toBe('');
     expect(failureText({ code: 'superseded' }, en, 'en', 'JSON')).toBe('');
@@ -143,6 +161,8 @@ describe('openConverterFiles', () => {
     expect(sourceOfName('Order.JAVA')).toBe('java');
     expect(sourceOfName('types.d.ts')).toBe('typescript');
     expect(sourceOfName('App.tsx')).toBe('typescript');
+    expect(sourceOfName('order.schema.json')).toBe('json-schema');
+    expect(sourceOfName('Order.Schema.JSON')).toBe('json-schema');
     expect(sourceOfName('model.py')).toBeUndefined();
     expect(sourceOfName('README')).toBeUndefined();
   });
@@ -187,7 +207,26 @@ describe('losses', () => {
       dropped: ['@Data', 'Partial<User>'],
       unknown: ['Address', 'T'],
       lines: [12],
+      external: [],
     });
+  });
+
+  it('groups what a JSON Schema loses (E11, E12)', () => {
+    expect(
+      lossParts([
+        { kind: 'keyword', name: 'allOf' },
+        { kind: 'external-ref', name: 'https://example.com/a.json' },
+        { kind: 'unknown-type', name: '#/$defs/Missing' },
+      ]),
+    ).toEqual({
+      methods: [],
+      dropped: ['allOf'],
+      unknown: ['#/$defs/Missing'],
+      lines: [],
+      external: ['https://example.com/a.json'],
+    });
+    expect(en.losses.external(1)).toBe('External reference not followed: ');
+    expect(fr.losses.external(2)).toBe('Références externes non suivies\u00a0: ');
   });
 
   it('shows three names, then how many more', () => {

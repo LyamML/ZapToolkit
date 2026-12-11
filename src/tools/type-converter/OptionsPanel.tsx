@@ -60,11 +60,13 @@ export function OptionsPanel({ session, state, t }: PanelProps): React.JSX.Eleme
   const target = state.target;
   const source = state.source;
   const fromCode = source === 'java' || source === 'typescript';
+  // A JSON Schema names its types and its keys: neither a main type name nor field names.
+  const fromData = source !== 'json-schema' && !fromCode;
   if (target === 'json-example') return <ExampleOptions session={session} state={state} t={t} />;
   return (
     <>
       <SideSection title={t.languages[target]}>
-        {!fromCode && (
+        {fromData && (
           <TextField
             label={t.rootName}
             value={state.rootName}
@@ -89,7 +91,7 @@ export function OptionsPanel({ session, state, t }: PanelProps): React.JSX.Eleme
         )}
       </SideSection>
       {source === 'java' && <JavaReadOptions session={session} state={state} t={t} />}
-      {!fromCode && <JsonReadOptions session={session} state={state} t={t} />}
+      {fromData && <JsonReadOptions session={session} state={state} t={t} />}
     </>
   );
 }

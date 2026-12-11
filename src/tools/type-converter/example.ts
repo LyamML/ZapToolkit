@@ -74,6 +74,38 @@ export interface Line {
 }
 `;
 
+/**
+ * The JSON Schema example: the same order, with a definition, a reference, a format, an
+ * enumeration, a nullable field and a value given for the example JSON.
+ */
+export const EXAMPLE_JSON_SCHEMA = `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Order",
+  "type": "object",
+  "properties": {
+    "id": { "type": "integer", "format": "int64" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "customerEmail": { "type": "string", "format": "email" },
+    "status": { "enum": ["pending", "paid", "shipped"] },
+    "total": { "type": "number", "examples": [42.5] },
+    "lines": { "type": "array", "items": { "$ref": "#/$defs/Line" } },
+    "note": { "type": ["string", "null"] }
+  },
+  "required": ["id", "createdAt", "customerEmail", "status", "total", "lines"],
+  "$defs": {
+    "Line": {
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "unitPrice": { "type": "number" }
+      },
+      "required": ["sku", "quantity", "unitPrice"]
+    }
+  }
+}
+`;
+
 /** The example of a source language: the one the page and "Try an example" open. */
 export function exampleOf(source: SourceLanguage, locale: Locale): string {
   switch (source) {
@@ -83,5 +115,7 @@ export function exampleOf(source: SourceLanguage, locale: Locale): string {
       return EXAMPLE_JAVA;
     case 'typescript':
       return EXAMPLE_TYPESCRIPT;
+    case 'json-schema':
+      return EXAMPLE_JSON_SCHEMA;
   }
 }

@@ -8,7 +8,13 @@ import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { saveFile } from '../../ui/saveFile';
 import { CONVERTER_ALIASES, presetOf } from './aliases';
-import { EXAMPLE_JAVA, EXAMPLE_TYPESCRIPT, exampleJson, exampleOf } from './example';
+import {
+  EXAMPLE_JAVA,
+  EXAMPLE_JSON_SCHEMA,
+  EXAMPLE_TYPESCRIPT,
+  exampleJson,
+  exampleOf,
+} from './example';
 import { InProcessCodegen } from './testWorker';
 import { TypeConverter } from './TypeConverter';
 import TypeConverterPage from './TypeConverterPage';
@@ -582,6 +588,95 @@ describe('TypeConverter, from code (lot 2)', () => {
     );
     expect(document.querySelector('.conv-loss')?.textContent).toBe(
       'Non repris\u00a0: 1 méthode (isVip), @Data. Type inconnu\u00a0: Address.',
+    );
+  });
+});
+
+describe('TypeConverter, from a JSON Schema (lot 3)', () => {
+  it('opens a schema address on the schema example, written in Java', async () => {
+    setUp({ slug: 'json-schema-to-java' });
+
+    expect(await screen.findByText('JSON Schema read · 2 classes, 1 enum')).toBeInTheDocument();
+    expect(source().value).toBe(EXAMPLE_JSON_SCHEMA);
+    expect(fromList()).toHaveValue('json-schema');
+    expect(fromList()).toHaveAccessibleName('From: JSON Schema, detected');
+    expect(toList()).toHaveValue('java');
+    expect(code('Generated Java')).toContain('public class Order');
+    expect(code('Generated Java')).toContain('public enum Status');
+    expect(document.querySelector('.conv-loss')).toBeNull();
+    // The schema names its types and its keys.
+    expect(screen.queryByLabelText('Main type name')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reading the JSON')).not.toBeInTheDocument();
+    expect(screen.queryByText('Field names')).not.toBeInTheDocument();
+    const values = [...toList().options].map((option) => option.value);
+    expect(values).not.toContain('json-schema');
+    expect(values).toContain('json-example');
+  });
+
+  it('writes the example JSON from the values the schema gives', async () => {
+    const { user } = setUp({ slug: 'json-schema-to-typescript' });
+    expect(await screen.findByDisplayValue(/lines: Line\[\];/)).toBeInTheDocument();
+    await user.selectOptions(toList(), 'json-example');
+    await vi.waitFor(() => {
+      expect(code('Generated Example JSON')).toContain('"total": 42.5');
+    });
+  });
+
+  it('tells what a schema loses, external references apart', async () => {
+    setUp({
+      text: JSON.stringify({
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: {
+          a: { $ref: 'https://example.com/a.json' },
+          b: { type: 'string', not: { const: 'x' } },
+        },
+      }),
+    });
+    await screen.findByText(/^JSON Schema read/);
+    expect(document.querySelector('.conv-loss')).toHaveTextContent(
+      'Not carried over: not. External reference not followed: https://example.com/a.json.',
+    );
+  });
+
+  it('tells a schema it cannot read, and a broken one as a JSON', async () => {
+    const { session } = setUp({ text: '{"$schema": "x", "type": "strng"}' });
+    expect(await screen.findByText('Unknown type in this JSON Schema: strng.')).toBeInTheDocument();
+    act(() => {
+      session.setText('{"$schema": "x", "type": ');
+    });
+    expect(await screen.findByText('Invalid JSON')).toBeInTheDocument();
+    expect(fromList()).toHaveValue('json-schema');
+  });
+
+  it('swaps a schema to Java into Java to a schema', async () => {
+    const { user } = setUp({ slug: 'json-schema-to-java' });
+    await screen.findByText(/^JSON Schema read/);
+
+    const swapButton = screen.getByRole('button', { name: 'Swap' });
+    expect(swapButton).toHaveAttribute('title', 'Java to JSON Schema');
+    await user.click(swapButton);
+    expect(fromList()).toHaveValue('java');
+    expect(toList()).toHaveValue('json-schema');
+    expect(await screen.findByText(/^Java read/)).toBeInTheDocument();
+    expect(code('Generated JSON Schema')).toContain('"$schema"');
+  });
+
+  it('can be chosen by hand in "From"', async () => {
+    const { user } = setUp({ text: '{"type": "object", "properties": {"a": {"type": "string"}}}' });
+    await screen.findByText(/^JSON Schema read/);
+    await user.selectOptions(fromList(), 'json');
+    expect(await screen.findByText(/^Valid JSON/)).toBeInTheDocument();
+    await user.selectOptions(fromList(), 'json-schema');
+    expect(await screen.findByText(/^JSON Schema read · 1 class/)).toBeInTheDocument();
+  });
+
+  it('speaks French', async () => {
+    setUp({ locale: 'fr', slug: 'json-schema-to-java' });
+    expect(await screen.findByText('JSON Schema lu · 2 classes, 1 enum')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Inverser' })).toHaveAttribute(
+      'title',
+      'Java vers JSON Schema',
     );
   });
 });

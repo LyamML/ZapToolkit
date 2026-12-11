@@ -110,17 +110,23 @@ export interface Direction {
   readonly target: TargetLanguage;
 }
 
+/** The targets Zap also reads, as the source they become. */
+const READ_TARGETS: ReadonlyMap<TargetLanguage, SourceLanguage> = new Map([
+  ['json-example', 'json'],
+  ['java', 'java'],
+  ['typescript', 'typescript'],
+  ['json-schema', 'json-schema'],
+]);
+
 /**
  * The reverse of a direction, when Zap reads what it writes: an example JSON is read as a
- * JSON, Java and TypeScript as themselves. Kotlin, C#, Python, Go, Zod and JSON Schema are
+ * JSON, Java, TypeScript and JSON Schema as themselves. Kotlin, C#, Python, Go and Zod are
  * not read yet: no reverse.
  */
 export function reverseOf(direction: Direction): Direction | undefined {
   const { source, target } = direction;
-  const nextSource = target === 'json-example' ? 'json' : target;
-  if (nextSource !== 'json' && nextSource !== 'java' && nextSource !== 'typescript') {
-    return undefined;
-  }
+  const nextSource = READ_TARGETS.get(target);
+  if (nextSource === undefined) return undefined;
   const nextTarget: TargetLanguage = source === 'json' ? 'json-example' : source;
   return targetsFor(nextSource).includes(nextTarget)
     ? { source: nextSource, target: nextTarget }
@@ -371,10 +377,7 @@ export class TypeConverterSession implements Store<ConverterState> {
       return;
     }
     if (sourceChosen) return;
-    const detected: DetectedSource =
-      this.state.source === 'json' && looksLikeJson(text)
-        ? { kind: 'source', language: 'json' }
-        : detectSource(text);
+    const detected = this.detected(text);
     const source = sourceOf(detected);
     const back = this.state.beforeSwap;
     if (back !== undefined && source === back.source) {
@@ -390,6 +393,22 @@ export class TypeConverterSession implements Store<ConverterState> {
     }
     // A text Zap does not read shows the targets of a JSON (mockup, "Language not recognised").
     this.update({ detected, source, target: targetFor(source ?? 'json', preferred) });
+  }
+
+  /**
+   * What the text is. A JSON or a JSON Schema being typed, a brace missing, stays one of the
+   * two: the keys of its root tell which.
+   */
+  private detected(text: string): DetectedSource {
+    const current = this.state.source;
+    if ((current === 'json' || current === 'json-schema') && looksLikeJson(text)) {
+      const found = detectSource(text);
+      return found.kind === 'source' &&
+        (found.language === 'json' || found.language === 'json-schema')
+        ? found
+        : { kind: 'source', language: current };
+    }
+    return detectSource(text);
   }
 
   private convert(): void {

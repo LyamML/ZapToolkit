@@ -2,8 +2,8 @@ import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import type { CodeLanguage, TargetLanguage } from '../../engines/codegen/TypeConverter';
 
 /**
- * What an alias chooses: a target, from the text shown, or a source in code and its target,
- * from the example of that source (lot 2).
+ * What an alias chooses: a target, from the text shown, or a source in code or a JSON
+ * Schema and its target, from the example of that source (lots 2 and 3).
  */
 export type ConverterPreset = TargetLanguage | `${CodeLanguage}:${TargetLanguage}`;
 
@@ -31,8 +31,8 @@ export const CONVERTER_ALIASES = [
     path: '/developer/convert',
     title: { en: 'Type converter', fr: 'Convertisseur de types' },
     description: {
-      en: 'Turn a JSON sample, Java or TypeScript into the types of another language.',
-      fr: 'Change un exemple JSON, du Java ou du TypeScript en types d’un autre langage.',
+      en: 'Turn a JSON sample, Java, TypeScript or a JSON Schema into the types of another language.',
+      fr: 'Change un exemple JSON, du Java, du TypeScript ou un schéma JSON en types d’un autre langage.',
     },
     preset: 'java',
   },
@@ -175,5 +175,25 @@ export const CONVERTER_ALIASES = [
       fr: 'Écris un JSON d’exemple de tes types TypeScript.',
     },
     preset: 'typescript:json-example',
+  },
+  {
+    slug: 'json-schema-to-typescript',
+    path: '/developer/convert/json-schema-to-typescript',
+    title: { en: 'JSON Schema to TypeScript', fr: 'Schéma JSON en TypeScript' },
+    description: {
+      en: 'Get the TypeScript types a JSON Schema describes.',
+      fr: 'Obtiens les types TypeScript que décrit un schéma JSON.',
+    },
+    preset: 'json-schema:typescript',
+  },
+  {
+    slug: 'json-schema-to-java',
+    path: '/developer/convert/json-schema-to-java',
+    title: { en: 'JSON Schema to Java', fr: 'Schéma JSON en Java' },
+    description: {
+      en: 'Get the Java classes a JSON Schema describes.',
+      fr: 'Obtiens les classes Java que décrit un schéma JSON.',
+    },
+    preset: 'json-schema:java',
   },
 ] as const satisfies readonly ConverterAlias[];

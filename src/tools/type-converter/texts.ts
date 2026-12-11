@@ -98,11 +98,16 @@ export const texts = defineMessages({
       noWorker: 'Your browser cannot run this processing here.',
       workerFailed: 'The processing stopped on an unexpected error.',
       noDeclaration: (language: string) =>
-        language === 'TypeScript'
-          ? 'No type found in this TypeScript.'
+        language === 'TypeScript' || language === 'JSON Schema'
+          ? `No type found in this ${language}.`
           : `No class found in this ${language}.`,
       readerUnavailable: (language: string) => `The ${language} reader could not load.`,
       invalidSource: 'This declaration cannot be read.',
+      invalidSchema: (type?: string) =>
+        type === undefined
+          ? 'This JSON Schema cannot be read.'
+          : `Unknown type in this JSON Schema: ${type}.`,
+      tooComplex: 'This JSON Schema unfolds into types too large to write.',
     },
     losses: {
       notCarried: 'Not carried over: ',
@@ -111,6 +116,8 @@ export const texts = defineMessages({
       unreadable: (lines: readonly number[]) =>
         `${plural(lines.length, 'Line', 'Lines')} ${listOf(lines.map(String), 'and')} could not be read, skipped.`,
       others: (count: number) => `and ${String(count)} more`,
+      external: (count: number) =>
+        `${plural(count, 'External reference', 'External references')} not followed: `,
     },
     read: {
       title: 'Reading the JSON',
@@ -199,7 +206,7 @@ export const texts = defineMessages({
     help: {
       example: 'Try with the example',
       steps: [
-        'Paste a JSON sample or Java or TypeScript types, type them, drop a file on it or click Open.',
+        'Paste a JSON sample, Java or TypeScript types or a JSON Schema, type them, drop a file on it or click Open.',
         'Choose the language in To: the types appear on the right, with the options of that language in the panel.',
         'Copy the code, or save it: one file, or a ZIP when Java or C# classes go in separate files.',
       ],
@@ -269,11 +276,16 @@ export const texts = defineMessages({
       noWorker: 'Ton navigateur ne sait pas lancer ce traitement ici.',
       workerFailed: 'Le traitement s’est arrêté sur une erreur inattendue.',
       noDeclaration: (language: string) =>
-        language === 'TypeScript'
-          ? 'Aucun type trouvé dans ce TypeScript.'
+        language === 'TypeScript' || language === 'JSON Schema'
+          ? `Aucun type trouvé dans ce ${language}.`
           : `Aucune classe trouvée dans ce ${language}.`,
       readerUnavailable: (language: string) => `Le lecteur ${language} n’a pas pu se charger.`,
       invalidSource: 'Cette déclaration est illisible.',
+      invalidSchema: (type?: string) =>
+        type === undefined
+          ? 'Ce JSON Schema est illisible.'
+          : `Type inconnu dans ce JSON Schema\u00a0: ${type}.`,
+      tooComplex: 'Ce JSON Schema se déplie en types trop grands pour être écrits.',
     },
     losses: {
       notCarried: 'Non repris\u00a0: ',
@@ -284,6 +296,8 @@ export const texts = defineMessages({
           ? `Ligne ${listOf(lines.map(String), 'et')} illisible, ignorée.`
           : `Lignes ${listOf(lines.map(String), 'et')} illisibles, ignorées.`,
       others: (count: number) => `et ${String(count)} ${plural(count, 'autre', 'autres')}`,
+      external: (count: number) =>
+        `${plural(count, 'Référence externe non suivie', 'Références externes non suivies')}\u00a0: `,
     },
     read: {
       title: 'Lecture du JSON',
@@ -372,7 +386,7 @@ export const texts = defineMessages({
     help: {
       example: 'Essayer avec l’exemple',
       steps: [
-        'Colle un exemple JSON ou des types Java ou TypeScript, tape-les, dépose un fichier dessus ou clique sur Ouvrir.',
+        'Colle un exemple JSON, des types Java ou TypeScript ou un schéma JSON, tape-les, dépose un fichier dessus ou clique sur Ouvrir.',
         'Choisis le langage dans Vers\u00a0: les types s’affichent à droite, avec les options de ce langage dans le panneau.',
         'Copie le code, ou enregistre-le\u00a0: un fichier, ou un ZIP quand les classes Java ou C# vont dans des fichiers séparés.',
       ],

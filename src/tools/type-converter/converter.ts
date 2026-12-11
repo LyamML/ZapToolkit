@@ -29,6 +29,7 @@ const LANGUAGE_NAMES: Readonly<Record<SourceLanguage | UnsupportedLanguage, stri
   json: 'JSON',
   java: 'Java',
   typescript: 'TypeScript',
+  'json-schema': 'JSON Schema',
   python: 'Python',
   kotlin: 'Kotlin',
   go: 'Go',
@@ -75,6 +76,10 @@ export function failureText(
       return t.failures.noDeclaration(source);
     case 'reader-unavailable':
       return t.failures.readerUnavailable(source);
+    case 'invalid-schema':
+      return t.failures.invalidSchema(failure.name);
+    case 'too-complex':
+      return t.failures.tooComplex;
     case 'empty':
     case 'invalid-json':
     case 'invalid-source':
@@ -123,6 +128,8 @@ export interface LossParts {
   readonly unknown: readonly string[];
   /** Lines of the declarations that could not be read. */
   readonly lines: readonly number[];
+  /** `$ref` to other files or addresses, never loaded (spec E12). */
+  readonly external: readonly string[];
 }
 
 export function lossParts(losses: readonly ReadLoss[]): LossParts {
@@ -130,6 +137,7 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
   const dropped: string[] = [];
   const unknown: string[] = [];
   const lines: number[] = [];
+  const external: string[] = [];
   for (const loss of losses) {
     switch (loss.kind) {
       case 'method':
@@ -138,7 +146,11 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
       case 'annotation':
       case 'unsupported':
       case 'union':
+      case 'keyword':
         dropped.push(loss.name);
+        break;
+      case 'external-ref':
+        external.push(loss.name);
         break;
       case 'unknown-type':
       case 'generic':
@@ -149,7 +161,7 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
         break;
     }
   }
-  return { methods, dropped, unknown, lines };
+  return { methods, dropped, unknown, lines, external };
 }
 
 /** The first names of a list and how many are not shown. */

@@ -309,3 +309,105 @@ test('says a language is not read yet, and converts nothing', async ({ page }) =
   await expect(page.locator('.conv-pick select').first()).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 });
+
+const SCHEMA = `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tool",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "family": { "enum": ["pdf", "data"] },
+    "owner": { "$ref": "#/$defs/Owner" },
+    "next": { "$ref": "https://example.com/next.json" }
+  },
+  "required": ["id", "family"],
+  "$defs": {
+    "Owner": { "type": "object", "properties": { "login": { "type": "string" } } }
+  }
+}`;
+
+test('writes the Java classes of a JSON Schema pasted, nothing fetched (lot 3)', async ({
+  page,
+  baseURL,
+}) => {
+  const unexpected = watchNetwork(page, baseURL);
+  const violations = watchPolicy(page);
+  await page.goto('/developer/convert');
+  await expect(page.getByText(/^Valid JSON/)).toBeVisible();
+
+  await source(page).fill(SCHEMA);
+  await expect(page.getByText('JSON Schema read · 2 classes, 1 enum')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'From: JSON Schema, detected' })).toHaveValue(
+    'json-schema',
+  );
+  await expect(toList(page)).toHaveValue('java');
+  const java = page.getByRole('textbox', { name: 'Generated Java' });
+  await expect(java).toHaveValue(/public class Tool \{/);
+  await expect(java).toHaveValue(/public static class Owner \{/);
+  await expect(java).toHaveValue(/public enum Family/);
+  await expect(page.locator('.conv-loss')).toHaveText(
+    'External reference not followed: https://example.com/next.json.',
+  );
+
+  await expect(page).toHaveURL(/\/developer\/convert$/);
+  expect(unexpected).toEqual([]);
+  expect(violations).toEqual([]);
+});
+
+test('swaps a JSON Schema to Java into Java to a JSON Schema, and back with Ctrl Z', async ({
+  page,
+}) => {
+  await page.goto('/developer/convert/json-schema-to-java');
+  await expect(page.getByText(/^JSON Schema read/)).toBeVisible();
+  const schema = await source(page).inputValue();
+
+  await page.getByRole('button', { name: 'Swap', exact: true }).click();
+  await expect(source(page)).toHaveValue(/public class Order/);
+  await expect(page.getByText(/^Java read/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('json-schema');
+  await expect(page.getByRole('textbox', { name: 'Generated JSON Schema' })).toHaveValue(
+    /"\$schema": "https:\/\/json-schema\.org\/draft\/2020-12\/schema"/,
+  );
+
+  await source(page).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(source(page)).toHaveValue(schema);
+  await expect(page.getByText(/^JSON Schema read/)).toBeVisible();
+  await expect(toList(page)).toHaveValue('java');
+});
+
+test('writes an example JSON and TypeScript from a JSON Schema address (lot 3)', async ({
+  page,
+}) => {
+  await page.goto('/developer/convert/json-schema-to-typescript');
+  const ts = page.getByRole('textbox', { name: 'Generated TypeScript' });
+  await expect(ts).toHaveValue(/export interface Order \{/);
+  await expect(ts).toHaveValue(/note\?: string \| null;/);
+
+  await toList(page).selectOption('json-example');
+  await expect(page.getByRole('textbox', { name: 'Generated Example JSON' })).toHaveValue(
+    /"total": 42\.5/,
+  );
+});
+
+test('on a phone, a JSON Schema fits the screen (lot 3, mobile)', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone layout only');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/developer/convert/json-schema-to-java');
+  await expect(page.getByText(/^JSON Schema read/)).toBeVisible();
+
+  const pageWidth = await page.evaluate(
+    () =>
+      (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document
+        .documentElement.scrollWidth,
+  );
+  expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  for (const pick of [page.locator('.conv-pick select').first(), toList(page)]) {
+    const box = await pick.boundingBox();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  }
+  await page.getByRole('button', { name: 'Options' }).click();
+  await expect(page.getByRole('heading', { name: 'Options' })).toBeVisible();
+  await expect(page.getByLabel('Main type name')).toHaveCount(0);
+});
