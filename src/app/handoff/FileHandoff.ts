@@ -35,6 +35,13 @@ function looksLikeJson(file: File): boolean {
   return file.type === 'application/json' || file.name.toLowerCase().endsWith('.json');
 }
 
+const DATA_EXTENSION = /\.(csv|tsv|yaml|yml|xml|toml|jsonl|ndjson)$/i;
+
+/** The formats of the data formats tool, but JSON, which has its own workshop. */
+function looksLikeData(file: File): boolean {
+  return DATA_EXTENSION.test(file.name);
+}
+
 /** The tool that opens these files, when there is one yet. */
 export function toolPathFor(files: readonly File[]): string | undefined {
   if (files.length === 0) {
@@ -48,6 +55,9 @@ export function toolPathFor(files: readonly File[]): string | undefined {
   }
   if (files.every(looksLikeJson)) {
     return '/data/json';
+  }
+  if (files.every(looksLikeData)) {
+    return '/data/convert';
   }
   return undefined;
 }
