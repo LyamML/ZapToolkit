@@ -20,7 +20,7 @@ export class CsvWriter implements FormatWriter<DelimitedWriteOptions> {
   write(tree: ValueNode, given: DelimitedWriteOptions): WriteResult {
     const options = isValidDelimiter(given.delimiter) ? given : { ...given, delimiter: ',' };
     const losses = new LossLog();
-    const table = shapeTable(tree, losses);
+    const table = shapeTable(tree, losses, this.limits);
     const out = new OutputBuffer(this.limits.maxOutputBytes);
     const lineEnd = eol(options.lineEnding);
     if (options.bom) out.push(BOM);

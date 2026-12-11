@@ -102,6 +102,12 @@ describe('guardFormula', () => {
     ['@SUM(1)', "'@SUM(1)"],
     ['\t=1', "'\t=1"],
     ['\r=1', "'\r=1"],
+    [' =1+1', "' =1+1"],
+    ['\n@x', "'\n@x"],
+    ['\u{ff1d}1+1', "'\u{ff1d}1+1"],
+    ['\u{ff0b}1', "'\u{ff0b}1"],
+    ['\u{ff0d}1', "'\u{ff0d}1"],
+    ['  \u{ff20}SUM(1)', "'  \u{ff20}SUM(1)"],
   ])('neutralises %j', (text, guarded) => {
     expect(guardFormula(text)).toBe(guarded);
   });
@@ -109,6 +115,5 @@ describe('guardFormula', () => {
   it('leaves other texts alone', () => {
     expect(guardFormula('Prix TTC')).toBeUndefined();
     expect(guardFormula('')).toBeUndefined();
-    expect(guardFormula(' =1')).toBeUndefined();
   });
 });

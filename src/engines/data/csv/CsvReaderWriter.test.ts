@@ -244,3 +244,37 @@ describe('CsvWriter', () => {
     expect(new CsvWriter().write(tree, WRITE).text).toBe(csv);
   });
 });
+
+describe('CSV writing, review fixes', () => {
+  it('refuses a sparse table past the cell limit before building it (spec E5)', () => {
+    const items = Array.from({ length: 9_000 }, (_, index) => `{"k${String(index)}":1}`);
+    const start = performance.now();
+    expect(failure(() => fromJson(`[${items.join(',')}]`)).code).toBe('too-many-cells');
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  it('refuses more columns than the limit, and wide arrays of arrays', () => {
+    const writer = new CsvWriter({ ...DATA_LIMITS, maxColumns: 3, maxCells: 10 });
+    const { tree } = new JsonDataReader().read('[{"a":1,"b":2,"c":3,"d":4}]');
+    expect(failure(() => writer.write(tree, WRITE)).details).toEqual({ limit: 3 });
+    const rows = new JsonDataReader().read('[[1,2],[1,2],[1,2],[1,2],[1,2,3]]').tree;
+    expect(failure(() => writer.write(rows, WRITE)).code).toBe('too-many-cells');
+  });
+
+  it('keeps both values when a flattened key meets a dotted key', () => {
+    const result = fromJson('[{"a.b":1,"a":{"b":2}}]');
+    expect(result.text).toBe('a.b,a.b_2\n1,2\n');
+    expect(result.losses).toContainEqual({
+      kind: 'duplicate-key',
+      count: 1,
+      where: ['a.b_2'],
+      items: ['a.b'],
+    });
+  });
+
+  it('refuses a table with no column (spec E8)', () => {
+    expect(failure(() => fromJson('{}')).code).toBe('not-tabular');
+    expect(failure(() => fromJson('[{},{}]')).code).toBe('not-tabular');
+    expect(failure(() => fromJson('[[],[]]')).code).toBe('not-tabular');
+  });
+});
