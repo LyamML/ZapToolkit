@@ -358,3 +358,49 @@ describe('YAML helpers', () => {
     expect(jsonNumberText('-0')).toBe('-0');
   });
 });
+
+describe('YAML, review fixes', () => {
+  const writeResult = (text: string) =>
+    new YamlWriter().write(json(text), DEFAULT_WRITE_OPTIONS.yaml);
+
+  it('refuses an alias bomb built of empty containers (spec E6)', () => {
+    const source =
+      `a: &a [${Array<string>(60_000).fill('[]').join(',')}]\n` +
+      `b: [${Array<string>(99).fill('*a').join(',')}]\n`;
+    const start = performance.now();
+    expect(failure(() => read(source)).code).toBe('alias-limit');
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
+
+  it('still reads a large list of empty containers written out', () => {
+    const source = `[${Array<string>(100_000).fill('{}').join(',')}]`;
+    expect(read(source).tree.kind).toBe('array');
+  });
+
+  it('writes texts full of line breaks in linear time', () => {
+    const text = JSON.stringify(`a${'\n'.repeat(320_000)}b`);
+    const start = performance.now();
+    write(`{"t":${text}}`);
+    write(`{"t":${JSON.stringify('\n'.repeat(320_000))}}`);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  it('writes keys past 1 024 characters as explicit keys the reader reads back', () => {
+    const long = 'k'.repeat(1_500);
+    const text = write(`{"${long}":{"x":1},"${long}b":[1],"s":2}`);
+    expect(text).toContain(`? ${long}\n`);
+    expect(printJson(read(text).tree)).toBe(`{"${long}":{"x":1},"${long}b":[1],"s":2}`);
+  });
+
+  it('keeps -0 as -0', () => {
+    expect(toJson('a: -0\nb: +0\nc: -00\n')).toBe('{"a":-0,"b":0,"c":-0}');
+  });
+
+  it('reports a number YAML would read as infinite', () => {
+    const result = writeResult('{"a":1e400,"b":[-1e999],"c":1e308}');
+    expect(result.text).toBe('a: 1e400\nb:\n  - -1e999\nc: 1e308\n');
+    expect(result.losses).toEqual([
+      { kind: 'number-too-large', count: 2, items: ['1e400', '-1e999'] },
+    ]);
+  });
+});

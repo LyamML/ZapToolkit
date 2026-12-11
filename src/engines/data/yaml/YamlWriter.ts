@@ -4,6 +4,7 @@ import { isHidden } from '../../codegen/LiteralEscaper';
 import { DATA_LIMITS, type DataLimits } from '../DataLimits';
 import { eol, type YamlWriteOptions } from '../DataOptions';
 import type { FormatWriter, WriteResult } from '../FormatWriter';
+import { LossLog } from '../model/Loss';
 import { utf16Escape, type ValueNode } from '../model/ValueTree';
 import { OutputBuffer } from '../text/OutputBuffer';
 
@@ -12,6 +13,9 @@ const PLAIN = /^[\p{L}_][\p{L}\p{N}_ .\-/()@:]*$/u;
 
 /** Words some reader would take for a boolean or a null (YAML 1.1 included): quoted. */
 const RESERVED = new Set(['true', 'false', 'yes', 'no', 'on', 'off', 'y', 'n', 'null', '~']);
+
+/** The longest key YAML reads without `?` (YAML 1.2, § 7.4.2). */
+const MAX_IMPLICIT_KEY = 1024;
 
 /** Line width of « Retour à la ligne des longs textes ». */
 const FOLD_WIDTH = 80;
@@ -53,10 +57,17 @@ export function doubleQuoted(text: string): string {
   return `${out}"`;
 }
 
+/** The text without its final line breaks; a loop, as `/\n+$/` takes quadratic time. */
+function withoutTrailingBreaks(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 0x0a) end -= 1;
+  return text.slice(0, end);
+}
+
 /** Whether a text with line breaks can be a literal block (`|`): nothing YAML would change. */
 function isLiteralSafe(text: string): boolean {
   if (!text.includes('\n') || text.includes('\r')) return false;
-  const lines = text.replace(/\n+$/, '').split('\n');
+  const lines = withoutTrailingBreaks(text).split('\n');
   const first = lines[0] ?? '';
   if (first === '' || /^\s/.test(first)) return false;
   for (const line of lines) {
@@ -89,9 +100,10 @@ export class YamlWriter implements FormatWriter<YamlWriteOptions> {
   constructor(private readonly limits: DataLimits = DATA_LIMITS) {}
 
   write(tree: ValueNode, options: YamlWriteOptions): WriteResult {
-    const run = new YamlRun(options, new OutputBuffer(this.limits.maxOutputBytes));
+    const losses = new LossLog();
+    const run = new YamlRun(options, new OutputBuffer(this.limits.maxOutputBytes), losses);
     run.root(tree);
-    return { text: run.text(), losses: [] };
+    return { text: run.text(), losses: losses.list() };
   }
 }
 
@@ -102,6 +114,7 @@ class YamlRun {
   constructor(
     private readonly options: YamlWriteOptions,
     private readonly out: OutputBuffer,
+    private readonly losses: LossLog,
   ) {
     this.unit = ' '.repeat(options.indent);
     this.lineEnd = eol(options.lineEnding);
@@ -130,7 +143,14 @@ class YamlRun {
   /** A mapping whose first line starts with `lead` (`- ` in a list), the others with `indent`. */
   private mapping(node: JsonObject, lead: string, indent: string): void {
     this.entries(node).forEach((entry, index) => {
-      const head = `${index === 0 ? lead : indent}${key(entry.key)}:`;
+      const written = key(entry.key);
+      const start = index === 0 ? lead : indent;
+      let head = `${start}${written}:`;
+      if (written.length > MAX_IMPLICIT_KEY) {
+        // Past 1 024 characters a key must be explicit: `? key`, then `: value`.
+        this.line(`${start}? ${written}`);
+        head = `${indent}:`;
+      }
       const value = entry.value;
       const inner = indent + this.unit;
       if (isFilledObject(value)) {
@@ -169,11 +189,14 @@ class YamlRun {
         return;
       }
     }
+    if (node.kind === 'number' && !Number.isFinite(Number(node.raw))) {
+      this.losses.add('number-too-large', { item: node.raw });
+    }
     this.line(head + inline(node));
   }
 
   private literal(head: string, text: string, inner: string): void {
-    const body = text.replace(/\n+$/, '');
+    const body = withoutTrailingBreaks(text);
     const trailing = text.length - body.length;
     this.line(`${head}${trailing === 0 ? '|-' : trailing === 1 ? '|' : '|+'}`);
     for (const part of body.split('\n')) this.line(part === '' ? '' : inner + part);

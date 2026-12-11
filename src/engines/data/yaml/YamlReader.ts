@@ -71,6 +71,15 @@ export function jsonNumberText(source: string): string | undefined {
 }
 
 /**
+ * What a container and each of its items weigh against the output limit while the tree is
+ * built: an alias to a list of empty lists builds nodes, not text.
+ */
+const CONTAINER_WEIGHT = 16;
+const ITEM_WEIGHT = 8;
+/** Values an expansion of aliases may build, whatever they weigh. */
+const MAX_EXPANDED_NODES = 1_000_000;
+
+/**
  * Reads YAML into the common tree (spec § 2.4): several documents become one array, aliases
  * and merge keys are expanded (at most 100, never past the output limit), tags other than
  * the core ones are read as text, keys that are not text become text; each of these is
@@ -118,6 +127,8 @@ class YamlWalk {
   comments = 0;
   /** What the expanded tree would weigh, roughly, in bytes. */
   private weight = 0;
+  /** Values built while an alias is expanded. */
+  private expanded = 0;
   /** The nodes being expanded: an alias to one of them is a loop. */
   private readonly active = new Set<YamlNode>();
   private document_: Document.Parsed | undefined;
@@ -146,12 +157,14 @@ class YamlWalk {
       throw new DataError('too-deep', { limit: this.limits.maxDepth });
     }
     this.noteTag(node.tag, isMap(node) ? 'map' : 'seq');
+    this.grow(CONTAINER_WEIGHT);
     if (isMap(node)) return this.map(node, depth + 1);
     if (isSeq(node)) {
       return arrayValue(
-        node.items.map((item) =>
-          item === null ? nullValue() : this.node(item as YamlNode, depth + 1),
-        ),
+        node.items.map((item) => {
+          this.grow(ITEM_WEIGHT);
+          return item === null ? nullValue() : this.node(item as YamlNode, depth + 1);
+        }),
       );
     }
     return nullValue();
@@ -190,7 +203,11 @@ class YamlWalk {
     const { value } = node;
     if (value === null) return nullValue();
     if (typeof value === 'boolean') return booleanValue(value);
-    if (typeof value === 'bigint') return numberValue(value.toString());
+    if (typeof value === 'bigint') {
+      // A decimal keeps its sign: `-0` stays `-0`.
+      const decimal = /^[-+]?\d+$/.test(source.trim()) ? jsonNumberText(source.trim()) : undefined;
+      return numberValue(decimal ?? value.toString());
+    }
     if (typeof value === 'number') {
       const raw = Number.isFinite(value) ? jsonNumberText(source.trim()) : undefined;
       if (raw === undefined) {
@@ -279,7 +296,8 @@ class YamlWalk {
   /** Counts what the expansion builds: aliases cannot make a tree past the output limit. */
   private grow(bytes: number): void {
     this.weight += bytes;
-    if (this.weight > this.limits.maxOutputBytes) {
+    if (this.active.size > 0) this.expanded += 1;
+    if (this.weight > this.limits.maxOutputBytes || this.expanded > MAX_EXPANDED_NODES) {
       throw new DataError('alias-limit', { limit: this.limits.maxAliases });
     }
   }
