@@ -79,13 +79,29 @@ class XmlRun {
     return name;
   }
 
+  /** An attribute name not yet used on its element: `a_b`, then `a_b_2` (reported). */
+  private uniqueName(name: string, used: Set<string>): string {
+    let unique = name;
+    for (let suffix = 2; used.has(unique); suffix += 1) unique = `${name}_${String(suffix)}`;
+    if (unique !== name) this.losses.add('duplicate-key', { item: name, where: unique });
+    used.add(unique);
+    return unique;
+  }
+
   element(key: string, node: ValueNode, depth: number, path: readonly PathStep[]): void {
     const name = this.name(key);
     const indent = this.unit.repeat(depth);
+    if (isEmptyValue(node)) {
+      const where = pathText(path);
+      this.losses.add('xml-empty-value', where === '' ? {} : { where });
+    }
     if (node.kind === 'array') {
       if (node.items.length === 0) {
         this.line(indent, `<${name}/>`);
         return;
+      }
+      if (typeof path[path.length - 1] === 'number') {
+        this.losses.add('xml-array-item', { where: pathText(path) });
       }
       this.line(indent, `<${name}>`);
       node.items.forEach((item, index) => {
@@ -105,6 +121,7 @@ class XmlRun {
       return;
     }
     const attributes: string[] = [];
+    const attributeNames = new Set<string>();
     const children: JsonMember[] = [];
     let text: string | undefined;
     for (const entry of node.entries) {
@@ -112,7 +129,8 @@ class XmlRun {
       const isPlain = entry.value.kind !== 'object' && entry.value.kind !== 'array';
       if (entry.key.startsWith('@') && entry.key.length > 1 && isPlain) {
         const value = escape(plain ?? '', ATTRIBUTE_ESCAPES, [...path, entry.key]);
-        attributes.push(` ${this.name(entry.key.slice(1))}="${value}"`);
+        const attribute = this.uniqueName(this.name(entry.key.slice(1)), attributeNames);
+        attributes.push(` ${attribute}="${value}"`);
       } else if (entry.key === '#text' && isPlain) {
         text = plain;
       } else {
@@ -137,6 +155,22 @@ class XmlRun {
       }
     }
     this.line(indent, `</${name}>`);
+  }
+}
+
+/** A value XML writes as an empty element, like all the others of its kind. */
+function isEmptyValue(node: ValueNode): boolean {
+  switch (node.kind) {
+    case 'null':
+      return true;
+    case 'string':
+      return node.value === '';
+    case 'array':
+      return node.items.length === 0;
+    case 'object':
+      return node.entries.length === 0;
+    default:
+      return false;
   }
 }
 

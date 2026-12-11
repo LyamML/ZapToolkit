@@ -22,7 +22,9 @@ export function scanXml(
   limits: Pick<DataLimits, 'maxDepth' | 'maxElements'>,
 ): XmlScan {
   const doctype = findDoctype(source);
-  const text = doctype === undefined ? source : blank(source, doctype.start, doctype.end);
+  const text = withoutLateDeclaration(
+    doctype === undefined ? source : blank(source, doctype.start, doctype.end),
+  );
   let depth = 0;
   let elements = 0;
   let index = text.indexOf('<');
@@ -60,9 +62,38 @@ export function scanXml(
       }
       index = end + 1;
     }
-    index = text.indexOf('<', index);
+    const next = text.indexOf('<', index);
+    if (depth === 0 && elements > 0)
+      refuseTextAfterRoot(text, index, next === -1 ? text.length : next);
+    index = next;
   }
   return { text, doctype: doctype !== undefined, elements };
+}
+
+/** Text after the root element: the validator lets `<a/>junk` through. */
+function refuseTextAfterRoot(text: string, from: number, to: number): void {
+  for (let at = from; at < to; at += 1) {
+    if (!XML_SPACE.has(text.charAt(at))) {
+      throw new DataError('invalid-source', {
+        reason: 'xml-structure',
+        position: new LineIndex(text).at(at),
+      });
+    }
+  }
+}
+
+const XML_SPACE = new Set([' ', '\t', '\n', '\r']);
+
+/**
+ * A declaration after blank lines, blanked out: the validator wants it at the very start,
+ * and it says nothing Zap needs (the text is already decoded).
+ */
+function withoutLateDeclaration(text: string): string {
+  let start = 0;
+  while (start < text.length && XML_SPACE.has(text.charAt(start))) start += 1;
+  if (start === 0 || !text.startsWith('<?xml', start)) return text;
+  const end = text.indexOf('?>', start);
+  return end === -1 ? text : blank(text, start, end + 2);
 }
 
 /** The index after `marker`, searched from `from`; the end of the text if it is missing. */

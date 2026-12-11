@@ -99,6 +99,41 @@ export class XmlReader implements FormatReader<XmlReadOptions> {
   }
 }
 
+/** A piece of the text of an element. */
+interface TextPart {
+  readonly text: string;
+  readonly cdata: boolean;
+}
+
+const XML_SPACES = ' \t\n\r';
+
+function isXmlSpace(text: string): boolean {
+  for (const char of text) if (!XML_SPACES.includes(char)) return false;
+  return true;
+}
+
+/** The run joined, its spaces trimmed at both ends, but never those of a CDATA section. */
+function trimRun(run: readonly TextPart[]): string {
+  const text = run.map((part) => part.text).join('');
+  const edge = (parts: readonly TextPart[]): number => {
+    let length = 0;
+    for (const part of parts) {
+      if (part.cdata) break;
+      length += part.text.length;
+    }
+    return length;
+  };
+  const lead = edge(run);
+  const trail = edge([...run].reverse());
+  let start = 0;
+  while (start < lead && XML_SPACES.includes(text.charAt(start))) start += 1;
+  let end = text.length;
+  while (end > start && end > text.length - trail && XML_SPACES.includes(text.charAt(end - 1))) {
+    end -= 1;
+  }
+  return text.slice(start, end);
+}
+
 /** The tag of an ordered node: its one key that is not `:@`. */
 function tagOf(node: OrderedNode): string {
   return Object.keys(node).find((key) => key !== ':@') ?? '';
@@ -147,17 +182,19 @@ class XmlWalk {
       entries.push(member(`@${nameOf(key)}`, this.value(this.decode(String(attributes[key])))));
     }
     const groups = new Map<string, ValueNode[]>();
-    const texts: { text: string; cdata: boolean }[] = [];
+    // Text runs: what lies between two child elements, comments and instructions left out.
+    const runs: TextPart[][] = [[]];
+    const texts = (): TextPart[] => runs[runs.length - 1] ?? [];
     for (const child of children) {
       const childTag = tagOf(child);
       if (childTag === '#text') {
-        texts.push({ text: this.decode(String(child['#text'])), cdata: false });
+        texts().push({ text: this.decode(String(child['#text'])), cdata: false });
       } else if (childTag === '#cdata') {
         const parts = (child['#cdata'] ?? []) as OrderedNode[];
         const text = parts
           .map((part) => (typeof part['#text'] === 'string' ? part['#text'] : ''))
           .join('');
-        texts.push({ text, cdata: true });
+        texts().push({ text, cdata: true });
       } else if (childTag === '#comment') {
         this.comments += 1;
       } else if (childTag.startsWith('?')) {
@@ -167,9 +204,10 @@ class XmlWalk {
         const values = groups.get(name) ?? [];
         values.push(this.element(child, childTag, [...path, name]));
         groups.set(name, values);
+        runs.push([]);
       }
     }
-    const text = this.joinTexts(texts, groups.size > 0);
+    const text = this.joinTexts(runs, groups.size > 0);
     if (entries.length === 0 && groups.size === 0) {
       return text === '' ? nullValue() : this.value(text);
     }
@@ -185,17 +223,21 @@ class XmlWalk {
   }
 
   /**
-   * The text of an element. Spaces between child elements are layout and dropped; other
-   * texts are trimmed unless « Garder les espaces »; CDATA is kept as it is.
+   * The text of an element: the pieces of each run (text and CDATA) joined as they are,
+   * spaces trimmed only at the ends of the run and never inside a CDATA section, unless
+   * « Garder les espaces ». Runs of spaces between child elements are layout and dropped;
+   * the runs left (mixed content, reported) are joined with a space.
    */
-  private joinTexts(
-    texts: readonly { text: string; cdata: boolean }[],
-    hasChildren: boolean,
-  ): string {
-    const kept = texts
-      .filter((part) => part.cdata || !hasChildren || part.text.trim() !== '')
-      .map((part) => (part.cdata || this.options.keepWhitespace ? part.text : part.text.trim()))
-      .filter((text) => text !== '');
+  private joinTexts(runs: readonly (readonly TextPart[])[], hasChildren: boolean): string {
+    const kept: string[] = [];
+    for (const run of runs) {
+      const layout = run.every((part) => !part.cdata && isXmlSpace(part.text));
+      if (run.length === 0 || (hasChildren && layout)) continue;
+      const text = this.options.keepWhitespace
+        ? run.map((part) => part.text).join('')
+        : trimRun(run);
+      if (text !== '') kept.push(text);
+    }
     return kept.join(this.options.keepWhitespace ? '' : ' ');
   }
 

@@ -313,3 +313,68 @@ describe('XML helpers', () => {
     );
   });
 });
+
+describe('XML, review fixes', () => {
+  const writeResult = (text: string) =>
+    new XmlWriter().write(json(text), {
+      ...DEFAULT_WRITE_OPTIONS.xml,
+      declaration: false,
+      indent: 'minify',
+    });
+
+  it('joins text and CDATA without adding spaces, trimming only the ends', () => {
+    expect(toJson('<a>x<![CDATA[ y ]]>z</a>')).toBe('{"a":"x y z"}');
+    expect(toJson('<a><![CDATA[a]]]]><![CDATA[>b]]></a>')).toBe('{"a":"a]]>b"}');
+    expect(toJson('<a>x<!-- c -->y<?pi?>z</a>')).toBe('{"a":"xyz"}');
+    expect(toJson('<a>  x  <![CDATA[ y ]]></a>')).toBe('{"a":"x   y "}');
+    expect(toJson('<a>\n  <b>1</b>\n  t<![CDATA[u]]>\n</a>')).toBe('{"a":{"b":"1","#text":"tu"}}');
+  });
+
+  it('reads a declaration after blank lines', () => {
+    expect(toJson('\n\n  <?xml version="1.0"?>\n<a>1</a>')).toBe('{"a":"1"}');
+  });
+
+  it('refuses text after the root element, with its place', () => {
+    expect(failure(() => read('<a/>\njunk')).details).toEqual({
+      reason: 'xml-structure',
+      position: { line: 2, column: 1 },
+    });
+    expect(toJson('<a/>\n  <!-- end -->\n')).toBe('{"a":null}');
+  });
+
+  it('writes only the name characters of XML 1.0', () => {
+    expect(xmlName('m²')).toBe('m_');
+    expect(xmlName('µs')).toBe('_s');
+    expect(xmlName('ªb')).toBe('_b');
+    expect(xmlName('a\u{200d}b')).toBe('a_b');
+    expect(xmlName('été-1.x·y')).toBe('été-1.x·y');
+    expect(xmlName('\u{2070}a')).toBe('\u{2070}a');
+    expect(writeResult('{"r":{"m²":1}}').losses).toEqual([
+      { kind: 'xml-name-sanitized', count: 1, items: ['m²'], where: ['m_'] },
+    ]);
+  });
+
+  it('never writes the same attribute twice', () => {
+    const result = writeResult('{"r":{"@a b":1,"@a_b":2,"@a?b":3}}');
+    expect(result.text).toBe('<r a_b="1" a_b_2="2" a_b_3="3"/>');
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the validator the reader uses
+    expect(XMLValidator.validate(result.text)).toBe(true);
+    expect(result.losses).toContainEqual({
+      kind: 'duplicate-key',
+      count: 2,
+      items: ['a_b'],
+      where: ['a_b_2', 'a_b_3'],
+    });
+  });
+
+  it('reports nested lists and empty values', () => {
+    const result = writeResult('{"r":{"m":[[1,2]],"e":[],"o":{},"n":null,"s":"","z":0}}');
+    expect(result.text).toBe(
+      '<r><m><item>1</item><item>2</item></m><e/><o/><n/><s></s><z>0</z></r>',
+    );
+    expect(result.losses).toEqual([
+      { kind: 'xml-array-item', count: 1, where: ['r.m[0]'] },
+      { kind: 'xml-empty-value', count: 4, where: ['r.e', 'r.o', 'r.n', 'r.s'] },
+    ]);
+  });
+});
