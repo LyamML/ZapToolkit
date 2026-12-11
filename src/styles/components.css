@@ -296,8 +296,13 @@ input[type='file']:focus-visible + .button,
   }
 
   /* The longest names (French) fit whole at 375 px: Syne is wide. */
+  /* A name too long for the line goes on a second one rather than being cut. */
   .tool-band h1 {
     font-size: clamp(16px, 4.4vw, 22px);
+    line-height: 1.15;
+    overflow-wrap: break-word;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .tool-band p {
