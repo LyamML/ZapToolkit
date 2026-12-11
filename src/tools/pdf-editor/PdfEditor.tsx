@@ -164,9 +164,19 @@ function toolLabel(t: EditorMessages, tool: EditorToolName, annotate: AnnotateSe
   return `${t.annotate}, ${names[annotate.tool]}`;
 }
 
-/** Gives the focus to an element once React has drawn it. */
+/**
+ * Gives the focus to an element once React has drawn it, unless something else took the
+ * focus in between (Ctrl F pressed right after Escape keeps the search field).
+ */
 function focusSoon(find: () => HTMLElement | null): void {
-  window.setTimeout(() => find()?.focus(), 0);
+  const before = document.activeElement;
+  window.setTimeout(() => {
+    const now = document.activeElement;
+    if (now !== before && now !== null && now !== document.body) {
+      return;
+    }
+    find()?.focus();
+  }, 0);
 }
 
 export interface PdfEditorProps {
