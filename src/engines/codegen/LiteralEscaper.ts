@@ -39,8 +39,11 @@ const BLANK_RANGES: readonly (readonly [number, number])[] = [
   [0xe0100, 0xe01ef],
 ];
 
-/** Everything but the hidden characters stays as it is, the plain space included. */
-function isHidden(char: string): boolean {
+/**
+ * Whether one character (a code point) is hidden: everything but the hidden characters stays
+ * as it is, the plain space included. Shared with the data formats writers.
+ */
+export function isHidden(char: string): boolean {
   if (char === ' ') return false;
   const code = char.codePointAt(0) ?? 0;
   return HIDDEN.test(char) || BLANK_RANGES.some(([start, end]) => code >= start && code <= end);

@@ -16,6 +16,7 @@ import './styles/qr-codes.css';
 import './styles/image-optimizer.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';
+import './styles/data-formats.css';
 import './styles/pdf-editor.css';
 import './styles/pdf-redact.css';
 

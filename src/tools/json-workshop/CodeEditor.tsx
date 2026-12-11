@@ -13,7 +13,8 @@ import {
   type HighlightToken,
   type TokenKind,
 } from '../../engines/json/JsonHighlighter';
-import { LineIndex } from '../../engines/json/LineIndex';
+import { LineIndex, countLines } from '../../engines/json/LineIndex';
+import { LargeTextView } from './LargeTextView';
 import type { EditorControl } from './workshop';
 
 /**
@@ -107,8 +108,8 @@ export function CodeEditor({
   const lines = useMemo(() => (large ? [] : highlight(shown)), [shown, large, highlight]);
   // The document's count comes from the worker: nothing is counted here while typing (U3).
   const ownCount = useMemo(
-    () => (large && lineCount === undefined ? new LineIndex(value).lineCount : 0),
-    [value, large, lineCount],
+    () => (large && lineCount === undefined && onChange !== undefined ? countLines(value) : 0),
+    [value, large, lineCount, onChange],
   );
   const count = lineCount ?? ownCount;
   const gutter = useMemo(
@@ -151,7 +152,9 @@ export function CodeEditor({
         if (element === null || page?.execCommand === undefined) return false;
         element.focus({ preventScroll: true });
         element.select();
-        const done = page.execCommand('insertText', false, text);
+        if (text === '' && element.value === '') return true;
+        const done =
+          text === '' ? page.execCommand('delete') : page.execCommand('insertText', false, text);
         /* eslint-enable @typescript-eslint/no-deprecated */
         return done && element.value === text;
       },
@@ -202,6 +205,10 @@ export function CodeEditor({
       rows={large ? count : undefined}
     />
   );
+
+  if (large && onChange === undefined) {
+    return <LargeTextView value={value} label={label} describedBy={describedBy} />;
+  }
 
   if (large) {
     return (

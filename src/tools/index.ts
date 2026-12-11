@@ -1,4 +1,5 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
+import { dataFormats } from './data-formats/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
 import { pdfEditor } from './pdf-editor/definition';
@@ -16,4 +17,5 @@ export const toolRegistry = new ToolRegistry([
   imageOptimizer,
   jsonWorkshop,
   typeConverter,
+  dataFormats,
 ]);

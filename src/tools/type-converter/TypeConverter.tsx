@@ -30,6 +30,7 @@ import { useStore } from '../../ui/store';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
+import { useModalDialog } from '../../ui/useModalDialog';
 import { useNarrow } from '../../ui/useNarrow';
 import { CodeEditor } from '../json-workshop/CodeEditor';
 import { WorkshopMessages } from '../json-workshop/messages';
@@ -224,7 +225,6 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
   const statusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const optionsButton = useRef<HTMLButtonElement>(null);
-  const drawerClose = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const baseId = useId();
   const drawerId = `${baseId}-drawer`;
@@ -319,20 +319,10 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
-    optionsButton.current?.focus();
   }, []);
   const drawerShown = narrow && drawerOpen;
 
-  useEffect(() => {
-    if (drawerShown) drawerClose.current?.focus();
-  }, [drawerShown]);
-
-  function onDrawerKey(event: KeyboardEvent<HTMLElement>): void {
-    if (event.key === 'Escape' && drawerShown) {
-      event.preventDefault();
-      closeDrawer();
-    }
-  }
+  const drawerDialog = useModalDialog({ open: drawerShown, onClose: closeDrawer });
 
   function onFileTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
     const last = files.length - 1;
@@ -684,19 +674,17 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
           {narrow ? (
             <>
               {stage}
-              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape from the controls inside */}
-              <section
+              <dialog
+                ref={drawerDialog}
+
                 id={drawerId}
                 className="json-drawer"
                 aria-labelledby={drawerTitle}
-                onKeyDown={onDrawerKey}
-                hidden={!drawerShown}
               >
                 <span className="json-drawer-handle" aria-hidden="true" />
                 <div className="json-drawer-head">
                   <h2 id={drawerTitle}>{t.options}</h2>
                   <button
-                    ref={drawerClose}
                     type="button"
                     className="icon-button"
                     aria-label={t.close}
@@ -706,7 +694,7 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
                   </button>
                 </div>
                 <div className="json-drawer-body">{side}</div>
-              </section>
+              </dialog>
             </>
           ) : (
             <div className="json-work">

@@ -431,6 +431,12 @@
   font-size: 14px;
 }
 
+/* A note, not a fault: neutral, read out politely. */
+.json-banner.is-note {
+  border-left-color: var(--zap-ink);
+  background: var(--zap-surface);
+}
+
 .json-banner-text {
   display: flex;
   flex: 1;
@@ -1053,7 +1059,7 @@
   margin-bottom: 0.5rem;
 }
 
-.json-drawer[hidden] {
+.json-drawer:not([open]) {
   display: none;
 }
 
@@ -1138,10 +1144,15 @@
 
   .json-drawer {
     position: fixed;
-    right: 0;
-    bottom: calc(68px + var(--zap-mobile-nav));
-    left: 0;
+    inset: auto 0 calc(68px + var(--zap-mobile-nav));
     z-index: 12;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--zap-ink);
     display: flex;
     flex-direction: column;
     /* Less the site's bottom bar under it, so the drawer rises no higher (D-062 § 5). */
@@ -1150,6 +1161,10 @@
     border-radius: 22px 22px 0 0;
     background: var(--zap-surface);
     box-shadow: 0 -10px 30px rgb(28 26 20 / 16%);
+  }
+
+  .json-drawer::backdrop {
+    background: transparent;
   }
 
   .json-drawer-handle {
@@ -1218,6 +1233,7 @@
   /* 44 px to touch (WCAG 2.5.8, mock-up's mobile screen). */
   .json-seg label,
   .json-tool .btn-small,
+  .json-help .btn-small,
   .json-check,
   .json-hint button,
   .json-text-button,
@@ -1235,4 +1251,32 @@
 .json-other-languages {
   align-self: flex-start;
   text-decoration: none;
+}
+
+/* A long result is read in a window: only the lines in view are in the page. */
+.json-code.is-view:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.json-code.is-view .json-code-inner {
+  display: block;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+}
+
+.json-code-window {
+  position: absolute;
+  left: 0;
+  display: grid;
+  grid-template-columns: 48px max-content;
+  min-width: 100%;
+}
+
+.json-code-text {
+  margin: 0;
+  padding: 0 14px 0 10px;
+  color: var(--zap-ink);
+  font: inherit;
 }

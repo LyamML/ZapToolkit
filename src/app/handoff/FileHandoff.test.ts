@@ -32,7 +32,15 @@ describe('toolPathFor', () => {
   });
 
   it('has no tool yet for other files', () => {
-    expect(toolPathFor([file('data.csv', 'text/csv')])).toBeUndefined();
+    expect(toolPathFor([file('notes.docx')])).toBeUndefined();
+  });
+
+  it('sends data files to the data formats tool (D-065 § 6)', () => {
+    expect(toolPathFor([file('a.CSV'), file('b.yml'), file('c.toml'), file('d.xml')])).toBe(
+      '/data/convert',
+    );
+    expect(toolPathFor([file('a.tsv', 'text/tab-separated-values')])).toBe('/data/convert');
+    expect(toolPathFor([file('a.csv'), file('b.json')])).toBeUndefined();
   });
 
   it('sends JSON files to the JSON workshop (D-053 § 6)', () => {

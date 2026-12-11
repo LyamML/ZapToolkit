@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { fileHandoff } from '../../app/handoff/FileHandoff';
+import { workshopHandoff } from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolPageProps } from '../../app/registry/ToolRegistry';
 import { JsonWorkerClient, JsonWorkerError } from '../../workers/JsonWorkerClient';
@@ -26,8 +27,10 @@ export default function JsonWorkshopPage({ alias }: ToolPageProps): React.JSX.El
   const [wiring] = useState(() => {
     const preset = presetFor(alias.preset);
     const worker = typeof Worker === 'function' ? JsonWorkerClient.forBrowser() : NO_WORKER;
+    // A JSON handed over by the data formats tool ("Open in the JSON workshop") comes first.
+    const handed = workshopHandoff.peek();
     const session = new JsonWorkshopSession(worker, {
-      text: exampleText(preset.example, locale),
+      text: handed ?? exampleText(preset.example, locale),
       tab: preset.tab,
       schemaText: EXAMPLE_SCHEMA,
       words: texts[locale].sampleWords,
@@ -42,6 +45,7 @@ export default function JsonWorkshopPage({ alias }: ToolPageProps): React.JSX.El
   });
 
   useEffect(() => {
+    workshopHandoff.take();
     void openJsonFiles(wiring.dropped, wiring.session);
   }, [wiring]);
 

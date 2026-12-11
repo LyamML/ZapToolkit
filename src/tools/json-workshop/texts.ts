@@ -50,7 +50,7 @@ export const texts = defineMessages({
       unescape: 'Unescape',
       escapeHint: '{"a": 1} ⇄ "{\\"a\\": 1}"',
     },
-    display: { title: 'Display', wrap: 'Wrap lines' },
+    display: { title: 'Display', wrap: 'Wrap lines', otherFormats: 'Other formats' },
     error: {
       goTo: 'Go to the error',
       repair: 'Repair',
@@ -206,7 +206,7 @@ export const texts = defineMessages({
       unescape: 'Déséchapper',
       escapeHint: '{"a": 1} ⇄ "{\\"a\\": 1}"',
     },
-    display: { title: 'Affichage', wrap: 'Retour à la ligne' },
+    display: { title: 'Affichage', wrap: 'Retour à la ligne', otherFormats: 'Autres formats' },
     error: {
       goTo: 'Aller à l’erreur',
       repair: 'Réparer',

@@ -20,6 +20,7 @@ import { useStore } from '../../ui/store';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
+import { useModalDialog } from '../../ui/useModalDialog';
 import { useNarrow } from '../../ui/useNarrow';
 import { JSON_WORKSHOP_ID } from './definition';
 import { exampleText } from './examples';
@@ -66,7 +67,6 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
   const statusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
-  const drawerClose = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<TabId, HTMLButtonElement>());
   const baseId = useId();
   const drawerId = `${baseId}-drawer`;
@@ -149,7 +149,6 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
-    settingsButton.current?.focus();
   }, []);
 
   // The table has a panel once there is a table to describe.
@@ -164,17 +163,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
   // On a wide screen, or on a view without settings, there is no drawer to show.
   const drawerShown = narrow && hasSide && drawerOpen;
 
-  useEffect(() => {
-    if (drawerShown) drawerClose.current?.focus();
-  }, [drawerShown]);
-
-  /** Escape pressed on any control of the drawer closes it. */
-  function onDrawerKey(event: KeyboardEvent<HTMLElement>): void {
-    if (event.key === 'Escape' && drawerShown) {
-      event.preventDefault();
-      closeDrawer();
-    }
-  }
+  const drawerDialog = useModalDialog({ open: drawerShown, onClose: closeDrawer });
 
   /**
    * Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere in the tool undo and redo the document (U2);
@@ -203,7 +192,15 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
   /** "View in the text" (A13): the Text tab, with the value selected once it is on screen. */
   function showInText(offset: number, length: number): void {
     session.setTab('text');
-    if (state.valid?.text === state.text) {
+    if (state.valid?.text !== state.text) return;
+    if (drawerShown) {
+      // The open drawer makes the page inert, and gives the focus back to its button when it
+      // closes: the value is selected once both are done.
+      closeDrawer();
+      setTimeout(() => {
+        editor.select(offset, length);
+      }, 0);
+    } else {
       editor.select(offset, length);
     }
   }
@@ -214,19 +211,17 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
         <>
           {stage}
           {side !== undefined && (
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape from the controls inside
-            <section
+            <dialog
+              ref={drawerDialog}
+
               id={drawerId}
               className="json-drawer"
               aria-labelledby={drawerTitle}
-              onKeyDown={onDrawerKey}
-              hidden={!drawerShown}
             >
               <span className="json-drawer-handle" aria-hidden="true" />
               <div className="json-drawer-head">
                 <h2 id={drawerTitle}>{t.settings}</h2>
                 <button
-                  ref={drawerClose}
                   type="button"
                   className="icon-button"
                   aria-label={t.close}
@@ -236,7 +231,7 @@ export function JsonWorkshop({ alias, session }: JsonWorkshopProps): React.JSX.E
                 </button>
               </div>
               <div className="json-drawer-body">{side}</div>
-            </section>
+            </dialog>
           )}
         </>
       );

@@ -513,13 +513,10 @@ describe('App', () => {
     const user = userEvent.setup({ applyAccept: false });
     const { history } = renderApp();
 
-    await user.upload(
-      screen.getByTestId('hero-file-input'),
-      new File(['x'], 'data.csv', { type: 'text/csv' }),
-    );
+    await user.upload(screen.getByTestId('hero-file-input'), new File(['x'], 'notes.docx'));
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'For now, only PDF files, images and JSON files open from here.',
+      'For now, only PDF files, images, JSON and data files open from here.',
     );
     expect(window.location.pathname).toBe('/');
     expect(history.files.list()).toEqual([]);

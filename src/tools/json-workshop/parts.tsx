@@ -205,7 +205,11 @@ export function Banner({
   readonly alert?: boolean;
 }): React.JSX.Element {
   return (
-    <div className="json-banner" role={alert ? 'alert' : undefined} id={id}>
+    <div
+      className={`json-banner${alert ? '' : ' is-note'}`}
+      role={alert ? 'alert' : 'status'}
+      id={id}
+    >
       {/* Two blocks: a screen reader reads the place, then the fault, not one run-on line. */}
       <div className="json-banner-text">
         {title !== undefined && (
