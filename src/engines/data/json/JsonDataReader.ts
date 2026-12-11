@@ -16,7 +16,8 @@ export class JsonDataReader implements FormatReader<NoOptions> {
 
   read(text: string): ReadResult {
     const losses = new LossLog();
-    const tree = readJsonValue(text, this.limits, losses);
+    // A byte order mark left by an editor: JSON forbids it, the text is the same without.
+    const tree = readJsonValue(text.replace(/^\u{feff}/u, ''), this.limits, losses);
     return { tree, losses: losses.list(), stats: {} };
   }
 }

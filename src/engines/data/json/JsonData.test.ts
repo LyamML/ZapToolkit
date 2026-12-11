@@ -20,6 +20,11 @@ const read = (text: string) => new JsonDataReader().read(text);
 const readLines = (text: string) => new JsonLinesReader().read(text);
 
 describe('JsonDataReader', () => {
+  it('reads a JSON that starts with a byte order mark', () => {
+    expect(printJson(read('\u{feff}{"a":1}').tree)).toBe('{"a":1}');
+    expect(failure(() => read('\u{feff}{"a":}')).details.position).toEqual({ line: 1, column: 6 });
+  });
+
   it('keeps numbers exactly as written', () => {
     expect(printJson(read('[1.0, 12345678901234567890, -0.5e10]').tree)).toBe(
       '[1.0,12345678901234567890,-0.5e10]',
