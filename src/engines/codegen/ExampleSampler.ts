@@ -1,4 +1,5 @@
 import { memberOf, type Sample } from './Sample';
+import { resolvePointer } from './SchemaPointer';
 
 export interface ExampleOptions {
   /** Only the required properties (default), or all of them. */
@@ -75,7 +76,7 @@ class Walk {
     this.budget -= 1;
     const ref = memberOf(schema, '$ref');
     if (ref?.kind === 'string') {
-      const target = ref.value.startsWith('#') ? resolve(this.root, ref.value) : undefined;
+      const target = ref.value.startsWith('#') ? resolvePointer(this.root, ref.value) : undefined;
       return target === undefined ? null : this.value(target, depth + 1);
     }
     const given = this.given(schema);
@@ -270,34 +271,6 @@ function firstOf(sample: Sample | undefined): Sample | undefined {
 
 function isPlainObject(value: Plain): value is Record<string, Plain> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** A JSON Pointer inside the schema (`#/$defs/tool`). */
-function resolve(root: Sample, pointer: string): Sample | undefined {
-  const parts = pointer
-    .replace(/^#\/?/, '')
-    .split('/')
-    .filter((part) => part !== '')
-    .map((part) => decoded(part).replace(/~1/g, '/').replace(/~0/g, '~'));
-  let node: Sample | undefined = root;
-  for (const part of parts) {
-    node =
-      node?.kind === 'array'
-        ? node.items[Number(part)]
-        : node === undefined
-          ? undefined
-          : memberOf(node, part);
-  }
-  return node;
-}
-
-/** `%ZZ` is not an escape: kept as written, so the pointer finds nothing. */
-function decoded(part: string): string {
-  try {
-    return decodeURIComponent(part);
-  } catch {
-    return part;
-  }
 }
 
 /** A sample turned into a value, objects without a prototype. */
