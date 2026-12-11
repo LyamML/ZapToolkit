@@ -9,8 +9,13 @@ export type DataTexts = (typeof texts)['en'];
 /** Losses shown by name before "and N more". */
 export const SHOWN_LOSSES = 3;
 
-/** Losses that are not a loss: what Zap did on purpose (shown without "Lost on the way"). */
-const INFORMATIVE: ReadonlySet<LossKind> = new Set(['type-guessed']);
+/** Losses that are not a loss: what Zap did on purpose (a note, not a loss). */
+const INFORMATIVE: ReadonlySet<LossKind> = new Set(['type-guessed', 'yaml-boolean-word']);
+
+/** The losses that are real ones, without the notes (the pill counts these). */
+export function realLosses(losses: readonly Loss[]): readonly Loss[] {
+  return losses.filter((loss) => !INFORMATIVE.has(loss.kind));
+}
 
 /** "a, b and c". */
 function listOf(items: readonly string[], and: string): string {
@@ -48,7 +53,7 @@ export function lossMessage(loss: Loss, t: DataTexts, detailed = false): string 
 
 /**
  * The line under the output (spec 2.7): at most three messages, then "and N more"; the
- * real losses start with "Lost on the way", what Zap did on purpose comes after.
+ * real losses start with "Lost on the way", what Zap did on purpose follows as a "Note".
  */
 export function lossLine(losses: readonly Loss[], t: DataTexts): string {
   const lost = losses.filter((loss) => !INFORMATIVE.has(loss.kind));
@@ -61,7 +66,11 @@ export function lossLine(losses: readonly Loss[], t: DataTexts): string {
       `${t.losses.prefix}${shown.join(' ')}${more > 0 ? ` ${t.losses.others(more)}.` : ''}`,
     );
   }
-  for (const loss of informative) parts.push(lossMessage(loss, t));
+  if (informative.length > 0) {
+    parts.push(
+      `${t.losses.notePrefix}${informative.map((loss) => lossMessage(loss, t)).join(' ')}`,
+    );
+  }
   return parts.join(' ');
 }
 
@@ -102,6 +111,8 @@ export function failureText(
       return t.failures.lineTooLong;
     case 'alias-limit':
       return t.failures.aliasLimit;
+    case 'anchor-limit':
+      return t.failures.anchorLimit;
     case 'xml-entities':
       return t.failures.xmlEntities;
     case 'not-tabular':

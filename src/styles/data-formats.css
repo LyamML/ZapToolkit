@@ -189,3 +189,8 @@
     flex-wrap: wrap;
   }
 }
+
+/* A narrow pane (the site's bar open, a small laptop): the head wraps rather than clips. */
+.data-tool .json-pane-head {
+  flex-wrap: wrap;
+}

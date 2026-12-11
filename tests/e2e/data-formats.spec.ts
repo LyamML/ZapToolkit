@@ -216,3 +216,50 @@ test('on a phone, the settings are a drawer and nothing runs past the edge (mock
   expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
 });
+
+test('on a phone, the settings drawer is a modal window: Tab stays inside, the page behind is inert', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Phone layout only');
+  await page.goto('/data/convert');
+  await expect(page.getByRole('textbox', { name: /JSON/ }).last()).toHaveValue(/\[/);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  await expect(drawer).toBeVisible();
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let press = 0; press < 25; press += 1) {
+      await page.keyboard.press(key);
+      await expect(drawer.locator(':focus')).toHaveCount(1);
+    }
+  }
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+});
+
+test('Ctrl Z in the source brings back the text a file, an example or Clear replaced', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Keyboard undo');
+  await page.goto('/data/convert');
+  await source(page).click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('a,b');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('1,2');
+  await expect(source(page)).toHaveValue('a,b\n1,2');
+
+  await page.getByRole('button', { name: 'Clear' }).first().click();
+  await expect(source(page)).toHaveValue('');
+  await source(page).click();
+  await page.keyboard.press('Control+Z');
+  await expect(source(page)).toHaveValue('a,b\n1,2');
+
+  await page.getByText('How it works').click();
+  await page.getByRole('button', { name: 'Try with the example' }).click();
+  await expect(source(page)).not.toHaveValue('a,b\n1,2');
+  await source(page).click();
+  await page.keyboard.press('Control+Z');
+  await expect(source(page)).toHaveValue('a,b\n1,2');
+});

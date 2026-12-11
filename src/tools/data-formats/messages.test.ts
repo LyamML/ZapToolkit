@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Loss, LossKind } from '../../engines/data/model/Loss';
-import { failureText, firstRaggedLine, lossLine, lossMessage } from './messages';
+import { failureText, firstRaggedLine, lossLine, lossMessage, realLosses } from './messages';
 import { texts } from './texts';
 
 const KINDS: readonly LossKind[] = [
@@ -52,6 +52,20 @@ describe('data format messages', () => {
     const t = texts.en;
     expect(lossLine([loss('comments-dropped')], t).startsWith(t.losses.prefix)).toBe(true);
     expect(lossLine([loss('type-guessed')], t).startsWith(t.losses.prefix)).toBe(false);
+  });
+
+  it('tells a note from a loss: the YAML 1.2 words and guessed types are notes', () => {
+    const t = texts.en;
+    const line = lossLine(
+      [loss('comments-dropped'), loss('yaml-boolean-word', { items: ['yes'] })],
+      t,
+    );
+    expect(line.startsWith(t.losses.prefix)).toBe(true);
+    expect(line).toContain(t.losses.notePrefix);
+    const note = lossLine([loss('yaml-boolean-word', { items: ['yes'] })], t);
+    expect(note.startsWith(t.losses.notePrefix)).toBe(true);
+    expect(note).not.toContain(t.losses.prefix);
+    expect(realLosses([loss('type-guessed'), loss('comments-dropped')])).toHaveLength(1);
   });
 
   it('keeps three messages and counts the others', () => {

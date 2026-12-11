@@ -1,13 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type KeyboardEvent,
-} from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import { converterHandoff, workshopHandoff } from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
@@ -32,16 +23,23 @@ import { useStore } from '../../ui/store';
 import { ToolBand } from '../../ui/ToolBand';
 import { ToolHelp } from '../../ui/ToolHelp';
 import { useFileDrop } from '../../ui/useFileDrop';
+import { useModalDialog } from '../../ui/useModalDialog';
 import { useNarrow } from '../../ui/useNarrow';
 import { CodeEditor } from '../json-workshop/CodeEditor';
 import { Banner, Pane, PaneCopy, StatusLine } from '../json-workshop/parts';
 import { EditorControl } from '../json-workshop/workshop';
 import { presetOf, presetWrite } from './aliases';
 import { DATA_FORMATS_ID } from './definition';
-import { isUsable, swapPlan, type DataState, type DataFormatsSession } from './DataFormatsSession';
+import {
+  isSavable,
+  isUsable,
+  swapPlan,
+  type DataState,
+  type DataFormatsSession,
+} from './DataFormatsSession';
 import { highlighterOf } from './highlight';
 import { LossLine } from './LossLine';
-import { failureText, invalidSource, type DataTexts } from './messages';
+import { failureText, invalidSource, realLosses, type DataTexts } from './messages';
 import { openDataFiles } from './openFiles';
 import { OptionsPanel } from './OptionsPanel';
 import { SaveMenu, type MenuEntry } from './SaveMenu';
@@ -86,6 +84,8 @@ function statusOf(
   const { output, failure, from } = state;
   const fromName = from === undefined ? '' : formatInfo(from).name;
   if (state.text.trim() === '') return { left: t.status.empty, bad: false, right: undefined };
+  // A text refused for its size (E3) was not taken: the line must not describe it.
+  if (state.notice?.code === 'too-large') return { left: '', bad: false, right: undefined };
   if (failure?.code === 'invalid-source') {
     return { left: t.status.invalid(fromName), bad: true, right: t.status.stale };
   }
@@ -120,6 +120,9 @@ function describedBy(...ids: readonly string[]): string | undefined {
   return joined === '' ? undefined : joined;
 }
 
+/** Above this size the old text is not kept for Ctrl Z: putting it back in the field is slow. */
+const UNDOABLE_LIMIT = 512 * 1024;
+
 export interface DataFormatsProps {
   readonly alias: ToolAlias;
   readonly session: DataFormatsSession;
@@ -139,7 +142,6 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
   const statusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const optionsButton = useRef<HTMLButtonElement>(null);
-  const drawerClose = useRef<HTMLButtonElement>(null);
   const swapButton = useRef<HTMLButtonElement>(null);
   const baseId = useId();
   const drawerId = `${baseId}-drawer`;
@@ -205,34 +207,33 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
   const fromName = from === undefined ? undefined : formatInfo(from).name;
   const toInfo = formatInfo(to);
   const usable = isUsable(state);
+  const savable = isSavable(state);
+  // Last valid version (E2): Copy and Save keep working on it, under its own format.
+  const shownTo = output !== undefined && state.stale ? output.to : to;
+  const shownInfo = formatInfo(shownTo);
+  const shownName = shownInfo.name;
   const outdated = state.pending || state.stale || output?.from !== from || output?.to !== to;
   // The text shown is the text written, without the invisible BOM an Excel file starts with.
   const shown = useMemo(() => output?.text.replace(/^\u{feff}/u, '') ?? '', [output]);
   const hasBom = output?.text.startsWith('\u{feff}') ?? false;
-  const outputName = DataOutputName.for(state.fileName, locale === 'fr' ? 'donnees' : 'data', to);
+  const outputName = DataOutputName.for(
+    state.fileName,
+    locale === 'fr' ? 'donnees' : 'data',
+    shownTo,
+  );
 
   function save(withBom: boolean): void {
-    if (!usable) return;
+    if (!savable) return;
     const text = withBom || hasBom ? `\u{feff}${shown}` : shown;
-    saveFile(new TextEncoder().encode(text), outputName, `${toInfo.mimeType};charset=utf-8`);
+    saveFile(new TextEncoder().encode(text), outputName, `${shownInfo.mimeType};charset=utf-8`);
   }
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
-    optionsButton.current?.focus();
   }, []);
   const drawerShown = narrow && drawerOpen;
 
-  useEffect(() => {
-    if (drawerShown) drawerClose.current?.focus();
-  }, [drawerShown]);
-
-  function onDrawerKey(event: KeyboardEvent<HTMLElement>): void {
-    if (event.key === 'Escape' && drawerShown) {
-      event.preventDefault();
-      closeDrawer();
-    }
-  }
+  const drawerDialog = useModalDialog({ open: drawerShown, onClose: closeDrawer });
 
   const invalid = failure === undefined ? undefined : invalidSource(failure, t, locale);
   const failureLine =
@@ -242,6 +243,15 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
   const noticeLine = notice === undefined ? '' : failureText(notice, t, locale, fromName ?? '');
   const infoLine = failure?.code === 'unknown-format' ? t.notRecognised : '';
   const bar = statusOf(state, t);
+
+  // A file, an example or "Clear" replaces the source as one edit, so that Ctrl Z brings it back.
+  useEffect(
+    () =>
+      session.onReplace((text) => {
+        if (text.length <= UNDOABLE_LIMIT) editor.replace(text);
+      }),
+    [session, editor],
+  );
 
   // ⇄ (A2): the formats swapped, when the output is that of the text.
   const plan = swapPlan(state);
@@ -279,13 +289,13 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
   const saveEntries: MenuEntry[] = [
     {
       key: 'save',
-      label: t.saveAs(toInfo.extension),
+      label: t.saveAs(shownInfo.extension),
       hint: outputName,
       onSelect: () => {
         save(false);
       },
     },
-    ...(toInfo.delimited
+    ...(shownInfo.delimited
       ? [
           {
             key: 'bom',
@@ -301,7 +311,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
       key: 'copy',
       label: t.copyText,
       onSelect: () => {
-        if (usable) copy(shown);
+        if (savable) copy(shown);
       },
     },
   ];
@@ -353,7 +363,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
     </>
   );
 
-  const showLinks = usable && to === 'json';
+  const showLinks = savable && shownTo === 'json';
   const links = showLinks ? (
     <>
       <Link
@@ -384,8 +394,8 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
   const pill =
     !usable || output === undefined
       ? null
-      : output.losses.length > 0
-        ? { text: t.pill.losses(output.losses.length), warn: true }
+      : realLosses(output.losses).length > 0
+        ? { text: t.pill.losses(realLosses(output.losses).length), warn: true }
         : toInfo.delimited && output.rows !== undefined && output.columns !== undefined
           ? { text: t.pill.table(output.rows, output.columns), warn: false }
           : { text: t.pill.valid(toName), warn: false };
@@ -451,29 +461,28 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
         </Pane>
         <div className={`json-pane conv-output${outdated ? ' is-stale' : ''}`} aria-busy={outdated}>
           <div className="json-pane-head">
-            <span>{toName}</span>
+            <span>{shownName}</span>
             {state.stale && <small className="data-stale-tag">{t.lastValid}</small>}
             {pill !== null && (
               <p className={`data-pill${pill.warn ? ' is-warn' : ''}`}>{pill.text}</p>
             )}
-            {!narrow && links}
             {narrow && (
               <PaneCopy
-                label={t.copyOutput(toName)}
-                disabled={!usable}
+                label={t.copyOutput(shownName)}
+                disabled={!savable}
                 onClick={() => {
-                  if (usable) copy(shown);
+                  if (savable) copy(shown);
                 }}
               />
             )}
           </div>
           <CodeEditor
             value={shown}
-            label={t.outputLabel(toName)}
+            label={t.outputLabel(shownName)}
             wrap={narrow}
             highlight={highlightOutput}
           />
-          {narrow && links !== null && <div className="data-links">{links}</div>}
+          {links !== null && <div className="data-links">{links}</div>}
           {output !== undefined && usable && output.losses.length > 0 && (
             <LossLine
               losses={output.losses}
@@ -586,18 +595,18 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
-                disabled={!usable}
+                disabled={!savable}
                 onClick={() => {
-                  if (usable) copy(shown);
+                  if (savable) copy(shown);
                 }}
               >
-                <Icon name="copy" size={18} />
-                <span className="json-bar-text">{t.copy}</span>
+                <Icon name={status === t.copied ? 'check' : 'copy'} size={18} />
+                <span className="json-bar-text">{status === t.copied ? t.copied : t.copy}</span>
               </button>
               <SaveMenu
                 label={t.save}
                 className="btn btn-accent btn-small"
-                disabled={!usable}
+                disabled={!savable}
                 entries={saveEntries}
               />
             </>
@@ -607,19 +616,17 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
           {narrow ? (
             <>
               {stage}
-              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape from the controls inside */}
-              <section
+              <dialog
+                ref={drawerDialog}
+
                 id={drawerId}
                 className="json-drawer"
                 aria-labelledby={drawerTitle}
-                onKeyDown={onDrawerKey}
-                hidden={!drawerShown}
               >
                 <span className="json-drawer-handle" aria-hidden="true" />
                 <div className="json-drawer-head">
                   <h2 id={drawerTitle}>{t.options}</h2>
                   <button
-                    ref={drawerClose}
                     type="button"
                     className="icon-button"
                     aria-label={t.close}
@@ -629,7 +636,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
                   </button>
                 </div>
                 <div className="json-drawer-body">{side}</div>
-              </section>
+              </dialog>
             </>
           ) : (
             <div className="json-work">
@@ -658,7 +665,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
             <SaveMenu
               label={t.save}
               className="btn btn-accent"
-              disabled={!usable}
+              disabled={!savable}
               entries={saveEntries}
               above
             />

@@ -87,6 +87,39 @@ describe('DataFormats', () => {
     await user.click(screen.getByRole('button', { name: 'Go to the error' }));
   });
 
+  it('keeps Copy and Save on the last valid output, under its own format (E2)', async () => {
+    const { user, session } = setUp({ text: '[{"a": 1}]', slug: 'json-to-csv' });
+    await screen.findByRole('textbox', { name: /CSV/ });
+    fireEvent.change(source(), { target: { value: '[{"a": ' } });
+    await screen.findByRole('button', { name: 'Go to the error' });
+    expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled();
+    await user.selectOptions(screen.getByRole('combobox', { name: /^To/ }), 'yaml');
+    await waitFor(() => {
+      expect(session.getState().to).toBe('yaml');
+    });
+    expect(screen.getByRole('textbox', { name: /CSV/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Save/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Save as/ }));
+    expect(vi.mocked(saveFile).mock.calls[0]?.[1]).toMatch(/\.csv$/);
+  });
+
+  it('says Copied on the Copy button for a moment', async () => {
+    const { user } = setUp();
+    await screen.findByText(/"name": "Jeanne"/);
+    await user.click(screen.getByRole('button', { name: /Copy/ }));
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('clears the status line when a text is refused for its size (E3)', async () => {
+    const { session } = setUp();
+    await screen.findByText(/CSV/, { selector: '.json-status *, .json-status' });
+    act(() => {
+      session.showNotice({ code: 'too-large', details: { bytes: 20_000_000, limit: 10_000_000 } });
+    });
+    expect(screen.queryByText(/2 rows|2 lines/)).not.toBeInTheDocument();
+    expect(document.querySelector('.json-status')?.textContent ?? '').not.toMatch(/CSV/);
+  });
+
   it('swaps the formats with ⇄', async () => {
     const { user, session } = setUp({ text: '{"a": 1}' });
     await waitFor(() => {

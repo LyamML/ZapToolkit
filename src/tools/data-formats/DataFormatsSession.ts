@@ -132,6 +132,14 @@ export function isUsable(state: DataState): boolean {
 }
 
 /**
+ * Whether Copy and Save have an output to act on: the one of the text now, or, while the text is
+ * broken, the last valid one (spec E2).
+ */
+export function isSavable(state: DataState): boolean {
+  return state.output !== undefined && (isUsable(state) || state.stale);
+}
+
+/**
  * The state of the data formats tool: the text, « De » and « Vers », the settings of each
  * format. The source is detected after a pause in typing, unless « De » was chosen; the
  * conversion is asked from the worker, and the last valid output stays on screen while the
@@ -144,6 +152,7 @@ export class DataFormatsSession implements Store<DataState> {
   /** The latest request: an older answer is dropped. */
   private ticket = 0;
   private disposed = false;
+  private beforeReplace: ((text: string) => void) | undefined;
   private started = false;
 
   constructor(
@@ -203,8 +212,21 @@ export class DataFormatsSession implements Store<DataState> {
     this.convertLater();
   }
 
+  /**
+   * Called with the new source before it replaces the old one by a file, an example or "Clear":
+   * the page puts it in the text field as an edit of the browser, so that Ctrl Z brings the
+   * old text back. Returns what stops the call.
+   */
+  onReplace(listener: (text: string) => void): () => void {
+    this.beforeReplace = listener;
+    return () => {
+      if (this.beforeReplace === listener) this.beforeReplace = undefined;
+    };
+  }
+
   /** A file opened, an example, a text handed over: converted at once. */
   replaceText(text: string, fileName?: string, fileBytes?: Uint8Array): void {
+    this.beforeReplace?.(text);
     this.update({
       text,
       fileName,
@@ -220,6 +242,7 @@ export class DataFormatsSession implements Store<DataState> {
 
   /** « Effacer »: the source empty, the choice of « De » forgotten (A6). */
   clear(): void {
+    this.beforeReplace?.('');
     this.update({
       text: '',
       fileName: undefined,

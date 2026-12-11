@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DataExamples } from '../../engines/data/DataExamples';
-import { DataFormatsSession, isUsable, swapPlan, TYPING_PAUSE_MS } from './DataFormatsSession';
+import {
+  DataFormatsSession,
+  isSavable,
+  isUsable,
+  swapPlan,
+  TYPING_PAUSE_MS,
+} from './DataFormatsSession';
 import { InProcessData } from './testWorker';
 
 let worker: InProcessData;
@@ -47,6 +53,24 @@ describe('DataFormatsSession', () => {
     expect(state.stale).toBe(true);
     expect(state.output?.text).toContain('a: 1');
     expect(isUsable(state)).toBe(false);
+    expect(isSavable(state)).toBe(true);
+  });
+
+  it('offers Copy and Save on nothing before a first output', () => {
+    const session = new DataFormatsSession(worker, { text: '{"a": 1}', to: 'yaml' });
+    expect(isSavable(session.getState())).toBe(false);
+  });
+
+  it('tells the page before a file, an example or Clear replaces the source', async () => {
+    const session = start('a,b\n1,2\n');
+    await settle();
+    const seen: string[] = [];
+    const stop = session.onReplace((text) => seen.push(text));
+    session.replaceText('x: 1');
+    session.clear();
+    stop();
+    session.replaceText('y: 2');
+    expect(seen).toEqual(['x: 1', '']);
   });
 
   it('empties the output with the text', async () => {
