@@ -416,11 +416,12 @@ export const catalog = new Catalog([
         'data-formats',
         { en: 'Data formats', fr: 'Formats de données' },
         {
-          en: 'CSV, JSON, YAML and TSV, from one to another.',
-          fr: 'CSV, JSON, YAML et TSV, de l’un à l’autre.',
+          en: 'CSV, TSV, JSON, YAML, XML and TOML, from one to another.',
+          fr: 'CSV, TSV, JSON, YAML, XML et TOML, de l’un à l’autre.',
         }, // provisional
         'swap',
-        'csv-to-json json-to-csv yaml-json csv-to-tsv tsv-to-csv csv-delimiter-converter',
+        'data-formats csv-to-json json-to-csv yaml-to-json json-to-yaml yaml-json csv-to-tsv tsv-to-csv csv-delimiter-converter xml-to-json json-to-xml xml-json toml-to-json json-to-toml toml-json json-to-jsonl jsonl-to-json convert-csv convert-yaml convert-xml convert-toml excel-csv',
+        '/data/convert',
       ),
       tool(
         'statistics',
