@@ -61,5 +61,11 @@ function failureOf(error: unknown): CodegenFailure {
       return { code: 'invalid-source', position: details.position ?? { line: 1, column: 1 } };
     case 'reader-unavailable':
       return { code: 'reader-unavailable' };
+    case 'invalid-schema':
+      return details.name === undefined
+        ? { code: 'invalid-schema' }
+        : { code: 'invalid-schema', name: details.name };
+    case 'too-complex':
+      return { code: 'too-complex' };
   }
 }

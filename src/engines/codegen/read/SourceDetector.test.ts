@@ -92,3 +92,57 @@ describe('detectSource (spec 2.5)', () => {
     }
   });
 });
+
+describe('detectSource: JSON Schema (spec 2.5, lot 3)', () => {
+  it('finds a schema by $schema, or by properties, $defs or definitions with type object', () => {
+    expect(detectSource('{"$schema": "https://json-schema.org/draft/2020-12/schema"}')).toEqual(
+      source('json-schema'),
+    );
+    expect(detectSource('{\n  "type": "object",\n  "properties": {"a": {}}\n}')).toEqual(
+      source('json-schema'),
+    );
+    expect(detectSource('{"$defs": {"A": {"type": "string"}}, "type": "object"}')).toEqual(
+      source('json-schema'),
+    );
+    expect(detectSource('{"definitions": {}, "type": "object"}')).toEqual(source('json-schema'));
+  });
+
+  it('finds a schema being typed, a brace missing', () => {
+    expect(detectSource('{\n  "$schema": "https://json-schema.org/dr')).toEqual(
+      source('json-schema'),
+    );
+    expect(detectSource('{"type": "object", "properties": {"a": {"type": "str')).toEqual(
+      source('json-schema'),
+    );
+  });
+
+  it('leaves a JSON that only looks like one: keys deeper down, another type, a list', () => {
+    expect(detectSource('{"data": {"$schema": "x", "type": "object", "properties": {}}}')).toEqual(
+      source('json'),
+    );
+    expect(detectSource('{"type": "array", "properties": {}}')).toEqual(source('json'));
+    expect(detectSource('{"properties": {"type": "object"}}')).toEqual(source('json'));
+    expect(detectSource('{"type": "object"}')).toEqual(source('json'));
+    expect(detectSource('[{"$schema": "x"}]')).toEqual(source('json'));
+    expect(detectSource('{"a\\"": "$schema", "b": ["$schema"]}')).toEqual(source('json'));
+    expect(detectSource('{"type": ["object"], "properties": {}}')).toEqual(source('json'));
+  });
+
+  it('reads escaped keys as written', () => {
+    expect(detectSource('{"\\u0024schema": "x"}')).toEqual(source('json'));
+    expect(detectSource('{"$sch\\ema": "x"}')).toEqual(source('json-schema'));
+  });
+
+  it('answers quickly on a hostile schema', () => {
+    const hostile = [
+      `{${'"a":{'.repeat(30_000)}`,
+      `{"${'\\'.repeat(60_000)}`,
+      `{${'"k":"v",'.repeat(10_000)}"type":"object"`,
+    ];
+    for (const text of hostile) {
+      const start = performance.now();
+      detectSource(text);
+      expect(performance.now() - start).toBeLessThan(200);
+    }
+  });
+});

@@ -74,7 +74,10 @@ export const TARGET_LANGUAGES: readonly TargetLanguage[] = [
   'json-example',
 ];
 
-/** The languages of code a source may be written in; read by Lezer, loaded when needed. */
+/**
+ * The sources that need a reader of their own, loaded when needed: Java and TypeScript
+ * (Lezer), JSON Schema.
+ */
 export type CodeLanguage = Exclude<SourceLanguage, 'json'>;
 
 /**
@@ -171,13 +174,19 @@ export type CodegenErrorCode =
   /** A declaration that could not be read, and nothing else to convert. */
   | 'invalid-source'
   /** The grammar of the language could not be loaded (E9). */
-  | 'reader-unavailable';
+  | 'reader-unavailable'
+  /** A JSON Schema that is not one: no object, a `type` no schema has. */
+  | 'invalid-schema'
+  /** References of a JSON Schema that unfold into types too large to write. */
+  | 'too-complex';
 
 export interface CodegenErrorDetails {
   readonly bytes?: number;
   readonly issue?: JsonIssue;
   readonly count?: number;
   readonly position?: SourcePosition;
+  /** The `type` of a JSON Schema that no schema has. */
+  readonly name?: string;
 }
 
 /** Error raised by the converter; the page turns its `code` into a sentence. */
@@ -301,10 +310,15 @@ const READER_LOADERS: ReaderLoaders = {
     const { TypeScriptDeclarationReader } = await import('./read/TypeScriptDeclarationReader');
     return new TypeScriptDeclarationReader();
   },
+  'json-schema': async () => {
+    const { JsonSchemaReader } = await import('./read/JsonSchemaReader');
+    return new JsonSchemaReader();
+  },
 };
 
 /**
- * Converts a JSON text, or declarations in Java or TypeScript, into the types of a language:
+ * Converts a JSON text, declarations in Java or TypeScript, or a JSON Schema, into the types
+ * of a language:
  * reads it within the limits, learns its types once (TypeInferrer for a JSON, shared with
  * the JSON workshop; a reader of code otherwise), then lets the language's emitter write
  * the files. Nothing of the text is ever run or sent anywhere.
@@ -405,10 +419,12 @@ export class TypeConverter {
       return reader.read(request.text, request.sourceRead ?? SOURCE_READ_DEFAULTS, this.limits);
     } catch (error) {
       if (error instanceof SourceReadError) {
-        const { count, position } = error.details;
+        const { count, position, issue, name } = error.details;
         throw new CodegenError(error.code, {
           ...(count === undefined ? {} : { count }),
           ...(position === undefined ? {} : { position }),
+          ...(issue === undefined ? {} : { issue }),
+          ...(name === undefined ? {} : { name }),
         });
       }
       throw error;
