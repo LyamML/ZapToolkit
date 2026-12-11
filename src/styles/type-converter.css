@@ -242,3 +242,7 @@
     display: none;
   }
 }
+
+.json-pane.is-stale .json-code-text {
+  color: var(--zap-muted);
+}

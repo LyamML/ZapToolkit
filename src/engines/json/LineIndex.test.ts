@@ -1,4 +1,4 @@
-import { LineIndex } from './LineIndex';
+import { LineIndex, countLines } from './LineIndex';
 
 describe('LineIndex', () => {
   const index = new LineIndex('{\n  "a": 1,\n  "b": 2\n}');
@@ -19,5 +19,13 @@ describe('LineIndex', () => {
     expect(index.startOf(2)).toBe(2);
     expect(index.startOf(99)).toBe(21);
     expect(index.startOf(0)).toBe(0);
+  });
+});
+
+describe('countLines', () => {
+  it('counts the lines like the index does', () => {
+    for (const text of ['', 'a', 'a\n', '\n\n', 'a\nb\nc']) {
+      expect(countLines(text)).toBe(new LineIndex(text).lineCount);
+    }
   });
 });

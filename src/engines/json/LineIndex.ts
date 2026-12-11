@@ -43,3 +43,12 @@ export class LineIndex {
     return this.starts[index] ?? 0;
   }
 }
+
+/** Number of lines of a text, counted without building an index (cheap enough for each key). */
+export function countLines(text: string): number {
+  let count = 1;
+  for (let index = text.indexOf('\n'); index !== -1; index = text.indexOf('\n', index + 1)) {
+    count += 1;
+  }
+  return count;
+}
