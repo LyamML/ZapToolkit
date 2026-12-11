@@ -49,7 +49,7 @@ describe('TomlReader', () => {
   it('reads dates as ISO texts and inf, nan as text, and says so', () => {
     const result = read('d = 1979-05-27T07:32:00Z\nl = 1979-05-27\ni = inf\nm = -inf\nn = nan\n');
     expect(printJson(result.tree)).toBe(
-      '{"d":"1979-05-27T07:32:00.000Z","l":"1979-05-27","i":"inf","m":"-inf","n":"nan"}',
+      '{"d":"1979-05-27T07:32:00Z","l":"1979-05-27","i":"inf","m":"-inf","n":"nan"}',
     );
     expect(result.losses).toEqual([
       { kind: 'toml-datetime-as-text', count: 2 },
@@ -203,10 +203,56 @@ describe('TOML helpers', () => {
   it('scanToml skips strings of every kind', () => {
     expect(
       scanToml('a = """x # [ "" """ # c\nb = \'[#\'\nc = \'\'\'[\'\'\'\nd = "\\"[" # e\n'),
-    ).toEqual({
+    ).toMatchObject({
       comments: 2,
       depth: 0,
     });
     expect(scanToml('a = "open\n[[t]]').depth).toBe(2);
+  });
+});
+
+describe('TOML, review fixes', () => {
+  it('keeps dates and times as written', () => {
+    const result = read(
+      'a = 1979-05-27T00:32:00.999999-07:00\nb = 07:32:00\nc = 1979-05-27 07:32:00Z\nd = [1979-05-27]\n',
+    );
+    expect(printJson(result.tree)).toBe(
+      '{"a":"1979-05-27T00:32:00.999999-07:00","b":"07:32:00","c":"1979-05-27 07:32:00Z","d":["1979-05-27"]}',
+    );
+    expect(result.losses).toEqual([{ kind: 'toml-datetime-as-text', count: 4 }]);
+  });
+
+  it('falls back to the ISO form when one value was written two ways', () => {
+    expect(toJson('a = 07:32:00\nb = 07:32:00.000\n')).toBe(
+      '{"a":"07:32:00.000","b":"07:32:00.000"}',
+    );
+  });
+
+  it('keeps floats exact, as written', () => {
+    expect(
+      toJson('h = 0.1234567890123456789012\ni = 1.0e400\nj = 1_000.5\nk = +3.5e+2\nl = "1.5"\n'),
+    ).toBe('{"h":0.1234567890123456789012,"i":1.0e400,"j":1000.5,"k":3.5e+2,"l":"1.5"}');
+    expect(toJson('a = 2.5\nb = 2.50\n')).toBe('{"a":2.5,"b":2.5}');
+  });
+
+  it('reports plain keys moved before tables', () => {
+    const result = write('{"t":{"x":1},"a":1,"u":{"v":{"w":1},"z":2}}');
+    expect(result.text).toBe('a = 1\n\n[t]\nx = 1\n\n[u]\nz = 2\n\n[u.v]\nw = 1\n');
+    expect(result.losses).toEqual([{ kind: 'toml-key-order', count: 2, where: ['u'] }]);
+    expect(write('{"a":1,"t":{"x":1}}').losses).toEqual([]);
+  });
+
+  it('reports a number TOML reads as infinite', () => {
+    expect(write('{"a":1e400}').losses).toEqual([
+      { kind: 'number-too-large', count: 1, items: ['1e400'] },
+    ]);
+  });
+
+  it('refuses a lone surrogate (E9)', () => {
+    expect(failure(() => write('{"a":{"b":"x\\ud800"}}')).details).toEqual({
+      path: 'a.b',
+      unrepresentable: 'toml-character',
+      character: 'U+D800',
+    });
   });
 });

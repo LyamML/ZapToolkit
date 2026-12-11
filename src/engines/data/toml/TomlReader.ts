@@ -15,7 +15,7 @@ import {
   stringValue,
   type ValueNode,
 } from '../model/ValueTree';
-import { scanToml } from './TomlScan';
+import { scanToml, type TomlScan } from './TomlScan';
 
 /** A double as JSON writes it, keeping it a float: `1` → `1.0`. */
 export function floatText(value: number): string {
@@ -53,16 +53,55 @@ export class TomlReader implements FormatReader<NoOptions> {
       throw error;
     }
     const losses = new LossLog();
-    const tree = new TomlWalk(this.limits, losses).value(table, 0);
+    const tree = new TomlWalk(this.limits, losses, writtenForms(scan)).value(table, 0);
     if (scan.comments > 0) losses.add('comments-dropped', { count: scan.comments });
     return { tree, losses: losses.list(), stats: {} };
   }
+}
+
+/** A key for a number: `-0` apart from `0`. */
+function numberKey(value: number): string {
+  return Object.is(value, -0) ? '-0' : String(value);
+}
+
+/** A float as written, in JSON: no `_`, no `+` in front. */
+function jsonFloat(written: string): string {
+  return written.replaceAll('_', '').replace(/^\+/, '');
+}
+
+/** The value of a float as written: `inf` and `nan` too. */
+function floatValue(written: string): number {
+  const bare = written.replace(/^[+-]/, '');
+  if (bare === 'inf') return written.startsWith('-') ? -Infinity : Infinity;
+  if (bare === 'nan') return Number.NaN;
+  return Number(jsonFloat(written));
+}
+
+/**
+ * How each date and float was written, by the value the parser gives: `undefined` when one
+ * value was written in two ways (the walk then cannot tell which is which).
+ */
+function writtenForms(scan: TomlScan): ReadonlyMap<string, string | undefined> {
+  const forms = new Map<string, string | undefined>();
+  const note = (key: string, written: string): void => {
+    forms.set(key, forms.has(key) && forms.get(key) !== written ? undefined : written);
+  };
+  for (const written of scan.dates) {
+    try {
+      note(`d:${new TomlDate(written).toISOString()}`, written);
+    } catch {
+      // Not a date after all: a bare key such as `2024-01-01-notes`.
+    }
+  }
+  for (const written of scan.floats) note(`n:${numberKey(floatValue(written))}`, written);
+  return forms;
 }
 
 class TomlWalk {
   constructor(
     private readonly limits: DataLimits,
     private readonly losses: LossLog,
+    private readonly forms: ReadonlyMap<string, string | undefined>,
   ) {}
 
   value(value: unknown, depth: number): ValueNode {
@@ -71,7 +110,8 @@ class TomlWalk {
     }
     if (value instanceof TomlDate) {
       this.losses.add('toml-datetime-as-text');
-      return stringValue(value.toISOString());
+      const iso = value.toISOString();
+      return stringValue(this.forms.get(`d:${iso}`) ?? iso);
     }
     switch (typeof value) {
       case 'string':
@@ -80,13 +120,16 @@ class TomlWalk {
         return booleanValue(value);
       case 'bigint':
         return numberValue(value.toString());
-      case 'number':
+      case 'number': {
+        const written = this.forms.get(`n:${numberKey(value)}`);
+        if (written !== undefined && !/[in]/.test(written)) return numberValue(jsonFloat(written));
         if (!Number.isFinite(value)) {
           const text = Number.isNaN(value) ? 'nan' : value > 0 ? 'inf' : '-inf';
           this.losses.add('non-finite-number', { item: text });
           return stringValue(text);
         }
         return numberValue(floatText(value));
+      }
       default:
         break;
     }

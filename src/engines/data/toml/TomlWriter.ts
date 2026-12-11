@@ -1,6 +1,6 @@
 import { isHidden } from '../../codegen/LiteralEscaper';
 import type { JsonObject } from '../../json/JsonNode';
-import { DataError } from '../DataError';
+import { codePointName, DataError } from '../DataError';
 import { DATA_LIMITS, type DataLimits } from '../DataLimits';
 import { eol, type TomlWriteOptions } from '../DataOptions';
 import type { FormatWriter, WriteResult } from '../FormatWriter';
@@ -24,14 +24,22 @@ const NAMED_ESCAPES: Readonly<Record<string, string>> = {
 };
 
 /** A TOML basic string: quotes, backslashes, controls and hidden characters escaped. */
-export function tomlString(text: string): string {
+export function tomlString(text: string, where: readonly PathStep[] = []): string {
   let out = '"';
   for (const char of text) {
     const named = NAMED_ESCAPES[char];
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0xd800 && code <= 0xdfff) {
+      // Half of a surrogate pair: TOML escapes only whole characters (E9).
+      throw new DataError('not-representable', {
+        path: pathText(where),
+        unrepresentable: 'toml-character',
+        character: codePointName(char),
+      });
+    }
     if (named !== undefined) {
       out += named;
     } else if (char !== ' ' && isHidden(char)) {
-      const code = char.codePointAt(0) ?? 0;
       out += code > 0xffff ? `\\U${code.toString(16).padStart(8, '0')}` : utf16Escape(char);
     } else {
       out += char;
@@ -40,9 +48,12 @@ export function tomlString(text: string): string {
   return `${out}"`;
 }
 
-function tomlKey(key: string): string {
-  return BARE_KEY.test(key) ? key : tomlString(key);
+function tomlKey(key: string, where: readonly PathStep[] = []): string {
+  return BARE_KEY.test(key) ? key : tomlString(key, where);
 }
+
+/** Where a value goes: plain keys first, then tables, then arrays of tables. */
+const RANK = { plain: 0, table: 1, array: 2 } as const;
 
 /**
  * Writes the common tree as TOML 1.0 (spec § 2.4, § 5.6): an object at the root; plain keys
@@ -96,20 +107,28 @@ class TomlRun {
     const plain: [string, ValueNode][] = [];
     const tables: [string, JsonObject][] = [];
     const arrays: [string, JsonObject[]][] = [];
+    const ranks: number[] = [];
     for (const { key, value } of node.entries) {
       if (value.kind === 'null') {
         this.dropNull([...where, key]);
       } else if (value.kind === 'object' && value.entries.length > 0) {
+        ranks.push(RANK.table);
         tables.push([key, value]);
       } else if (
         value.kind === 'array' &&
         value.items.length > 0 &&
         value.items.every((item) => item.kind === 'object')
       ) {
+        ranks.push(RANK.array);
         arrays.push([key, value.items as JsonObject[]]);
       } else {
+        ranks.push(RANK.plain);
         plain.push([key, value]);
       }
+    }
+    if (ranks.some((rank, index) => index > 0 && rank < (ranks[index - 1] ?? 0))) {
+      const path = pathText(where);
+      this.losses.add('toml-key-order', path === '' ? {} : { where: path });
     }
     // `[a]` holding only sub-tables is implied by `[a.b]`; an array item always has its header.
     const implied =
@@ -119,16 +138,18 @@ class TomlRun {
       this.line(header);
     }
     for (const [key, value] of plain) {
-      this.line(`${tomlKey(key)} = ${this.inline(value, [...where, key])}`);
+      this.line(`${tomlKey(key, where)} = ${this.inline(value, [...where, key])}`);
     }
+    const headerOf = (path: readonly string[]): string =>
+      path.map((part) => tomlKey(part, where)).join('.');
     for (const [key, value] of tables) {
       const path = [...keys, key];
-      this.table(value, path, [...where, key], `[${path.map(tomlKey).join('.')}]`);
+      this.table(value, path, [...where, key], `[${headerOf(path)}]`);
     }
     for (const [key, items] of arrays) {
       const path = [...keys, key];
       items.forEach((item, index) => {
-        this.table(item, path, [...where, key, index], `[[${path.map(tomlKey).join('.')}]]`);
+        this.table(item, path, [...where, key, index], `[[${headerOf(path)}]]`);
       });
     }
   }
@@ -143,8 +164,11 @@ class TomlRun {
   private inline(node: ValueNode, where: readonly PathStep[]): string {
     switch (node.kind) {
       case 'string':
-        return tomlString(node.value);
+        return tomlString(node.value, where);
       case 'number':
+        if (!Number.isFinite(Number(node.raw))) {
+          this.losses.add('number-too-large', { item: node.raw });
+        }
         return integerOrFloat(node.raw, where);
       case 'boolean':
         return node.value ? 'true' : 'false';
@@ -158,7 +182,7 @@ class TomlRun {
           if (value.kind === 'null') {
             this.dropNull([...where, key]);
           } else {
-            parts.push(`${tomlKey(key)} = ${this.inline(value, [...where, key])}`);
+            parts.push(`${tomlKey(key, where)} = ${this.inline(value, [...where, key])}`);
           }
         }
         return parts.length === 0 ? '{}' : `{ ${parts.join(', ')} }`;
