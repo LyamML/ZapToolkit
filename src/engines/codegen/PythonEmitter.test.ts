@@ -62,7 +62,7 @@ from pydantic import BaseModel, Field
 class Root(BaseModel):
     a: List[int]
     b: Dict[str, str]
-    c: Any = None  # No value in the sample to tell this type from.
+    c: Any = None  # No value in the input to tell this type from.
     d_name: List[Optional[int]] = Field(alias="dName")
 `);
   });
@@ -99,7 +99,7 @@ from typing_extensions import NotRequired
 class RootItem(TypedDict):
     id: int
     at: NotRequired[str]
-    note: NotRequired[Any]  # No value in the sample to tell this type from.
+    note: NotRequired[Any]  # No value in the input to tell this type from.
 
 
 Root = list[RootItem]
@@ -110,8 +110,8 @@ Root = list[RootItem]
 
 Root = TypedDict("Root", {
     "first-name": str,
-    "class": list[Any],  # Values of several types in the sample.
-    "ok": Any,  # No value in the sample to tell this type from.
+    "class": list[Any],  # Values of several types in the input.
+    "ok": Any,  # No value in the input to tell this type from.
 })
 `);
   });

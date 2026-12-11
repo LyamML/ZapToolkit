@@ -116,8 +116,8 @@ export const texts = defineMessages({
       unreadable: (lines: readonly number[]) =>
         `${plural(lines.length, 'Line', 'Lines')} ${listOf(lines.map(String), 'and')} could not be read, skipped.`,
       others: (count: number) => `and ${String(count)} more`,
-      external: (count: number) =>
-        `${plural(count, 'External reference', 'External references')} not followed: `,
+      unfollowed: (count: number) => `${plural(count, 'Reference', 'References')} not followed: `,
+      missing: (count: number) => `${plural(count, 'Reference', 'References')} not found: `,
     },
     read: {
       title: 'Reading the JSON',
@@ -296,8 +296,10 @@ export const texts = defineMessages({
           ? `Ligne ${listOf(lines.map(String), 'et')} illisible, ignorée.`
           : `Lignes ${listOf(lines.map(String), 'et')} illisibles, ignorées.`,
       others: (count: number) => `et ${String(count)} ${plural(count, 'autre', 'autres')}`,
-      external: (count: number) =>
-        `${plural(count, 'Référence externe non suivie', 'Références externes non suivies')}\u00a0: `,
+      unfollowed: (count: number) =>
+        `${plural(count, 'Référence non suivie', 'Références non suivies')}\u00a0: `,
+      missing: (count: number) =>
+        `${plural(count, 'Référence introuvable', 'Références introuvables')}\u00a0: `,
     },
     read: {
       title: 'Lecture du JSON',

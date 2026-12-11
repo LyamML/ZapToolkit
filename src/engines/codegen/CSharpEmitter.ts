@@ -73,7 +73,7 @@ export class CSharpEmitter implements CodeEmitter<CSharpOptions> {
 
   emitFiles(model: TypeModel, options: CSharpOptions): readonly GeneratedFile[] {
     const namespace = packageSegments(options.namespace, RESERVED_MEMBERS.csharp).join('.');
-    if (model.shapes.length === 0) {
+    if (model.shapes.length === 0 && model.enums.length === 0) {
       const file = new CSharpFile(options, namespace);
       return [{ name: `${model.rootName}.cs`, content: file.text([NO_CLASS]) }];
     }
@@ -112,7 +112,7 @@ const ENUM_ATTRIBUTES = {
   },
 } as const;
 
-const NO_CLASS = '// The JSON holds no object: there is no class to write.\n';
+const NO_CLASS = '// The input holds no object: there is no class to write.\n';
 
 class CSharpFile {
   private readonly usings = new Set<string>();

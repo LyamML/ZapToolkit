@@ -100,7 +100,7 @@ describe('TypeConverter, from a JSON Schema (lot 3)', () => {
       expect(conversion.losses, target).toEqual(
         expect.arrayContaining([
           { kind: 'keyword', name: 'allOf' },
-          { kind: 'external-ref', name: 'https://example.com/remote.json' },
+          { kind: 'unfollowed-ref', name: 'https://example.com/remote.json' },
         ]),
       );
     }
@@ -172,6 +172,67 @@ describe('TypeConverter, from a JSON Schema (lot 3)', () => {
     await expect(offline.prepare({ source: 'json-schema' })).rejects.toMatchObject({
       code: 'reader-unavailable',
     });
+  });
+});
+
+describe('TypeConverter, from a JSON Schema: review fixes', () => {
+  it('names a root without title after the main type name of the page', async () => {
+    const ready = await converter();
+    const schema = JSON.stringify({ type: 'object', properties: { a: { type: 'string' } } });
+    const named = ready.convert({ ...request('typescript', schema), rootName: 'Invoice' });
+    expect(code(named)).toContain('export interface Invoice {');
+    const titled = JSON.stringify({ title: 'Order', type: 'object', properties: {} });
+    expect(
+      code(ready.convert({ ...request('typescript', titled), rootName: 'Invoice' })),
+    ).toContain('export interface Order {');
+  });
+
+  it('writes the enum or the alias of a file of definitions without class', async () => {
+    const ready = await converter();
+    const colors = JSON.stringify({ $defs: { Color: { enum: ['red', 'green'] } } });
+    expect(code(ready.convert(request('typescript', colors)))).toContain('Color');
+    expect(code(ready.convert(request('java', colors)))).toContain('public enum Color');
+    const id = JSON.stringify({ $defs: { Id: { type: 'string' } } });
+    expect(code(ready.convert(request('typescript', id)))).toContain('export type Id = string;');
+  });
+
+  it('writes the whole example the root gives, and the values of list items', async () => {
+    const ready = await converter();
+    const root = JSON.stringify({
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      examples: [{ a: 'given' }],
+    });
+    expect(JSON.parse(code(ready.convert(request('json-example', root))))).toEqual({
+      a: 'given',
+    });
+    const items = JSON.stringify({
+      type: 'object',
+      properties: { tags: { type: 'array', items: { type: 'string', examples: ['red'] } } },
+      required: ['tags'],
+    });
+    expect(JSON.parse(code(ready.convert(request('json-example', items))))).toEqual({
+      tags: ['red'],
+    });
+  });
+
+  it('gives a Python file a valid module name', async () => {
+    const ready = await converter();
+    for (const title of ['class', 'import']) {
+      const schema = JSON.stringify({ title, type: 'object', properties: {} });
+      const [file] = ready.convert(request('python', schema)).files;
+      expect(file?.name).toBe(`${title}_.py`);
+    }
+  });
+
+  it('writes comments that fit a schema as well as a JSON', async () => {
+    const ready = await converter();
+    const text = JSON.stringify({ type: 'array', items: { type: 'string' } });
+    expect(code(ready.convert(request('java', text)))).toContain(
+      '// The input holds no object: there is no class to write.',
+    );
+    const nulls = JSON.stringify({ type: 'object', properties: { a: { type: 'null' } } });
+    expect(code(ready.convert(request('go', nulls)))).not.toContain('sample');
   });
 });
 

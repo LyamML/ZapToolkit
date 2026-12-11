@@ -110,7 +110,7 @@ describe('CodegenWorkerHost', () => {
     ).toMatchObject({
       ok: true,
       result: {
-        losses: [{ kind: 'external-ref', name: 'x.json' }],
+        losses: [{ kind: 'unfollowed-ref', name: 'x.json' }],
         counts: { class: 1 },
       },
     });

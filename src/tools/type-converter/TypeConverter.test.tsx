@@ -635,7 +635,7 @@ describe('TypeConverter, from a JSON Schema (lot 3)', () => {
     });
     await screen.findByText(/^JSON Schema read/);
     expect(document.querySelector('.conv-loss')).toHaveTextContent(
-      'Not carried over: not. External reference not followed: https://example.com/a.json.',
+      'Not carried over: not. Reference not followed: https://example.com/a.json.',
     );
   });
 

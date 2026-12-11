@@ -60,10 +60,10 @@ export type Root = z.infer<typeof RootSchema>;
 
 export const RootItemSchema = z.object({
   a: z.number().nullable(),
-  b: z.null().optional(), // No value in the sample to tell this type from.
-  c: z.array(z.union([z.number().int(), z.string()]).nullable()).optional(), // Values of several types in the sample.
+  b: z.null().optional(), // No value in the input to tell this type from.
+  c: z.array(z.union([z.number().int(), z.string()]).nullable()).optional(), // Values of several types in the input.
   d: z.record(z.string(), z.boolean()).optional(),
-  e: z.array(z.unknown()).optional(), // No value in the sample to tell this type from.
+  e: z.array(z.unknown()).optional(), // No value in the input to tell this type from.
   f: z.string().email().optional(),
   g: z.string().datetime({ offset: true }).optional(),
   h: z.guid().optional(),

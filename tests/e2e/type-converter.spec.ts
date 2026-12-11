@@ -346,7 +346,7 @@ test('writes the Java classes of a JSON Schema pasted, nothing fetched (lot 3)',
   await expect(java).toHaveValue(/public static class Owner \{/);
   await expect(java).toHaveValue(/public enum Family/);
   await expect(page.locator('.conv-loss')).toHaveText(
-    'External reference not followed: https://example.com/next.json.',
+    'Reference not followed: https://example.com/next.json.',
   );
 
   await expect(page).toHaveURL(/\/developer\/convert$/);

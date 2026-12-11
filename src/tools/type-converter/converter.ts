@@ -128,8 +128,10 @@ export interface LossParts {
   readonly unknown: readonly string[];
   /** Lines of the declarations that could not be read. */
   readonly lines: readonly number[];
-  /** `$ref` to other files or addresses, never loaded (spec E12). */
-  readonly external: readonly string[];
+  /** `$ref` not followed: other files, addresses (spec E12), anchors. */
+  readonly unfollowed: readonly string[];
+  /** `$ref` inside the schema that point at nothing. */
+  readonly missing: readonly string[];
 }
 
 export function lossParts(losses: readonly ReadLoss[]): LossParts {
@@ -137,7 +139,8 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
   const dropped: string[] = [];
   const unknown: string[] = [];
   const lines: number[] = [];
-  const external: string[] = [];
+  const unfollowed: string[] = [];
+  const missing: string[] = [];
   for (const loss of losses) {
     switch (loss.kind) {
       case 'method':
@@ -149,8 +152,11 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
       case 'keyword':
         dropped.push(loss.name);
         break;
-      case 'external-ref':
-        external.push(loss.name);
+      case 'unfollowed-ref':
+        unfollowed.push(loss.name);
+        break;
+      case 'missing-ref':
+        missing.push(loss.name);
         break;
       case 'unknown-type':
       case 'generic':
@@ -161,7 +167,7 @@ export function lossParts(losses: readonly ReadLoss[]): LossParts {
         break;
     }
   }
-  return { methods, dropped, unknown, lines, external };
+  return { methods, dropped, unknown, lines, unfollowed, missing };
 }
 
 /** The first names of a list and how many are not shown. */

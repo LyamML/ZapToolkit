@@ -77,8 +77,13 @@ export type ReadLoss =
   | { readonly kind: 'unreadable'; readonly line: number }
   /** A keyword of a JSON Schema converted without it (`allOf`, `if`; spec E11). */
   | { readonly kind: 'keyword'; readonly name: string }
-  /** A `$ref` to another file or an address, never loaded (spec E12). */
-  | { readonly kind: 'external-ref'; readonly name: string };
+  /**
+   * A `$ref` not followed: to another file or an address, never loaded (spec E12), or to an
+   * anchor (`#node`), which Zap does not look up.
+   */
+  | { readonly kind: 'unfollowed-ref'; readonly name: string }
+  /** A `$ref` inside the schema that points at nothing (`#/$defs/Nope`). */
+  | { readonly kind: 'missing-ref'; readonly name: string };
 
 /** The kinds of declaration counted for the status line ("Java read · 2 records, 1 enum"). */
 export type DeclarationKind = 'class' | 'record' | 'interface' | 'type' | 'enum';
@@ -91,6 +96,8 @@ export interface SourceReadOptions {
   readonly optionalAsOptional: boolean;
   /** A field of an object type (`String`, `Integer`, a class) may be `null`. */
   readonly nullableObjects: boolean;
+  /** The name of a main type the input does not name itself (a JSON Schema without `title`). */
+  readonly rootName?: string;
 }
 
 export const SOURCE_READ_DEFAULTS: SourceReadOptions = {

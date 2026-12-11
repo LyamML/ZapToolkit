@@ -94,5 +94,6 @@ export function nameModel(
     shapes: [...shapes.values()],
     enums: [...enums.values()],
     rootName: root.kind === 'object' ? root.shape.name : free(model.rootName),
+    ...(model.example === undefined ? {} : { example: model.example }),
   };
 }

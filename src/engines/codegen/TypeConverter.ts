@@ -323,6 +323,15 @@ const READER_LOADERS: ReaderLoaders = {
  * the JSON workshop; a reader of code otherwise), then lets the language's emitter write
  * the files. Nothing of the text is ever run or sent anywhere.
  */
+/**
+ * How the code is read; a JSON Schema also gets the main type name of the page, for a root
+ * without `title` (D-055 § 3: the name of the main type stays the user's).
+ */
+function sourceReadOf(source: CodeLanguage, request: ConvertRequest): SourceReadOptions {
+  const options = request.sourceRead ?? SOURCE_READ_DEFAULTS;
+  return source === 'json-schema' ? { ...options, rootName: request.rootName } : options;
+}
+
 export class TypeConverter {
   private cached: CachedModel | undefined;
   private readonly readers = new Map<CodeLanguage, DeclarationReader>();
@@ -383,7 +392,7 @@ export class TypeConverter {
             [...naming.reserved].sort(),
             naming.inference,
           ]
-        : [source, request.text, request.sourceRead ?? SOURCE_READ_DEFAULTS],
+        : [source, request.text, sourceReadOf(source, request)],
     );
     if (this.cached?.key === key) return this.cached;
     const read = source === 'json' ? this.inferJson(request) : this.readCode(source, request);
@@ -416,7 +425,7 @@ export class TypeConverter {
     checkSize(request.text, this.limits);
     if (request.text.trim() === '') throw new CodegenError('empty');
     try {
-      return reader.read(request.text, request.sourceRead ?? SOURCE_READ_DEFAULTS, this.limits);
+      return reader.read(request.text, sourceReadOf(source, request), this.limits);
     } catch (error) {
       if (error instanceof SourceReadError) {
         const { count, position, issue, name } = error.details;

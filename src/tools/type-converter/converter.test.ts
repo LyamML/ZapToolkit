@@ -207,7 +207,8 @@ describe('losses', () => {
       dropped: ['@Data', 'Partial<User>'],
       unknown: ['Address', 'T'],
       lines: [12],
-      external: [],
+      unfollowed: [],
+      missing: [],
     });
   });
 
@@ -215,18 +216,21 @@ describe('losses', () => {
     expect(
       lossParts([
         { kind: 'keyword', name: 'allOf' },
-        { kind: 'external-ref', name: 'https://example.com/a.json' },
-        { kind: 'unknown-type', name: '#/$defs/Missing' },
+        { kind: 'unfollowed-ref', name: 'https://example.com/a.json' },
+        { kind: 'missing-ref', name: '#/$defs/Missing' },
       ]),
     ).toEqual({
       methods: [],
       dropped: ['allOf'],
-      unknown: ['#/$defs/Missing'],
+      unknown: [],
       lines: [],
-      external: ['https://example.com/a.json'],
+      unfollowed: ['https://example.com/a.json'],
+      missing: ['#/$defs/Missing'],
     });
-    expect(en.losses.external(1)).toBe('External reference not followed: ');
-    expect(fr.losses.external(2)).toBe('Références externes non suivies\u00a0: ');
+    expect(en.losses.unfollowed(1)).toBe('Reference not followed: ');
+    expect(fr.losses.unfollowed(2)).toBe('Références non suivies\u00a0: ');
+    expect(en.losses.missing(1)).toBe('Reference not found: ');
+    expect(fr.losses.missing(1)).toBe('Référence introuvable\u00a0: ');
   });
 
   it('shows three names, then how many more', () => {

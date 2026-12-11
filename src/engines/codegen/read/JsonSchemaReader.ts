@@ -1,7 +1,7 @@
 import { analyzeJson, nestingDepth } from '../../json/JsonParser';
 import { itemName, pascalCase } from '../NameResolver';
 import { memberOf, type Sample, type SampleObject } from '../Sample';
-import { resolvePointer } from '../SchemaPointer';
+import { givenValue, pointerSegment, SchemaPointers } from '../SchemaPointer';
 import type { IntegerRange, StringFormat, TypeModel, TypeRef } from '../TypeModel';
 import { DeclarationModelBuilder, type MainType } from './DeclarationModelBuilder';
 import {
@@ -51,6 +51,37 @@ const UNREAD = new Set([
   '$recursiveRef',
 ]);
 
+/**
+ * Keywords beside a `$ref` that would change its type: draft 2019-09 reads them together,
+ * Zap follows the `$ref` alone and says them. Annotations (`description`, `title`) are not.
+ */
+const BESIDE_REF = [
+  'type',
+  'properties',
+  'required',
+  'additionalProperties',
+  'items',
+  'prefixItems',
+  'enum',
+  'const',
+  'oneOf',
+  'anyOf',
+  'allOf',
+];
+
+/** Keywords that make a root of `"type": "object"` more than a holder of definitions. */
+const ROOT_SHAPE = [
+  'properties',
+  'items',
+  'prefixItems',
+  '$ref',
+  'oneOf',
+  'anyOf',
+  'allOf',
+  'enum',
+  'const',
+];
+
 /** Places where definitions are kept, at the root: each one is a type of the input. */
 const DEFINITIONS = ['$defs', 'definitions'] as const;
 
@@ -66,8 +97,10 @@ const REF_IN_LOSSES = 200;
  */
 const MAX_TYPE_NODES = 100_000;
 
-const INT32 = 2 ** 31;
-const INT64 = 2 ** 63;
+const INT32 = 2n ** 31n;
+const INT64 = 2n ** 63n;
+/** A bound past any integer type: `1e400`. */
+const BEYOND = 2n ** 64n;
 
 /** A `$ref` followed this many times at most to find the example a definition gives. */
 const MAX_EXAMPLE_HOPS = 8;
@@ -81,8 +114,8 @@ const MAX_EXAMPLE_HOPS = 8;
  * losses. Descriptions are not kept: no text of the schema goes into a comment (spec § 5).
  */
 export class JsonSchemaReader implements DeclarationReader {
-  read(text: string, _options: SourceReadOptions, limits: SourceReadLimits): SourceRead {
-    return new SchemaReading(text, limits).read();
+  read(text: string, options: SourceReadOptions, limits: SourceReadLimits): SourceRead {
+    return new SchemaReading(text, limits, options.rootName).read();
   }
 }
 
@@ -109,11 +142,12 @@ class SchemaReading {
     [];
   /** Classes and enums declared. */
   private types = 0;
-  private root: Sample | undefined;
+  private pointers = new SchemaPointers(NONE);
 
   constructor(
     private readonly text: string,
     private readonly limits: SourceReadLimits,
+    private readonly rootName = 'Root',
   ) {}
 
   read(): SourceRead {
@@ -124,21 +158,39 @@ class SchemaReading {
       throw new SourceReadError('invalid-json', { issue: analysis.issue });
     }
     const root = analysis.root;
+    // `true` allows anything: no type to write.
+    if (root.kind === 'boolean') throw new SourceReadError('no-declaration');
     if (root.kind !== 'object') throw new SourceReadError('invalid-schema');
-    this.root = root;
-    const rootName = pascalCase(textOf(memberOf(root, 'title')) ?? 'Root', 'Root');
-    const main = this.typeOf(root, rootName, 0);
+    this.pointers = new SchemaPointers(root);
+    // The schema's title first; the name asked on the page for a root without one.
+    const rootName = pascalCase(
+      textOf(memberOf(root, 'title')) ?? (this.rootName.trim() || 'Root'),
+      'Root',
+    );
+    const main = definitionsOnly(root) ? ANY : this.typeOf(root, rootName, 0);
     // A file of definitions only: each one is a type, the main type is one of them.
+    let first: { readonly key: string; readonly name: string } | undefined;
     for (const key of DEFINITIONS) {
       const definitions = memberOf(root, key);
       if (definitions?.kind !== 'object') continue;
       for (const { key: name, value } of definitions.entries) {
-        this.declare(value, name, `#/${key}/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`);
+        const alias = this.declare(
+          value,
+          name,
+          `#/${key}/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`,
+        );
+        first ??= { key: alias, name };
       }
     }
     this.drain();
+    const example = main === ANY ? undefined : this.exampleOf(root);
     const mainType: MainType | undefined =
-      main === ANY ? undefined : { type: main, name: rootName };
+      main !== ANY
+        ? { type: main, name: rootName, ...(example === undefined ? {} : { example }) }
+        : this.counts.class === 0 && first !== undefined
+          ? // Definitions without a class (an enum, an alias): the first one is the main type.
+            { type: { kind: 'named', name: first.key }, name: pascalCase(first.name, 'Type') }
+          : undefined;
     const model = new DeclarationModelBuilder(this.losses, this.limits).build(
       this.declarations,
       mainType,
@@ -162,7 +214,10 @@ class SchemaReading {
    * its type, a class or an enum it declares, `null` or not (OpenAPI's `nullable`).
    */
   private drain(): void {
-    for (let next = this.queue.shift(); next !== undefined; next = this.queue.shift()) {
+    // Walked by index: `shift()` would move the whole queue at each step.
+    for (let index = 0; index < this.queue.length; index += 1) {
+      const next = this.queue[index];
+      if (next === undefined) break;
       const expression = this.typeOf(next.node, next.hint, 0, true);
       this.declarations.push({ kind: 'alias', name: next.key, type: expression });
     }
@@ -195,6 +250,11 @@ class SchemaReading {
       if (UNREAD.has(key)) this.losses.add({ kind: 'keyword', name: key });
     }
     const ref = memberOf(node, '$ref');
+    if (ref?.kind === 'string') {
+      for (const key of BESIDE_REF) {
+        if (memberOf(node, key) !== undefined) this.losses.add({ kind: 'keyword', name: key });
+      }
+    }
     const plain =
       ref?.kind === 'string'
         ? this.reference(ref.value)
@@ -205,18 +265,18 @@ class SchemaReading {
   }
 
   private reference(ref: string): TypeExpr {
-    if (!ref.startsWith('#')) {
-      this.losses.add({ kind: 'external-ref', name: ref.slice(0, REF_IN_LOSSES) });
+    // Another file, an address or an anchor (`#node`): never looked up.
+    if (ref !== '#' && !ref.startsWith('#/')) {
+      this.losses.add({ kind: 'unfollowed-ref', name: ref.slice(0, REF_IN_LOSSES) });
       return UNSUPPORTED;
     }
-    const target =
-      ref === '#' || ref.startsWith('#/') ? resolvePointer(this.root ?? NONE, ref) : undefined;
+    const target = this.pointers.resolve(ref);
     const last = ref.split('/').pop() ?? '';
     if (target === undefined) {
-      this.losses.add({ kind: 'unknown-type', name: ref.slice(0, REF_IN_LOSSES) });
+      this.losses.add({ kind: 'missing-ref', name: ref.slice(0, REF_IN_LOSSES) });
       return type({ kind: 'unknown', reason: { kind: 'missing', name: pascalCase(last, 'Type') } });
     }
-    const hint = target === this.root ? 'Root' : decodedSegment(last);
+    const hint = ref === '#' ? 'Root' : pointerSegment(last);
     return { kind: 'named', name: this.declare(target, hint, ref.slice(0, REF_IN_LOSSES)) };
   }
 
@@ -291,7 +351,8 @@ class SchemaReading {
     const texts = values.filter((value) => value.kind === 'string');
     const nullable = values.some((value) => value.kind === 'null');
     const others = values.filter((value) => value.kind !== 'string' && value.kind !== 'null');
-    const isEnum = texts.length > 0 && others.length === 0 && values.length > 1;
+    // `["a", null]` is a nullable text, as `["a"]` is a text: `null` is no value of the enum.
+    const isEnum = others.length === 0 && new Set(texts.map((value) => value.value)).size > 1;
     if (isEnum) {
       const name = this.names.give(pascalCase(hint, 'Type'));
       this.countType();
@@ -412,23 +473,22 @@ class SchemaReading {
 
   /**
    * The value a schema gives (spec 2.3): `examples[0]`, `default`, `const`, the first
-   * `enum` value, through a few `$ref`.
+   * `enum` value, through a few `$ref`; for a list whose items give one, a list of that
+   * item.
    */
-  private exampleOf(node: Sample): Sample | undefined {
+  private exampleOf(node: Sample, hops = 0): Sample | undefined {
     let current: Sample | undefined = node;
-    for (let hop = 0; hop < MAX_EXAMPLE_HOPS && current?.kind === 'object'; hop += 1) {
-      const examples = memberOf(current, 'examples');
-      const given =
-        (examples?.kind === 'array' ? examples.items[0] : undefined) ??
-        memberOf(current, 'default') ??
-        memberOf(current, 'const') ??
-        firstItem(memberOf(current, 'enum'));
+    for (let hop = hops; hop < MAX_EXAMPLE_HOPS; hop += 1) {
+      if (current?.kind !== 'object') return undefined;
+      const given = givenValue(current);
       if (given !== undefined) return given;
       const ref = textOf(memberOf(current, '$ref'));
-      current =
-        ref !== undefined && (ref === '#' || ref.startsWith('#/')) && this.root !== undefined
-          ? resolvePointer(this.root, ref)
-          : undefined;
+      if (ref === undefined) {
+        const items = memberOf(current, 'items');
+        const item = items === undefined ? undefined : this.exampleOf(items, hop + 1);
+        return item === undefined ? undefined : { kind: 'array', items: [item] };
+      }
+      current = ref === '#' || ref.startsWith('#/') ? this.pointers.resolve(ref) : undefined;
     }
     return undefined;
   }
@@ -444,19 +504,20 @@ function flag(sample: Sample | undefined): boolean | undefined {
   return sample?.kind === 'boolean' ? sample.value : undefined;
 }
 
-function firstItem(sample: Sample | undefined): Sample | undefined {
-  return sample?.kind === 'array' ? sample.items[0] : undefined;
-}
-
-/** A pointer's last segment as a name: `a~1b` is `a/b`. */
-function decodedSegment(segment: string): string {
-  let text = segment;
-  try {
-    text = decodeURIComponent(segment);
-  } catch {
-    // Kept as written.
-  }
-  return text.replace(/~1/g, '/').replace(/~0/g, '~');
+/**
+ * A root of `"type": "object"` with definitions and nothing else that makes it a type
+ * (no properties, no typed `additionalProperties`): a file of definitions, not a dictionary.
+ */
+function definitionsOnly(root: SampleObject): boolean {
+  const hasDefinitions = DEFINITIONS.some((key) => {
+    const definitions = memberOf(root, key);
+    return definitions?.kind === 'object' && definitions.entries.length > 0;
+  });
+  if (!hasDefinitions) return false;
+  if (ROOT_SHAPE.some((key) => memberOf(root, key) !== undefined)) return false;
+  if (memberOf(root, 'additionalProperties')?.kind === 'object') return false;
+  const given = memberOf(root, 'type');
+  return given === undefined || (given.kind === 'string' && given.value === 'object');
 }
 
 /** The names of `type`, each checked: a name no schema has makes the schema invalid. */
@@ -528,16 +589,49 @@ function valueKinds(values: readonly Sample[]): TypeRef[] {
     });
 }
 
-/** How large an integer gets, from its format or its bounds. */
+/**
+ * How large an integer gets, from its format or its bounds: each bound compared, signed,
+ * to the bounds of a 32-bit and a 64-bit integer (`maximum: 2147483647` is an int,
+ * `exclusiveMaximum: 2147483648` too).
+ */
 function integerRange(node: SampleObject): IntegerRange | undefined {
-  const format = textOf(memberOf(node, 'format'));
-  let largest = format === 'int64' ? INT32 : 0;
-  for (const key of ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum']) {
-    const bound = memberOf(node, key);
-    if (bound?.kind === 'number') largest = Math.max(largest, Math.abs(Number(bound.raw)));
-  }
-  if (largest >= INT64) return 'big';
-  return largest >= INT32 ? 'int64' : undefined;
+  const lowest = bigger(
+    bound(memberOf(node, 'minimum'), 'min', false),
+    bound(memberOf(node, 'exclusiveMinimum'), 'min', true),
+  );
+  const highest = smaller(
+    bound(memberOf(node, 'maximum'), 'max', false),
+    bound(memberOf(node, 'exclusiveMaximum'), 'max', true),
+  );
+  const within = (size: bigint): boolean =>
+    (lowest === undefined || lowest >= -size) && (highest === undefined || highest < size);
+  if (!within(INT64)) return 'big';
+  if (textOf(memberOf(node, 'format')) === 'int64' || !within(INT32)) return 'int64';
+  return undefined;
+}
+
+/** The integer a bound allows at most (`max`) or at least (`min`), exact for any length. */
+function bound(
+  sample: Sample | undefined,
+  side: 'min' | 'max',
+  exclusive: boolean,
+): bigint | undefined {
+  if (sample?.kind !== 'number') return undefined;
+  const step = side === 'max' ? -1n : 1n;
+  if (/^-?\d+$/.test(sample.raw)) return BigInt(sample.raw) + (exclusive ? step : 0n);
+  const value = Number(sample.raw);
+  if (!Number.isFinite(value)) return value > 0 ? BEYOND : -BEYOND;
+  // `2147483647.5` allows 2147483647 at most; exclusive, a whole bound is left out.
+  const whole = side === 'max' ? Math.floor(value) : Math.ceil(value);
+  return BigInt(whole) + (exclusive && whole === value ? step : 0n);
+}
+
+function bigger(a: bigint | undefined, b: bigint | undefined): bigint | undefined {
+  return a === undefined ? b : b === undefined || a > b ? a : b;
+}
+
+function smaller(a: bigint | undefined, b: bigint | undefined): bigint | undefined {
+  return a === undefined ? b : b === undefined || a < b ? a : b;
 }
 
 /**

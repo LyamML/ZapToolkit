@@ -67,10 +67,10 @@ export function typeNote(type: TypeRef, generics = false, unions = false): strin
     return noteOf(unknown.reason, generics);
   }
   if (unknown !== undefined) {
-    return 'No value in the sample to tell this type from.';
+    return 'No value in the input to tell this type from.';
   }
   if (mixedInside(type)) {
-    return 'Values of several types in the sample.';
+    return 'Values of several types in the input.';
   }
   if (!unions && declaredUnionInside(type)) {
     return 'Declared as one of several types: written as a loose type.';

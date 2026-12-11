@@ -56,7 +56,12 @@ export class ExampleEmitter implements CodeEmitter<ExampleOptions> {
     const root: TypeRef = main === undefined ? model.root : { kind: 'object', shape: main };
     const name = main?.name ?? model.rootName;
     const walk = new ExampleWalk(options);
-    const text = write(walk.value(root, name) ?? null, INDENTS[options.indent]);
+    // The value the input gives for the whole example first (a schema's `examples`).
+    const isMain =
+      main === undefined || (model.root.kind === 'object' && model.root.shape === main);
+    const given = isMain ? model.example : undefined;
+    const value = given === undefined ? (walk.value(root, name) ?? null) : walk.given(given);
+    const text = write(value, INDENTS[options.indent]);
     // Strings are escaped one by one (`put`): a tab of the indent stays a tab.
     return [{ name: `${name}.json`, content: `${text}\n` }];
   }
@@ -117,7 +122,7 @@ class ExampleWalk {
   }
 
   /** A value the schema gives, as written: numbers keep their text, keys stay entries. */
-  private given(sample: Sample): ExampleValue {
+  given(sample: Sample): ExampleValue {
     if (this.budget <= 0) return null;
     this.budget -= 1;
     switch (sample.kind) {

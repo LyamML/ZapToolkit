@@ -56,7 +56,7 @@ type Root []RootItem
 
 type RootItem struct {
 \tA *int   \`json:"a"\`
-\tB any    \`json:"b"\` // No value in the sample to tell this type from.
+\tB any    \`json:"b"\` // No value in the input to tell this type from.
 \tC string \`json:"c,omitempty"\`
 }
 `);
@@ -77,7 +77,7 @@ type RootItem struct {
     expect(code).toContain('\tAt     time.Time         `json:"at"`');
     expect(code).toContain('\tScores map[string][]*int `json:"scores"`');
     expect(code).toContain(
-      '\tMixed  []any             `json:"mixed"` // Values of several types in the sample.',
+      '\tMixed  []any             `json:"mixed"` // Values of several types in the input.',
     );
   });
 
@@ -85,10 +85,10 @@ type RootItem struct {
     expect(emit('{"a": null, "bb": null, "c": 1, "d": null}')).toBe(`package main
 
 type Root struct {
-\tA  any \`json:"a"\`  // No value in the sample to tell this type from.
-\tBb any \`json:"bb"\` // No value in the sample to tell this type from.
+\tA  any \`json:"a"\`  // No value in the input to tell this type from.
+\tBb any \`json:"bb"\` // No value in the input to tell this type from.
 \tC  int \`json:"c"\`
-\tD  any \`json:"d"\` // No value in the sample to tell this type from.
+\tD  any \`json:"d"\` // No value in the input to tell this type from.
 }
 `);
   });

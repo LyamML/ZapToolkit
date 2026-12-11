@@ -108,10 +108,10 @@ data class RootItem(
     expect(code).toContain('    val ratio: Double,');
     expect(code).toContain('    val scores: Map<String, List<Int?>>,');
     expect(code).toContain(
-      '    val any: JsonElement? = null, // No value in the sample to tell this type from.',
+      '    val any: JsonElement? = null, // No value in the input to tell this type from.',
     );
     expect(code).toContain(
-      '    val mixed: List<JsonElement>, // Values of several types in the sample.',
+      '    val mixed: List<JsonElement>, // Values of several types in the input.',
     );
     expect(code).toContain('import kotlinx.serialization.json.JsonPrimitive');
     expect(code).toContain('import kotlinx.serialization.json.JsonElement');

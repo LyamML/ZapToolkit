@@ -1,3 +1,4 @@
+import type { Sample } from '../Sample';
 import type { EnumType, Field, ObjectShape, TypeModel, TypeRef } from '../TypeModel';
 import {
   SourceReadError,
@@ -14,6 +15,8 @@ type ClassDeclaration = Extract<Declaration, { kind: 'class' }>;
 export interface MainType {
   readonly type: TypeExpr;
   readonly name: string;
+  /** The value the input gives for the whole example. */
+  readonly example?: Sample;
 }
 type AliasDeclaration = Extract<Declaration, { kind: 'alias' }>;
 
@@ -70,6 +73,12 @@ function substitute(expression: TypeExpr, bindings: Bindings): TypeExpr {
       };
   }
 }
+
+/**
+ * Aliases resolved inside each other at most (`A` is `B`, `B` is `C`…): an alias adds no
+ * nesting to the type, but each one is a step of the walk.
+ */
+const MAX_ALIAS_CHAIN = 1_000;
 
 /** An alias met again while it is being resolved (`type A = B; type B = A`). */
 const UNSUPPORTED: TypeRef = { kind: 'unknown', reason: { kind: 'unsupported' } };
@@ -137,14 +146,16 @@ export class DeclarationModelBuilder {
     const shapes = order.map((declaration) => this.shapeOf(declaration));
     if (main !== undefined) {
       const type = this.resolve(main.type, 0);
+      const example = main.example === undefined ? {} : { example: main.example };
       if (type.kind !== 'object') {
-        return { root: type, shapes, enums, rootName: main.name };
+        return { root: type, shapes, enums, rootName: main.name, ...example };
       }
       return {
         root: type,
         shapes: [type.shape, ...shapes.filter((shape) => shape !== type.shape)],
         enums,
         rootName: type.shape.name,
+        ...example,
       };
     }
     const root = shapes.find((shape) => !this.used.has(shape)) ?? shapes[0];
@@ -270,9 +281,11 @@ export class DeclarationModelBuilder {
       this.losses.add({ kind: 'unsupported', name: alias.name });
       return UNSUPPORTED;
     }
+    if (this.resolving.size >= MAX_ALIAS_CHAIN) throw new SourceReadError('too-complex');
     this.resolving.add(alias);
-    // Shared by every class that uses it: a shape it names counts as used.
-    const type = this.resolve(alias.type, depth + 1);
+    // Shared by every class that uses it: a shape it names counts as used. An alias is no
+    // level of nesting: only the types it holds are.
+    const type = this.resolve(alias.type, depth);
     this.resolving.delete(alias);
     this.resolvedAliases.set(alias, type);
     return type;

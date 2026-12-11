@@ -141,7 +141,8 @@ function LossLine({
     carried.length === 0 &&
     parts.unknown.length === 0 &&
     parts.lines.length === 0 &&
-    parts.external.length === 0
+    parts.unfollowed.length === 0 &&
+    parts.missing.length === 0
   ) {
     return null;
   }
@@ -188,13 +189,24 @@ function LossLine({
       ),
     });
   }
-  if (parts.external.length > 0) {
+  if (parts.missing.length > 0) {
     sentences.push({
-      key: 'external',
+      key: 'missing',
       node: (
         <>
-          {t.losses.external(parts.external.length)}
-          {names(parts.external)}.
+          {t.losses.missing(parts.missing.length)}
+          {names(parts.missing)}.
+        </>
+      ),
+    });
+  }
+  if (parts.unfollowed.length > 0) {
+    sentences.push({
+      key: 'unfollowed',
+      node: (
+        <>
+          {t.losses.unfollowed(parts.unfollowed.length)}
+          {names(parts.unfollowed)}.
         </>
       ),
     });

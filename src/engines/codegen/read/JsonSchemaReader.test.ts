@@ -429,8 +429,8 @@ describe('JsonSchemaReader: references', () => {
       reason: { kind: 'unsupported' },
     });
     expect(losses).toEqual([
-      { kind: 'external-ref', name: 'https://example.com/schema.json' },
-      { kind: 'external-ref', name: 'other.json#/x' },
+      { kind: 'unfollowed-ref', name: 'https://example.com/schema.json' },
+      { kind: 'unfollowed-ref', name: 'other.json#/x' },
     ]);
   });
 
@@ -444,8 +444,8 @@ describe('JsonSchemaReader: references', () => {
       reason: { kind: 'missing', name: 'Missing' },
     });
     expect(losses).toEqual([
-      { kind: 'unknown-type', name: '#/$defs/Missing' },
-      { kind: 'unknown-type', name: '#anchor' },
+      { kind: 'missing-ref', name: '#/$defs/Missing' },
+      { kind: 'unfollowed-ref', name: '#anchor' },
     ]);
   });
 
@@ -555,7 +555,6 @@ describe('JsonSchemaReader: invalid schemas', () => {
 
   it('refuses a root that is no object', () => {
     expect(readError('[1, 2]').code).toBe('invalid-schema');
-    expect(readError('true').code).toBe('invalid-schema');
     expect(readError('"string"').code).toBe('invalid-schema');
   });
 
@@ -609,5 +608,212 @@ describe('JsonSchemaReader: limits and traps (spec § 5)', () => {
     expect(types(model, 'Root')['constructor']).toEqual({ kind: 'string' });
     expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
     expect(model.shapes.map((item) => item.name)).toEqual(['Root', 'Proto']);
+  });
+});
+
+describe('JsonSchemaReader: integer bounds', () => {
+  const integer = (bounds: string): TypeRef =>
+    types(read(`{"type":"object","properties":{"n":{"type":"integer",${bounds}}}}`).model, 'Root')[
+      'n'
+    ] as TypeRef;
+
+  it('keeps an int for the bounds of a 32-bit integer', () => {
+    expect(integer('"minimum":-2147483648')).toEqual({ kind: 'integer' });
+    expect(integer('"maximum":2147483647')).toEqual({ kind: 'integer' });
+    expect(integer('"exclusiveMaximum":2147483648')).toEqual({ kind: 'integer' });
+    expect(integer('"exclusiveMinimum":-2147483649')).toEqual({ kind: 'integer' });
+    expect(integer('"maximum":2147483647.5')).toEqual({ kind: 'integer' });
+  });
+
+  it('takes a long one past 32 bits', () => {
+    expect(integer('"minimum":-2147483649')).toEqual({ kind: 'integer', range: 'int64' });
+    expect(integer('"maximum":2147483648')).toEqual({ kind: 'integer', range: 'int64' });
+    expect(integer('"exclusiveMaximum":2147483649')).toEqual({ kind: 'integer', range: 'int64' });
+  });
+
+  it('keeps a long for the bounds of a 64-bit integer', () => {
+    expect(integer('"maximum":9223372036854775807')).toEqual({ kind: 'integer', range: 'int64' });
+    expect(integer('"format":"int64","maximum":9223372036854775807')).toEqual({
+      kind: 'integer',
+      range: 'int64',
+    });
+    expect(integer('"minimum":-9223372036854775808')).toEqual({ kind: 'integer', range: 'int64' });
+    expect(integer('"exclusiveMaximum":9223372036854775808')).toEqual({
+      kind: 'integer',
+      range: 'int64',
+    });
+  });
+
+  it('takes a big integer past 64 bits', () => {
+    expect(integer('"maximum":9223372036854775808')).toEqual({ kind: 'integer', range: 'big' });
+    expect(integer('"minimum":-9223372036854775809')).toEqual({ kind: 'integer', range: 'big' });
+    expect(integer('"maximum":1e20')).toEqual({ kind: 'integer', range: 'big' });
+    expect(integer('"maximum":1e400')).toEqual({ kind: 'integer', range: 'big' });
+  });
+});
+
+describe('JsonSchemaReader: files of definitions', () => {
+  it('reads a root of type object without properties as definitions only', () => {
+    const { model } = read({
+      type: 'object',
+      $defs: { Point: { type: 'object', properties: { x: { type: 'number' } } } },
+    });
+    expect(model.rootName).toBe('Point');
+    expect(model.root).toEqual({ kind: 'object', shape: shape(model, 'Point') });
+  });
+
+  it('keeps a root of type object with a typed additionalProperties as a dictionary', () => {
+    const { model } = read({
+      type: 'object',
+      additionalProperties: { type: 'string' },
+      $defs: { Point: { type: 'object', properties: { x: { type: 'number' } } } },
+    });
+    expect(model.root).toEqual({ kind: 'map', value: { kind: 'string' } });
+  });
+
+  it('writes an enum or an alias when the definitions hold no class', () => {
+    const colors = read({ $defs: { Color: { enum: ['red', 'green'] } } }).model;
+    expect(colors.rootName).toBe('Color');
+    expect(colors.root).toMatchObject({ kind: 'enum', enumeration: { name: 'Color' } });
+    const id = read({ $defs: { Id: { type: 'string' } } }).model;
+    expect(id.rootName).toBe('Id');
+    expect(id.root).toEqual({ kind: 'string' });
+  });
+});
+
+describe('JsonSchemaReader: review fixes', () => {
+  it('says the keywords beside a $ref that change the type', () => {
+    const { model, losses } = read({
+      type: 'object',
+      properties: {
+        a: { $ref: '#/$defs/A', properties: { extra: { type: 'string' } }, description: 'kept' },
+      },
+      $defs: { A: { type: 'string' } },
+    });
+    expect(types(model, 'Root')['a']).toEqual({ kind: 'string' });
+    expect(losses).toEqual([{ kind: 'keyword', name: 'properties' }]);
+  });
+
+  it('resolves many references in linear time', () => {
+    const schema = (count: number): string => {
+      const defs = Array.from({ length: count }, (_, index) => `"d${String(index)}":{}`);
+      const refs = Array.from(
+        { length: count },
+        (_, index) => `{"$ref":"#/$defs/d${String(index)}"}`,
+      );
+      return `{"type":"object","properties":{"a":{"anyOf":[${refs.join(',')}]}},"$defs":{${defs.join(',')}}}`;
+    };
+    const limits = { ...LIMITS, maxClasses: 100_000 };
+    // The best of three readings: the first warms the compiler up, and the tests running
+    // beside this one slow any single reading down.
+    const best = (text: string): number => {
+      let fastest = Infinity;
+      for (let run = 0; run < 3; run += 1) {
+        const started = performance.now();
+        read(text, limits);
+        fastest = Math.min(fastest, performance.now() - started);
+      }
+      return fastest;
+    };
+    const small = best(schema(10_000));
+    const large = best(schema(40_000));
+    // Four times the references: about four times the time (a quadratic walk gives 16, and
+    // took 15 s on the large one). About 0.4 s alone; the bound leaves room for coverage.
+    expect(large / small).toBeLessThan(8);
+    expect(large).toBeLessThan(3_000);
+  }, 30_000);
+
+  it('follows a long chain of aliases: only real nesting counts as depth', () => {
+    const defs: Record<string, unknown> = {};
+    for (let index = 0; index < 100; index += 1) {
+      defs[`A${String(index)}`] = { $ref: `#/$defs/A${String(index + 1)}` };
+    }
+    defs['A100'] = { type: 'string' };
+    const { model } = read({
+      type: 'object',
+      properties: { x: { $ref: '#/$defs/A0' } },
+      $defs: defs,
+    });
+    expect(types(model, 'Root')['x']).toEqual({ kind: 'string' });
+  });
+
+  it('refuses an endless chain of aliases as too complex, not too deep', () => {
+    const defs: Record<string, unknown> = {};
+    for (let index = 0; index < 5_000; index += 1) {
+      defs[`A${String(index)}`] = { $ref: `#/$defs/A${String(index + 1)}` };
+    }
+    defs['A5000'] = { type: 'string' };
+    expect(
+      readError({ type: 'object', properties: { x: { $ref: '#/$defs/A0' } }, $defs: defs }).code,
+    ).toBe('too-complex');
+  });
+
+  it('keeps the value the schema gives at the root and for the items of a list', () => {
+    const { model } = read({
+      type: 'object',
+      properties: {
+        tags: { type: 'array', items: { type: 'string', examples: ['red'] } },
+        grid: { type: 'array', items: { type: 'array', items: { type: 'integer', default: 3 } } },
+      },
+      examples: [{ tags: ['blue'] }],
+    });
+    expect(model.example).toMatchObject({
+      kind: 'object',
+      entries: [{ key: 'tags', value: { kind: 'array' } }],
+    });
+    const fields = shape(model, 'Root').fields;
+    expect(fields[0]?.example).toMatchObject({
+      kind: 'array',
+      items: [{ kind: 'string', value: 'red' }],
+    });
+    expect(fields[1]?.example).toMatchObject({
+      kind: 'array',
+      items: [{ kind: 'array', items: [{ kind: 'number', raw: '3' }] }],
+    });
+    const list = read({ type: 'array', items: { type: 'string', const: 'x' } }).model;
+    expect(list.example).toMatchObject({ kind: 'array', items: [{ kind: 'string', value: 'x' }] });
+  });
+
+  it('reads a nullable enum of one text as a nullable string', () => {
+    const { model } = read({
+      type: 'object',
+      properties: { a: { enum: ['a', null] }, b: { enum: ['a'] } },
+    });
+    expect(types(model, 'Root')).toEqual({
+      a: NULLABLE({ kind: 'string' }),
+      b: { kind: 'string' },
+    });
+    expect(model.enums).toEqual([]);
+  });
+
+  it('finds no type in a root that is true', () => {
+    expect(readError('true').code).toBe('no-declaration');
+    expect(readError('false').code).toBe('no-declaration');
+  });
+
+  it('says a missing definition and an anchor apart', () => {
+    const { losses } = read({
+      type: 'object',
+      properties: { a: { $ref: '#/$defs/Nope' }, b: { $ref: '#anchor' } },
+    });
+    expect(losses).toEqual([
+      { kind: 'missing-ref', name: '#/$defs/Nope' },
+      { kind: 'unfollowed-ref', name: '#anchor' },
+    ]);
+  });
+
+  it('names the root after the name asked when it has no title', () => {
+    const named = new JsonSchemaReader().read(
+      JSON.stringify({ type: 'object', properties: { a: { type: 'string' } } }),
+      { ...SOURCE_READ_DEFAULTS, rootName: 'Invoice' },
+      LIMITS,
+    );
+    expect(named.model.rootName).toBe('Invoice');
+    const titled = new JsonSchemaReader().read(
+      JSON.stringify({ title: 'Order', type: 'object', properties: { a: { type: 'string' } } }),
+      { ...SOURCE_READ_DEFAULTS, rootName: 'Invoice' },
+      LIMITS,
+    );
+    expect(titled.model.rootName).toBe('Order');
   });
 });

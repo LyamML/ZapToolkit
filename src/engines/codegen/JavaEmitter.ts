@@ -138,21 +138,24 @@ export class JavaEmitter implements CodeEmitter<JavaOptions> {
     const segments = packageSegments(options.packageName, RESERVED_MEMBERS.java);
     const folder = segments.map((segment) => `${segment}/`).join('');
     const [main, ...others] = model.shapes;
-    if (main === undefined) {
+    if (main === undefined && model.enums.length === 0) {
       return [{ name: `${folder}${model.rootName}.java`, content: noClassFile(segments) }];
     }
+    const enumFiles = (): GeneratedFile[] =>
+      model.enums.map((enumeration) => {
+        const file = new JavaFile(options, segments);
+        file.addEnum(enumeration, 0);
+        return { name: `${folder}${enumeration.name}.java`, content: file.text() };
+      });
+    // Enums alone (a schema of definitions) are top-level types: one file each.
+    if (main === undefined) return enumFiles();
     if (options.files === 'separate') {
       const classes = model.shapes.map((shape) => {
         const file = new JavaFile(options, segments);
         file.addClass(shape, 0, [], []);
         return { name: `${folder}${shape.name}.java`, content: file.text() };
       });
-      const enums = model.enums.map((enumeration) => {
-        const file = new JavaFile(options, segments);
-        file.addEnum(enumeration, 0);
-        return { name: `${folder}${enumeration.name}.java`, content: file.text() };
-      });
-      return [...classes, ...enums];
+      return [...classes, ...enumFiles()];
     }
     const file = new JavaFile(options, segments);
     file.addClass(main, 0, others, model.enums);
@@ -162,7 +165,7 @@ export class JavaEmitter implements CodeEmitter<JavaOptions> {
 
 function noClassFile(segments: readonly string[]): string {
   const head = segments.length > 0 ? `package ${segments.join('.')};\n\n` : '';
-  return `${head}// The JSON holds no object: there is no class to write.\n`;
+  return `${head}// The input holds no object: there is no class to write.\n`;
 }
 
 /** One `.java` file: its package, the imports its classes need, then the classes. */

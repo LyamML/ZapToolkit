@@ -1,5 +1,5 @@
 import { memberOf, type Sample } from './Sample';
-import { resolvePointer } from './SchemaPointer';
+import { givenValue, SchemaPointers } from './SchemaPointer';
 
 export interface ExampleOptions {
   /** Only the required properties (default), or all of them. */
@@ -59,11 +59,14 @@ class Walk {
   /** Values still allowed (EXAMPLE_LIMITS.nodes). */
   private budget: number = EXAMPLE_LIMITS.nodes;
   truncated = false;
+  private readonly pointers: SchemaPointers;
 
   constructor(
-    private readonly root: Sample,
+    root: Sample,
     private readonly options: ExampleOptions,
-  ) {}
+  ) {
+    this.pointers = new SchemaPointers(root);
+  }
 
   value(schema: Sample, depth: number): Plain {
     if (schema.kind !== 'object' || depth > MAX_DEPTH) {
@@ -76,7 +79,7 @@ class Walk {
     this.budget -= 1;
     const ref = memberOf(schema, '$ref');
     if (ref?.kind === 'string') {
-      const target = ref.value.startsWith('#') ? resolvePointer(this.root, ref.value) : undefined;
+      const target = ref.value.startsWith('#') ? this.pointers.resolve(ref.value) : undefined;
       return target === undefined ? null : this.value(target, depth + 1);
     }
     const given = this.given(schema);
@@ -96,14 +99,7 @@ class Walk {
 
   /** A value the schema writes itself. */
   private given(schema: Sample): Plain | undefined {
-    const examples = memberOf(schema, 'examples');
-    const example = examples?.kind === 'array' ? examples.items[0] : undefined;
-    const enumeration = memberOf(schema, 'enum');
-    const found =
-      example ??
-      memberOf(schema, 'default') ??
-      memberOf(schema, 'const') ??
-      (enumeration?.kind === 'array' ? enumeration.items[0] : undefined);
+    const found = givenValue(schema);
     return found === undefined ? undefined : plain(found);
   }
 

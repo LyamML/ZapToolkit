@@ -119,4 +119,6 @@ export interface TypeModel {
   readonly enums: readonly EnumType[];
   /** The name chosen for the root type. */
   readonly rootName: string;
+  /** The value the input gives for the whole example (a JSON Schema's `examples`, spec 2.3). */
+  readonly example?: Sample;
 }
