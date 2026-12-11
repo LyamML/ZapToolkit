@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Loss, LossKind } from '../../engines/data/model/Loss';
-import { firstRaggedLine, lossLine, lossMessage } from './messages';
+import { failureText, firstRaggedLine, lossLine, lossMessage } from './messages';
 import { texts } from './texts';
 
 const KINDS: readonly LossKind[] = [
@@ -26,6 +26,10 @@ const KINDS: readonly LossKind[] = [
   'formula-neutralized',
   'structure-flattened',
   'single-line-output',
+  'number-too-large',
+  'toml-key-order',
+  'xml-array-item',
+  'xml-empty-value',
 ];
 
 function loss(kind: LossKind, extra: Partial<Loss> = {}): Loss {
@@ -60,5 +64,19 @@ describe('data format messages', () => {
   it('finds the first ragged line', () => {
     expect(firstRaggedLine([loss('ragged-row', { where: ['line 12', '14'] })])).toBe(12);
     expect(firstRaggedLine([loss('comments-dropped')])).toBeUndefined();
+  });
+
+  it('names the character TOML cannot write, and the others', () => {
+    const notice = (unrepresentable: 'toml-character' | 'xml-character' | 'integer-range') => ({
+      code: 'not-representable' as const,
+      details: { path: 'a.b', unrepresentable, character: 'U+D800' },
+    });
+    for (const locale of ['en', 'fr'] as const) {
+      expect(failureText(notice('toml-character'), texts[locale], locale, 'TOML')).toContain(
+        'U+D800',
+      );
+      expect(failureText(notice('xml-character'), texts[locale], locale, 'XML')).toContain('XML');
+      expect(failureText(notice('integer-range'), texts[locale], locale, 'TOML')).toContain('64');
+    }
   });
 });

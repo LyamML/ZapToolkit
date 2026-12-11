@@ -71,7 +71,9 @@ export type UnrepresentableReason =
   /** An integer past 64 bits, to TOML. */
   | 'integer-range'
   /** A character XML 1.0 does not allow. */
-  | 'xml-character';
+  | 'xml-character'
+  /** A character TOML cannot write: half of a surrogate pair. */
+  | 'toml-character';
 
 export interface DataErrorDetails {
   readonly bytes?: number;

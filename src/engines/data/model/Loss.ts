@@ -42,7 +42,15 @@ export type LossKind =
   /** Nested objects flattened into `a.b` columns, or written as JSON text in a cell. */
   | 'structure-flattened'
   /** JSON Lines from a root that is not an array: one line. */
-  | 'single-line-output';
+  | 'single-line-output'
+  /** A number past the range of a double, written to YAML or TOML: read back as infinite. */
+  | 'number-too-large'
+  /** TOML: plain keys written before the tables that came first; `where` = the tables. */
+  | 'toml-key-order'
+  /** XML: arrays in arrays written as `<item>` elements; `where` = the paths. */
+  | 'xml-array-item'
+  /** XML: `""`, `null`, `[]` and `{}` all written as an empty element; `where` = the paths. */
+  | 'xml-empty-value';
 
 export interface Loss {
   readonly kind: LossKind;

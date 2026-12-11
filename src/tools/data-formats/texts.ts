@@ -154,6 +154,8 @@ const en = {
     tomlNull: (path: string) => `TOML cannot write null (at ${path}).`,
     integerRange: (path: string) =>
       `This integer does not fit in 64 bits: TOML cannot write it (at ${path}).`,
+    tomlCharacter: (character: string, path: string) =>
+      `The character ${character} cannot be written in TOML (at ${path}).`,
     xmlCharacter: (character: string, path: string) =>
       `The character ${character} is not allowed in XML (at ${path}).`,
     notRepresentable: (path: string) => `This value cannot be written in that format (at ${path}).`,
@@ -225,6 +227,12 @@ const en = {
       'structure-flattened': ({ count }) =>
         `Nested objects flattened or written as text in cells (${String(count)}).`,
       'single-line-output': () => 'One line written.',
+      'number-too-large': ({ items }) => `${items} will read as infinite.`,
+      'toml-key-order': () => 'Keys moved before the tables.',
+      'xml-array-item': ({ count }) =>
+        `Nested lists written as <item> elements (${String(count)}).`,
+      'xml-empty-value': ({ count }) =>
+        `Empty values written as empty elements (${String(count)}).`,
     } satisfies LossMessages,
     numbers: (count: number) => `${String(count)} ${plural(count, 'number', 'numbers')}`,
     booleans: (count: number) => `${String(count)} ${plural(count, 'boolean', 'booleans')}`,
@@ -381,6 +389,8 @@ const fr: DataTexts = {
     tomlNull: (path) => `TOML ne peut pas écrire null (à ${path}).`,
     integerRange: (path) =>
       `Cet entier dépasse 64 bits\u00a0: TOML ne peut pas l’écrire (à ${path}).`,
+    tomlCharacter: (character, path) =>
+      `Le caractère ${character} ne peut pas s’écrire en TOML (à ${path}).`,
     xmlCharacter: (character, path) =>
       `Le caractère ${character} n’est pas permis en XML (à ${path}).`,
     notRepresentable: (path) => `Cette valeur ne peut pas s’écrire dans ce format (à ${path}).`,
@@ -451,6 +461,12 @@ const fr: DataTexts = {
       'structure-flattened': ({ count }) =>
         `Objets imbriqués aplatis ou écrits en texte dans les cellules (${String(count)}).`,
       'single-line-output': () => 'Une seule ligne écrite.',
+      'number-too-large': ({ items }) => `${items} sera lu comme infini.`,
+      'toml-key-order': () => 'Clés déplacées avant les tables.',
+      'xml-array-item': ({ count }) =>
+        `Listes imbriquées écrites en éléments <item> (${String(count)}).`,
+      'xml-empty-value': ({ count }) =>
+        `Valeurs vides écrites en éléments vides (${String(count)}).`,
     },
     numbers: (count) => `${String(count)} ${plural(count, 'nombre', 'nombres')}`,
     booleans: (count) => `${String(count)} ${plural(count, 'booléen', 'booléens')}`,

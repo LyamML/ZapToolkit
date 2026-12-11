@@ -111,11 +111,16 @@ export function failureText(
     case 'toml-null':
       return t.failures.tomlNull(path);
     case 'not-representable':
-      return details.unrepresentable === 'xml-character'
-        ? t.failures.xmlCharacter(details.character ?? '', path)
-        : details.unrepresentable === 'integer-range'
-          ? t.failures.integerRange(path)
-          : t.failures.notRepresentable(path);
+      switch (details.unrepresentable) {
+        case 'xml-character':
+          return t.failures.xmlCharacter(details.character ?? '', path);
+        case 'toml-character':
+          return t.failures.tomlCharacter(details.character ?? '', path);
+        case 'integer-range':
+          return t.failures.integerRange(path);
+        default:
+          return t.failures.notRepresentable(path);
+      }
     case 'output-too-large':
       return t.failures.outputTooLarge;
     case 'not-text':
