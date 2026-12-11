@@ -16,6 +16,8 @@ export type DataErrorCode =
   | 'line-too-long'
   /** E6: more YAML aliases than the limit, or an expansion past the output limit. */
   | 'alias-limit'
+  /** E6: more YAML anchors than the limit, refused before the parser slows down. */
+  | 'anchor-limit'
   /** E7: a DOCTYPE that declares entities. */
   | 'xml-entities'
   /** E2: the source does not read; `position`, `reason`, `jsonIssue` for JSON. */

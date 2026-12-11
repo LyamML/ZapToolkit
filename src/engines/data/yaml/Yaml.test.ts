@@ -162,6 +162,22 @@ describe('YamlReader', () => {
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 
+  it('refuses thousands of anchors before the parser slows down', () => {
+    const text = Array.from({ length: 30_000 }, (_, i) => `- &a${String(i)} x`).join('\n');
+    const start = performance.now();
+    const error = failure(() => read(text));
+    expect(error.code).toBe('anchor-limit');
+    expect(error.details).toMatchObject({ limit: 1000 });
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('does not take a & inside a word or an address for an anchor', () => {
+    const text = Array.from({ length: 1500 }, (_, i) => `- http://x/?a=${String(i)}&b=2`).join(
+      '\n',
+    );
+    expect(() => read(text)).not.toThrow();
+  });
+
   it('stops an expansion that would pass the output limit', () => {
     const reader = new YamlReader({ ...DATA_LIMITS, maxOutputBytes: 200 });
     const text = `a: &a "${'x'.repeat(60)}"\nb: [*a, *a, *a, *a]\n`;

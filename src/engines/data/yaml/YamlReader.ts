@@ -79,6 +79,24 @@ const ITEM_WEIGHT = 8;
 /** Values an expansion of aliases may build, whatever they weigh. */
 const MAX_EXPANDED_NODES = 1_000_000;
 
+/** An anchor: `&name` after a space, a line start or a flow indicator. */
+const ANCHOR = /(?<![^\s[{,])&[^\s,[\]{}]/g;
+
+/**
+ * Counts the anchors of a text, stopping above the limit. An approximation (an `&` in a
+ * quoted text counts too), made to refuse before the parser starts: it is quadratic in the
+ * number of anchors, and a text of 30 000 of them takes seconds.
+ */
+function tooManyAnchors(text: string, limit: number): boolean {
+  ANCHOR.lastIndex = 0;
+  let count = 0;
+  while (ANCHOR.exec(text) !== null) {
+    count += 1;
+    if (count > limit) return true;
+  }
+  return false;
+}
+
 /**
  * Reads YAML into the common tree (spec § 2.4): several documents become one array, aliases
  * and merge keys are expanded (at most 100, never past the output limit), tags other than
@@ -89,6 +107,9 @@ export class YamlReader implements FormatReader<NoOptions> {
   constructor(private readonly limits: DataLimits = DATA_LIMITS) {}
 
   read(text: string): ReadResult {
+    if (tooManyAnchors(text, this.limits.maxAnchors)) {
+      throw new DataError('anchor-limit', { limit: this.limits.maxAnchors });
+    }
     const documents = parseAllDocuments(text, PARSE_OPTIONS);
     const lines = new LineIndex(text);
     for (const document of documents) {

@@ -22,6 +22,8 @@ export const DATA_LIMITS = {
   maxElements: 500_000,
   /** YAML aliases expanded, merge keys included. */
   maxAliases: 100,
+  /** YAML anchors defined: the parser slows down with their number, so they are counted first. */
+  maxAnchors: 1000,
   /** The text written, in UTF-8 bytes; also what an expansion of aliases may reach. */
   maxOutputBytes: 50 * MB,
   /** One conversion, then the worker is stopped. */
