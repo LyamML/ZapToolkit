@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import { dataHandoff } from '../../app/handoff/TextHandoff';
+import { Link } from '../../app/router/Link';
 import { Icon } from '../../ui/icons';
 import { CodeEditor } from './CodeEditor';
 import type { WorkshopState } from './JsonWorkshopSession';
@@ -312,6 +314,17 @@ function TextSide({
             session.changeSettings({ wrap });
           }}
         />
+        {/* The same JSON as CSV, YAML, XML, TOML: handed over in sessionStorage (D-065). */}
+        <Link
+          to="/data/convert"
+          className="btn btn-ghost btn-small json-other-languages"
+          onNavigate={() => {
+            dataHandoff.offer(state.text);
+          }}
+        >
+          <Icon name="swap" size={16} />
+          {t.display.otherFormats}
+        </Link>
       </SideSection>
     </>
   );
