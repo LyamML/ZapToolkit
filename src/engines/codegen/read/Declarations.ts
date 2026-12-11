@@ -1,5 +1,7 @@
+import type { JsonIssue } from '../../json/JsonParser';
 import type { LineColumn } from '../../json/LineIndex';
 import { ZapError } from '../../shared/ZapError';
+import type { Sample } from '../Sample';
 import type { TypeModel, TypeRef } from '../TypeModel';
 
 /**
@@ -23,6 +25,8 @@ export interface FieldDeclaration {
   readonly sourceName?: string;
   readonly type: TypeExpr;
   readonly optional: boolean;
+  /** The value a JSON Schema gives the field, for the example JSON. */
+  readonly example?: Sample;
 }
 
 /** A class extended, by name, with the types given to its parameters. */
@@ -70,7 +74,11 @@ export type ReadLoss =
    */
   | { readonly kind: 'union'; readonly name: string }
   /** A declaration that could not be read, by its first line (spec A12). */
-  | { readonly kind: 'unreadable'; readonly line: number };
+  | { readonly kind: 'unreadable'; readonly line: number }
+  /** A keyword of a JSON Schema converted without it (`allOf`, `if`; spec E11). */
+  | { readonly kind: 'keyword'; readonly name: string }
+  /** A `$ref` to another file or an address, never loaded (spec E12). */
+  | { readonly kind: 'external-ref'; readonly name: string };
 
 /** The kinds of declaration counted for the status line ("Java read · 2 records, 1 enum"). */
 export type DeclarationKind = 'class' | 'record' | 'interface' | 'type' | 'enum';
@@ -107,7 +115,17 @@ export interface SourceRead {
 export type SourcePosition = LineColumn;
 
 export type SourceReadErrorCode =
-  'no-declaration' | 'invalid-source' | 'too-deep' | 'too-many-classes' | 'too-many-fields';
+  | 'no-declaration'
+  | 'invalid-source'
+  | 'too-deep'
+  | 'too-many-classes'
+  | 'too-many-fields'
+  /** A JSON Schema whose JSON is broken: the fault, as for a JSON. */
+  | 'invalid-json'
+  /** A JSON Schema that is not one: no object, a `type` no schema has. */
+  | 'invalid-schema'
+  /** References that unfold into types too large to write (a "bomb" of `$ref`). */
+  | 'too-complex';
 
 /** Error raised by a reader of code; the converter turns it into its own. */
 export class SourceReadError extends ZapError {
@@ -115,7 +133,13 @@ export class SourceReadError extends ZapError {
 
   constructor(
     code: SourceReadErrorCode,
-    readonly details: { readonly count?: number; readonly position?: SourcePosition } = {},
+    readonly details: {
+      readonly count?: number;
+      readonly position?: SourcePosition;
+      readonly issue?: JsonIssue;
+      /** The `type` no schema has, as written. */
+      readonly name?: string;
+    } = {},
   ) {
     super(`Source reader: ${code}`, code);
   }

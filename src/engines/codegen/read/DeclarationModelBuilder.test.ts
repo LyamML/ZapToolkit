@@ -151,3 +151,43 @@ describe('LossLog', () => {
     expect(log.losses).toHaveLength(1_000);
   });
 });
+
+describe('DeclarationModelBuilder: a main type given (JSON Schema, lot 3)', () => {
+  it('puts the main class first, or keeps a main type that is no class', () => {
+    const declarations: Declaration[] = [
+      { kind: 'class', name: 'A', fields: [{ key: 'b', type: named('B'), optional: false }] },
+      { kind: 'class', name: 'B', fields: [] },
+    ];
+    const first = new DeclarationModelBuilder(new LossLog(), LIMITS).build(declarations, {
+      type: named('B'),
+      name: 'Main',
+    });
+    expect(first.shapes.map((shape) => shape.name)).toEqual(['B', 'A']);
+    expect(first.rootName).toBe('B');
+    const list = new DeclarationModelBuilder(new LossLog(), LIMITS).build(declarations, {
+      type: { kind: 'array', item: named('A') },
+      name: 'Main',
+    });
+    expect(list.rootName).toBe('Main');
+    expect(list.root.kind).toBe('array');
+    const text = new DeclarationModelBuilder(new LossLog(), LIMITS).build([], {
+      type: { kind: 'type', type: { kind: 'string' } },
+      name: 'Code',
+    });
+    expect(text).toEqual({ root: { kind: 'string' }, shapes: [], enums: [], rootName: 'Code' });
+  });
+
+  it('keeps the value a field is given', () => {
+    const example = { kind: 'string', value: 'x' } as const;
+    const model = new DeclarationModelBuilder(new LossLog(), LIMITS).build([
+      {
+        kind: 'class',
+        name: 'A',
+        fields: [
+          { key: 'a', type: { kind: 'type', type: { kind: 'string' } }, optional: false, example },
+        ],
+      },
+    ]);
+    expect(model.shapes[0]?.fields[0]?.example).toBe(example);
+  });
+});

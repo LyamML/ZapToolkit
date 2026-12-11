@@ -9,6 +9,12 @@ import {
 } from './Declarations';
 
 type ClassDeclaration = Extract<Declaration, { kind: 'class' }>;
+
+/** The main type a reader names itself, with the name of a main type that is no class. */
+export interface MainType {
+  readonly type: TypeExpr;
+  readonly name: string;
+}
 type AliasDeclaration = Extract<Declaration, { kind: 'alias' }>;
 
 interface OpenShape extends ObjectShape {
@@ -91,7 +97,11 @@ export class DeclarationModelBuilder {
     private readonly limits: SourceReadLimits,
   ) {}
 
-  build(declarations: readonly Declaration[]): TypeModel {
+  /**
+   * @param main the main type, when the input says it (the root of a JSON Schema); it may
+   *   be no class at all (an array, a text). Missing, it is the first class no other uses.
+   */
+  build(declarations: readonly Declaration[], main?: MainType): TypeModel {
     const order: ClassDeclaration[] = [];
     const enums: EnumType[] = [];
     for (const declaration of declarations) {
@@ -122,9 +132,21 @@ export class DeclarationModelBuilder {
           break;
       }
     }
-    if (order.length === 0) throw new SourceReadError('no-declaration');
+    if (order.length === 0 && main === undefined) throw new SourceReadError('no-declaration');
     for (const declaration of order) this.fill(declaration);
     const shapes = order.map((declaration) => this.shapeOf(declaration));
+    if (main !== undefined) {
+      const type = this.resolve(main.type, 0);
+      if (type.kind !== 'object') {
+        return { root: type, shapes, enums, rootName: main.name };
+      }
+      return {
+        root: type,
+        shapes: [type.shape, ...shapes.filter((shape) => shape !== type.shape)],
+        enums,
+        rootName: type.shape.name,
+      };
+    }
     const root = shapes.find((shape) => !this.used.has(shape)) ?? shapes[0];
     if (root === undefined) throw new SourceReadError('no-declaration');
     return {
@@ -178,11 +200,13 @@ export class DeclarationModelBuilder {
         throw new SourceReadError('too-many-fields', { count: this.fields });
       }
       const type = this.resolve(field.type, 0, shape);
-      shape.fields.push(
-        field.sourceName === undefined
-          ? { key: field.key, type, optional: field.optional }
-          : { key: field.key, sourceName: field.sourceName, type, optional: field.optional },
-      );
+      shape.fields.push({
+        key: field.key,
+        ...(field.sourceName === undefined ? {} : { sourceName: field.sourceName }),
+        type,
+        optional: field.optional,
+        ...(field.example === undefined ? {} : { example: field.example }),
+      });
     }
   }
 

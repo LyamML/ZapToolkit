@@ -210,3 +210,55 @@ describe('ExampleEmitter', () => {
     expect(new ExampleEmitter().naming().reserved.size).toBe(0);
   });
 });
+
+describe('ExampleEmitter: values a JSON Schema gives (spec 2.3, lot 3)', () => {
+  const given = (): TypeModel => {
+    const shape = openShape('Shape');
+    shape.fields.push(
+      field('total', NUMBER, { example: { kind: 'number', raw: '42.50' } }),
+      field(
+        'tags',
+        { kind: 'array', item: STRING },
+        {
+          example: {
+            kind: 'array',
+            items: [
+              { kind: 'string', value: 'a' },
+              { kind: 'null' },
+              { kind: 'boolean', value: false },
+            ],
+          },
+        },
+      ),
+      field(
+        'meta',
+        { kind: 'map', value: STRING },
+        {
+          example: {
+            kind: 'object',
+            entries: [{ key: '__proto__', value: { kind: 'string', value: 'kept' } }],
+          },
+        },
+      ),
+      field('note', nullable(STRING), {
+        optional: true,
+        example: { kind: 'string', value: 'given' },
+      }),
+    );
+    return { root: object(shape), shapes: [shape], enums: [], rootName: 'Shape' };
+  };
+
+  it('writes the value as given, numbers as written, keys as entries', () => {
+    expect(JSON.parse(example(given()))).toEqual({
+      total: 42.5,
+      tags: ['a', null, false],
+      meta: JSON.parse('{"__proto__": "kept"}') as unknown,
+      note: 'given',
+    });
+    expect(example(given())).toContain('"total": 42.50');
+  });
+
+  it('still leaves out an optional nullable field when asked', () => {
+    expect(JSON.parse(example(given(), { optionalFields: 'omit' }))).not.toHaveProperty('note');
+  });
+});

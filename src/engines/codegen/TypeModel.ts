@@ -1,3 +1,5 @@
+import type { Sample } from './Sample';
+
 /** String formats recognised when every value of a field has them (spec 2.5). */
 export type StringFormat = 'date-time' | 'date' | 'email' | 'uri' | 'uuid';
 
@@ -80,6 +82,11 @@ export interface Field {
   readonly type: TypeRef;
   /** Missing from some of the objects merged into this shape, or declared optional. */
   readonly optional: boolean;
+  /**
+   * The value a JSON Schema gives the field (`examples[0]`, `default`, `const`, a first
+   * `enum` value): the example JSON writes it instead of a guess (spec 2.3, point 3).
+   */
+  readonly example?: Sample;
 }
 
 /**
