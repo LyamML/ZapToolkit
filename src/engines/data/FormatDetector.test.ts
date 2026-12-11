@@ -71,4 +71,27 @@ describe('detectFormat (spec § 2.5)', () => {
       }
     }
   });
+
+  it('prefers a regular table to YAML or TOML (review)', () => {
+    expect(format('name,note\nZap,"ratio: 2"\nQR,x\n')).toBe('csv');
+    expect(format('time: start,end\n1,2\n3,4\n')).toBe('csv');
+    expect(format('a=1,b=2\nc=3,d=4\n')).toBe('csv');
+    expect(format('key: value\nother: thing\n')).toBe('yaml');
+    expect(format('a = 1\nb = 2\n')).toBe('toml');
+  });
+
+  it('does not take an INI file for TOML', () => {
+    expect(format('[server]\nhost=localhost\nport=8080\n')).not.toBe('toml');
+    expect(format('[server]\nname=My Server\n')).not.toBe('toml');
+    expect(format('[server]\nhost = "localhost"\nport = 8080\n')).toBe('toml');
+    expect(format('[[items]]\n')).not.toBe('toml');
+    expect(format('[section]\nkey=value\nother=1')).not.toBe('yaml');
+    expect(format('[s]\nk=v')).not.toBe('yaml');
+  });
+
+  it('reads flow YAML that JSON cannot read as YAML', () => {
+    expect(format('{a: 1, b: [x, y]}')).toBe('yaml');
+    expect(format('[a, b]\n')).toBe('yaml');
+    expect(format('{"a": 1}')).toBe('json');
+  });
 });

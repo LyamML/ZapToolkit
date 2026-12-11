@@ -12,6 +12,15 @@ const XML_START = /^(?:<\?xml|<!--|<!DOCTYPE|<[\p{L}_])/u;
 const TOML_HEADER = /^\[\[?[^[\]\n]+\]\]?[ \t]*(?:#.*)?$/;
 const TOML_PAIR =
   /^(?:[A-Za-z0-9_-]+|"[^"\n]*"|'[^'\n]*')(?:[ \t]*\.[ \t]*(?:[A-Za-z0-9_-]+|"[^"\n]*"|'[^'\n]*'))*[ \t]*=/;
+/**
+ * What may follow `=` in TOML: a string, an array or inline table, a boolean, or a number
+ * or date alone on its line. `host=localhost` (INI) and `a=1,b=2` are not TOML.
+ */
+const TOML_VALUE =
+  /^[ \t]*(?:["'[{]|(?:true|false|[+-]?(?:inf|nan)|[+-]?[0-9][0-9_:.eE+\-TZtz ]*?)[ \t]*(?:#.*)?$)/;
+/** Flow YAML that JSON refuses: a bare key (`{a: 1}`) or a bare word in a list (`[a, b]`). */
+const FLOW_YAML = /^(?:\{\s*([A-Za-z_][\w-]*)\s*:|\[\s*([A-Za-z_][\w-]*)\s*[,\]])/;
+const JSON_WORDS = new Set(['true', 'false', 'null']);
 const YAML_START =
   /^(?:---|%YAML|-(?:[ \t]|$)|(?:[^\s#:'"{[\]][^:\n]*|"[^"\n]*"|'[^'\n]*'):(?:[ \t]|$))/;
 
@@ -24,6 +33,12 @@ function significantLines(sample: string, comment?: string): string[] {
     if (lines.length >= DATA_LIMITS.detectLines) break;
   }
   return lines;
+}
+
+/** A `key = value` line whose value reads as TOML. */
+function tomlPair(line: string): boolean {
+  const match = TOML_PAIR.exec(line);
+  return match !== null && TOML_VALUE.test(line.slice(match[0].length));
 }
 
 function parses(text: string): boolean {
@@ -70,9 +85,10 @@ class FormatChecks {
       if (this.complete && parses(this.sample)) return 'json';
       if (this.jsonLines()) return 'jsonl';
       if (!this.complete && !this.toml()) return 'json';
+      if (this.flowYaml() && !this.toml(true)) return 'yaml';
     }
-    if (this.toml()) return 'toml';
-    if (this.yaml()) return 'yaml';
+    if (this.toml(true)) return 'toml';
+    if (this.yaml()) return this.tableOverYaml() ?? 'yaml';
     // A broken JSON stays JSON, so that the reader can show where it breaks.
     return this.delimited() ?? (this.bracketed() ? 'json' : undefined);
   }
@@ -112,10 +128,47 @@ class FormatChecks {
     return whole.length >= 2 && whole.every((line) => /^\s*[{[]/.test(line) && parses(line));
   }
 
-  /** Every line at the left edge is a `[table]` header or a `key = value` pair. */
-  private toml(): boolean {
+  /**
+   * Every line at the left edge is a `[table]` header or a `key = value` pair.
+   * @param withPair at least one pair too: a lone `[x]` is TOML only by its extension.
+   */
+  private toml(withPair = false): boolean {
     const edge = significantLines(this.sample, '#').filter((line) => /^[^\s\]}]/.test(line));
-    return edge.length > 0 && edge.every((line) => TOML_HEADER.test(line) || TOML_PAIR.test(line));
+    return (
+      edge.length > 0 &&
+      (!withPair || edge.some((line) => !TOML_HEADER.test(line))) &&
+      edge.every((line) => TOML_HEADER.test(line) || tomlPair(line))
+    );
+  }
+
+  /**
+   * A whole text that JSON refuses but that reads as flow YAML (`{a: 1}`, `[a, b]`): it
+   * also ends on the bracket it opened with (an INI file goes on after its `[section]`).
+   */
+  private flowYaml(): boolean {
+    const match = FLOW_YAML.exec(this.sample);
+    const word = match?.[1] ?? match?.[2];
+    const closing = this.sample.startsWith('{') ? '}' : ']';
+    return (
+      this.complete &&
+      word !== undefined &&
+      !JSON_WORDS.has(word) &&
+      this.sample.trimEnd().endsWith(closing)
+    );
+  }
+
+  /**
+   * A table whose first line happens to hold `: ` (`Note: a,b`): CSV when the lines split
+   * evenly and the first key holds the delimiter, or no line after the first looks like YAML.
+   */
+  private tableOverYaml(): DataFormatId | undefined {
+    const table = this.delimited();
+    if (table === undefined) return undefined;
+    const delimiter = table === 'tsv' ? '\t' : detectDelimiter(this.sample).delimiter;
+    const [first = '', ...rest] = significantLines(this.sample, '#');
+    const key = first.slice(0, first.indexOf(':'));
+    const yamlAfter = rest.some((line) => /^\s/.test(line) || YAML_START.test(line));
+    return key.includes(delimiter) || !yamlAfter ? table : undefined;
   }
 
   private yaml(): boolean {
