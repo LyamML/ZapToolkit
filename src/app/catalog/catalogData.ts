@@ -995,11 +995,12 @@ export const catalog = new Catalog([
         'unit-converter',
         { en: 'Unit converter', fr: 'Convertisseur d’unités' },
         {
-          en: 'Length, weight, temperature, speed, bytes.',
-          fr: 'Longueur, poids, température, vitesse, octets.',
-        }, // provisional
+          en: 'Lengths, weights, temperatures, bytes and more, both ways.',
+          fr: 'Longueurs, poids, températures, octets et plus, dans les deux sens.',
+        },
         'units',
-        'unit-converter length-converter weight-converter temperature-converter speed-converter area-converter volume-converter bytes-converter',
+        'unit-converter length-converter weight-converter temperature-converter speed-converter area-converter volume-converter bytes-converter inch pouce feet pieds mile fahrenheit celsius kelvin gio gib kio kib mpg psi kcal',
+        '/math/units',
       ),
       tool(
         'percentages',
