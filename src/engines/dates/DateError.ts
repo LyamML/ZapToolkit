@@ -23,7 +23,11 @@ export type DateErrorCode =
   /** E7: more than the length limit. */
   | 'too-long'
   /** A time zone written in brackets that does not exist: `zone`. */
-  | 'unknown-zone';
+  | 'unknown-zone'
+  /** An offset no zone can have (`+25:00`, `+99:99`): `offset`, as written. */
+  | 'invalid-offset'
+  /** An offset and a zone that disagree (RFC 9557): `offset`, `zone`. */
+  | 'offset-mismatch';
 
 export interface DateErrorDetails {
   readonly year?: number;
@@ -32,6 +36,7 @@ export interface DateErrorDetails {
   readonly week?: number;
   readonly time?: string;
   readonly zone?: string;
+  readonly offset?: string;
 }
 
 /** Raised by the readers; `DateReader.read` turns it into an outcome. */

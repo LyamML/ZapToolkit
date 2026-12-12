@@ -1,6 +1,6 @@
 import type { Reading, ReadingNote, RelativeUnit } from '../Reading';
 import type { TemporalApi } from '../TemporalProvider';
-import { alternation, ONE_WORDS, RELATIVE_UNITS, RELATIVE_WORDS } from './DateWords';
+import { alternation, ONE_WORDS, own, RELATIVE_UNITS, RELATIVE_WORDS } from './DateWords';
 import type { InputReader, ReaderInput } from './InputReader';
 import { WallClock } from './WallClock';
 
@@ -29,8 +29,11 @@ export class RelativeReader implements InputReader {
   }
 
   read({ folded, options }: ReaderInput): Reading | undefined {
-    const start = options.now.toZonedDateTimeISO(options.zone);
-    const word = RELATIVE_WORDS[folded];
+    // From the whole second: « maintenant » has no decimals to copy (spec 2.4).
+    const start = options.now
+      .round({ smallestUnit: 'second', roundingMode: 'floor' })
+      .toZonedDateTimeISO(options.zone);
+    const word = own(RELATIVE_WORDS, folded);
     if (word !== undefined) {
       if (!word.midnight) {
         return this.reading(start, 0, 'seconds', false, []);
@@ -45,7 +48,7 @@ export class RelativeReader implements InputReader {
         sign === 0 ? parts.slice(1) : ['', ...parts.slice(1)];
       const count = ONE_WORDS.includes(amountText ?? '') ? 1 : Number(amountText);
       const amount = (sign === 0 ? (signText === '-' ? -1 : 1) : sign) * count;
-      const unit = RELATIVE_UNITS[unitText ?? ''] ?? 'days';
+      const unit = own(RELATIVE_UNITS, unitText ?? '') ?? 'days';
       const end = this.clock.inRange(() => start.add({ [unit]: amount }));
       const notes: ReadingNote[] =
         (unit === 'months' || unit === 'years') && end.day !== start.day

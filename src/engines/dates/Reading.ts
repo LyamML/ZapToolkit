@@ -66,6 +66,8 @@ export interface DateSource {
   /** The text carried its own offset (`Z`, `+05:00`, `GMT`) or zone (`[Asia/Tokyo]`): A8. */
   readonly written?: 'offset' | 'zone';
   readonly order?: OrderChoice;
+  /** A time alone (`14:30`): today, in the reading zone. */
+  readonly timeOnly?: boolean;
 }
 
 export interface RelativeSource {
@@ -104,7 +106,9 @@ export type ReadingNote =
   /** « lundi 11 décembre 2026 » when the 11th is a Friday: `written`, `actual` from 1 (Monday). */
   | { readonly code: 'weekday-mismatch'; readonly written: number; readonly actual: number }
   /** Digits past the nanosecond, dropped. */
-  | { readonly code: 'truncated' };
+  | { readonly code: 'truncated' }
+  /** `[u-ca=hebrew]`: the date is read in the ISO calendar, the one written is not used. */
+  | { readonly code: 'calendar-ignored'; readonly calendar: string };
 
 export interface Reading {
   readonly instant: Temporal.Instant;

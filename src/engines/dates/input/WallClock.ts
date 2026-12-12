@@ -19,6 +19,16 @@ export interface Placed {
  * wrong part) and places a wall-clock time in its time zone, saying when that time does
  * not exist or exists twice (A6, A7).
  */
+/** Whether Temporal knows the zone (IANA name or offset): the one check of a zone name. */
+export function knowsZone(temporal: TemporalApi, zone: string): boolean {
+  try {
+    temporal.Now.zonedDateTimeISO(zone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export class WallClock {
   constructor(private readonly temporal: TemporalApi) {}
 
@@ -26,13 +36,19 @@ export class WallClock {
   date(fields: DateFields): Temporal.PlainDate {
     const { year, month, day } = fields;
     if (month < 1 || month > 12) throw new DateError('invalid-month', { month });
-    const days = this.inRange(() =>
-      this.temporal.PlainYearMonth.from({ year, month }, { overflow: 'reject' }),
-    ).daysInMonth;
-    if (day < 1 || day > days) throw new DateError('invalid-day', { year, month, day });
-    return this.inRange(() =>
-      this.temporal.PlainDate.from({ year, month, day }, { overflow: 'reject' }),
-    );
+    const first = this.inRange(() => this.temporal.PlainDate.from({ year, month, day: 1 }));
+    if (!this.exists(fields)) throw new DateError('invalid-day', { year, month, day });
+    return first.with({ day });
+  }
+
+  /** Whether the month has that day: the one check of the days of a month. */
+  exists({ year, month, day }: DateFields): boolean {
+    if (month < 1 || month > 12 || day < 1) return false;
+    try {
+      return day <= this.temporal.PlainYearMonth.from({ year, month }).daysInMonth;
+    } catch {
+      return false;
+    }
   }
 
   /** The date and time, checked; midnight when there is no time. */
@@ -88,12 +104,7 @@ export class WallClock {
 
   /** Whether the zone exists (IANA name or offset). */
   knowsZone(zone: string): boolean {
-    try {
-      this.temporal.Now.zonedDateTimeISO(zone);
-      return true;
-    } catch {
-      return false;
-    }
+    return knowsZone(this.temporal, zone);
   }
 
   /** Runs a Temporal call; its RangeError past the limits of Temporal is E5. */

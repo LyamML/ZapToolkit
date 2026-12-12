@@ -5,6 +5,7 @@ import type { InputReader } from './input/InputReader';
 import { IsoReader } from './input/IsoReader';
 import { NumericDateReader } from './input/NumericDateReader';
 import { RelativeReader } from './input/RelativeReader';
+import { TimeReader } from './input/TimeReader';
 import { TimestampReader } from './input/TimestampReader';
 import { WrittenDateReader } from './input/WrittenDateReader';
 import type { ReadOptions, ReadOutcome, Reading } from './Reading';
@@ -25,6 +26,7 @@ export class DateReader {
     this.readers = [
       new TimestampReader(temporal),
       new IsoReader(temporal),
+      new TimeReader(temporal),
       new NumericDateReader(temporal),
       new WrittenDateReader(temporal),
       new RelativeReader(temporal),

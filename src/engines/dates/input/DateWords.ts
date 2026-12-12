@@ -167,6 +167,14 @@ export const RELATIVE_WORDS: Readonly<Record<string, { days: number; midnight: b
   'apres-demain': { days: 2, midnight: true },
 };
 
+/**
+ * A word of one of the tables, own keys only: `constructor` or `__proto__` are not words,
+ * whatever `Object.prototype` holds.
+ */
+export function own<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
 /** An alternation of the keys, longest first, so that `janvier` wins over `jan`. */
 export function alternation(...lists: readonly Readonly<Record<string, unknown>>[]): string {
   const words = new Set<string>();

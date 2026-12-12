@@ -21,12 +21,14 @@ export const NANOSECONDS: Readonly<Record<TimestampUnit, bigint>> = {
 /** Decimal places that still fall on a whole nanosecond. */
 const PLACES: Readonly<Record<TimestampUnit, number>> = { s: 9, ms: 6, us: 3, ns: 0 };
 
-/** A whole or decimal number; spaces and `_` between digits are grouping (`1 700 000 000`). */
+/** A whole or decimal number. */
 const NUMBER = /^([+-]?)(\d+)(?:\.(\d+))?$/;
-const GROUPING = /(?<=\d)[ _\u00a0\u202f](?=\d)/g;
+/** The same, its whole part in groups of three (`1 700 000 000`, `1_700_000_000`). */
+const GROUPED = /^([+-]?)(\d{1,3}(?:[ _\u00a0\u202f]\d{3})+)(?:\.(\d+))?$/;
+const SEPARATOR = /[ _\u00a0\u202f]/g;
 
-/** `<t:1765497600>` or `<t:1765497600:R>`: Discord's tag, always in seconds (D-069 § 2). */
-const DISCORD = /^<t:([+-]?\d+)(?::([a-z]))?>$/i;
+/** `<t:1765497600>` or `<t:1765497600:R>`, as Discord writes it, always in seconds (D-069 § 2). */
+const DISCORD = /^<t:(-?\d+)(?::([tTdDfFR]))?>$/;
 
 /** The unit guessed from the number of digits, like the references (spec § 2.5). */
 export function guessUnit(digits: number): TimestampUnit {
@@ -47,14 +49,15 @@ export class TimestampReader implements InputReader {
   read({ text, options }: ReaderInput): Reading | undefined {
     const discord = DISCORD.exec(text);
     if (discord !== null) return this.discord(discord[1] ?? '', discord[2]);
-    const number = NUMBER.exec(text.replace(GROUPING, ''));
+    const number = NUMBER.exec(text) ?? GROUPED.exec(text);
     if (number === null) return undefined;
-    const [, sign = '', whole = '', decimals] = number;
+    const [, sign = '', grouped = '', decimals] = number;
+    const whole = grouped.replace(SEPARATOR, '');
     const digits = whole.length;
     if (digits > DATE_LIMITS.maxDigits) throw new DateError('too-many-digits');
     const guessed = options.unit === 'auto';
-    const unit =
-      options.unit !== 'auto' ? options.unit : decimals === undefined ? guessUnit(digits) : 's';
+    // The digits of the whole part give the unit: `1700000000000.5` is in milliseconds.
+    const unit = options.unit !== 'auto' ? options.unit : guessUnit(digits);
     const kept = (decimals ?? '').slice(0, PLACES[unit]);
     const notes: ReadingNote[] =
       kept.length < (decimals ?? '').length && /[1-9]/.test((decimals ?? '').slice(kept.length))

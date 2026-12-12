@@ -33,7 +33,7 @@ export function fullYear(twoDigits: number, today: number): number {
 export class NumericDateReader implements InputReader {
   private readonly clock: WallClock;
 
-  constructor(private readonly temporal: TemporalApi) {
+  constructor(temporal: TemporalApi) {
     this.clock = new WallClock(temporal);
   }
 
@@ -77,7 +77,6 @@ export class NumericDateReader implements InputReader {
 
   private exists(a: number, b: number, year: number, order: DayMonthOrder): boolean {
     const [month, day] = order === 'day-month' ? [b, a] : [a, b];
-    if (month < 1 || month > 12 || day < 1) return false;
-    return day <= this.temporal.PlainYearMonth.from({ year, month }).daysInMonth;
+    return this.clock.exists({ year, month, day });
   }
 }

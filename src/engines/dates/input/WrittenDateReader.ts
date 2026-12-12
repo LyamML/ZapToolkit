@@ -1,10 +1,10 @@
 import { DateError } from '../DateError';
 import type { Reading, ReadingNote } from '../Reading';
 import type { TemporalApi } from '../TemporalProvider';
-import { alternation, MONTHS, WEEKDAY_EXTRA, WEEKDAYS } from './DateWords';
+import { alternation, MONTHS, own, WEEKDAY_EXTRA, WEEKDAYS } from './DateWords';
 import type { InputReader, ReaderInput } from './InputReader';
-import { normaliseOffset } from './IsoReader';
 import { fullYear } from './NumericDateReader';
+import { readOffset } from './Offset';
 import { readTime, TIME_PATTERN } from './TimeOfDay';
 import { WallClock } from './WallClock';
 
@@ -51,7 +51,7 @@ export class WrittenDateReader implements InputReader {
     if (parts === null) return undefined;
     const [, weekday, dayFirst, monthAfter, monthFirst, dayAfter, yearText, time, zone] = parts;
     const day = Number(dayFirst ?? dayAfter);
-    const month = MONTHS[monthAfter ?? monthFirst ?? ''] ?? 0;
+    const month = own(MONTHS, monthAfter ?? monthFirst ?? '') ?? 0;
     const today = options.now.toZonedDateTimeISO(options.zone).year;
     if (yearText?.length === 2) {
       throw new DateError('two-digit-year', { year: fullYear(Number(yearText), today) });
@@ -61,13 +61,13 @@ export class WrittenDateReader implements InputReader {
     const wall = this.clock.dateTime({ year, month, day }, fields);
     const notes: ReadingNote[] = [];
     const written =
-      weekday === undefined ? undefined : (WEEKDAYS[weekday] ?? WEEKDAY_EXTRA[weekday]);
+      weekday === undefined ? undefined : (own(WEEKDAYS, weekday) ?? own(WEEKDAY_EXTRA, weekday));
     if (written !== undefined && written !== wall.dayOfWeek) {
       notes.push({ code: 'weekday-mismatch', written, actual: wall.dayOfWeek });
     }
     const hasTime = fields !== undefined;
     if (zone !== undefined) {
-      const offset = ZONE_NAMES[zone] ?? normaliseOffset(zone);
+      const offset = own(ZONE_NAMES, zone) ?? readOffset(zone);
       return {
         instant: this.clock.atOffset(wall, offset),
         source: { kind: 'date', hasTime, zone: offset, written: 'offset' },
