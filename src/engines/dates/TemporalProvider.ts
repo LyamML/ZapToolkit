@@ -15,7 +15,7 @@ export class TemporalProvider {
     return new TemporalProvider(
       () => (globalThis as { Temporal?: TemporalApi }).Temporal,
       // The same standard: its types are TypeScript's own, copied.
-      () => import('temporal-polyfill').then(({ Temporal }) => Temporal),
+      () => import('temporal-polyfill/implementation').then(({ Temporal }) => Temporal),
     );
   }
 
