@@ -48,7 +48,10 @@ function scaled(nanoseconds: bigint, unit: bigint): string {
 }
 
 /** The parts a date or time style stands for: an era cannot be added to a style. */
-function partsOf(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
+function partsOf(
+  options: Intl.DateTimeFormatOptions,
+  locale: DateLocale,
+): Intl.DateTimeFormatOptions {
   const { dateStyle, timeStyle, ...rest } = options;
   const date: Intl.DateTimeFormatOptions =
     dateStyle === undefined
@@ -65,11 +68,57 @@ function partsOf(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOption
     timeStyle === undefined
       ? {}
       : {
-          hour: 'numeric',
+          hour: hourStyle(locale),
           minute: '2-digit',
           ...(timeStyle === 'short' ? {} : { second: '2-digit' }),
         };
   return { ...rest, ...date, ...time };
+}
+
+/** The parts of « il y a 3 ans », counted on the calendar of the zone. */
+type Span = Readonly<Record<RelativeUnit, number>>;
+
+function calendarSpan(
+  instant: Temporal.Instant,
+  now: Temporal.Instant,
+  zone: string,
+): Span | undefined {
+  try {
+    const span = now.toZonedDateTimeISO(zone).until(instant.toZonedDateTimeISO(zone), {
+      largestUnit: 'years',
+      smallestUnit: 'seconds',
+      roundingMode: 'trunc',
+    });
+    return {
+      years: span.years,
+      months: span.months,
+      weeks: Math.trunc(span.days / 7),
+      days: span.days,
+      hours: span.hours,
+      minutes: span.minutes,
+      seconds: span.seconds,
+    };
+  } catch (error) {
+    // Near the limits of Temporal, the calendar steps past them: the elapsed time is used.
+    if (error instanceof RangeError) return undefined;
+    /* v8 ignore next -- Temporal throws RangeError only */
+    throw error;
+  }
+}
+
+/** Seconds, then days and years of 365.2425 days: no step of the count can overflow. */
+function elapsedSpan(instant: Temporal.Instant, now: Temporal.Instant): Span {
+  const seconds = (instant.epochNanoseconds - now.epochNanoseconds) / NANOSECONDS.s;
+  const days = seconds / 86_400n;
+  return {
+    years: Number((days * 10_000n) / 3_652_425n),
+    months: 0,
+    weeks: Number(days / 7n),
+    days: Number(days),
+    hours: Number(seconds / 3_600n),
+    minutes: Number(seconds / 60n),
+    seconds: Number(seconds),
+  };
 }
 
 function format(
@@ -78,13 +127,25 @@ function format(
   locale: DateLocale,
   options: Intl.DateTimeFormatOptions,
 ): string {
-  // Before year 1 the era is written (« 20 avril 271822 av. J.-C. »), else the year lies.
-  const beforeYearOne = instant.toZonedDateTimeISO(zone).year < 1;
-  const shown = beforeYearOne ? { ...partsOf(options), era: 'short' as const } : options;
+  // Before year 1 the era is written (« 20 avril 271822 av. J.-C. »), else the year lies;
+  // a time alone has no year to mislead.
+  const hasDate =
+    options.dateStyle !== undefined || options.year !== undefined || options.day !== undefined;
+  const beforeYearOne = hasDate && instant.toZonedDateTimeISO(zone).year < 1;
+  const shown = beforeYearOne ? { ...partsOf(options, locale), era: 'short' as const } : options;
   // Temporal's range is the same as Date's: every instant has its millisecond count.
-  return new Intl.DateTimeFormat(locale, { ...shown, timeZone: zone }).format(
+  const parts = new Intl.DateTimeFormat(locale, { ...shown, timeZone: zone }).formatToParts(
     instant.epochMilliseconds,
   );
+  // French writes the first of the month « 1er » (« vendredi 1er mai »), Intl does not.
+  return parts
+    .map(({ type, value }) => (locale === 'fr' && type === 'day' && value === '1' ? '1er' : value))
+    .join('');
+}
+
+/** « 02:30 » in French, « 2:30 AM » in English. */
+function hourStyle(locale: DateLocale): '2-digit' | 'numeric' {
+  return locale === 'fr' ? '2-digit' : 'numeric';
 }
 
 const two = (value: number): string => String(value).padStart(2, '0');
@@ -131,30 +192,20 @@ export const DateFormats = {
 
   /**
    * « il y a 3 ans », « dans 2 semaines », « maintenant »: the largest unit that is not
-   * zero, counted on the calendar of the zone, cut and not rounded.
+   * zero, counted on the calendar of the zone, cut and not rounded. « Now » is taken at the
+   * whole second, as a relative expression is (« dans 2 semaines » stays 2 weeks).
    */
   relative(
     instant: Temporal.Instant,
-    now: Temporal.Instant,
+    current: Temporal.Instant,
     zone: string,
     locale: DateLocale,
   ): string {
-    const from = now.toZonedDateTimeISO(zone);
-    const to = instant.toZonedDateTimeISO(zone);
-    const span = from.until(to, {
-      largestUnit: 'years',
-      smallestUnit: 'seconds',
-      roundingMode: 'trunc',
-    });
-    const parts: Readonly<Record<RelativeUnit, number>> = {
-      years: span.years,
-      months: span.months,
-      weeks: Math.trunc(span.days / 7),
-      days: span.days,
-      hours: span.hours,
-      minutes: span.minutes,
-      seconds: span.seconds,
-    };
+    const now = current.round({ smallestUnit: 'second', roundingMode: 'floor' });
+    // From the whole second, as a relative expression is read (spec 2.4): « dans 2 semaines »
+    // stays two weeks and not 13 days 23:59:59.
+    const from = now.round({ smallestUnit: 'second', roundingMode: 'floor' });
+    const parts = calendarSpan(instant, from, zone) ?? elapsedSpan(instant, from);
     const unit = RELATIVE_ORDER.find((name) => parts[name] !== 0);
     if (unit === undefined) {
       return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'second');
@@ -205,7 +256,7 @@ export const DateFormats = {
     });
     const withSeconds = at.second !== 0 || at.millisecond !== 0;
     const time = format(instant, zone, locale, {
-      hour: locale === 'fr' ? '2-digit' : 'numeric',
+      hour: hourStyle(locale),
       minute: '2-digit',
       ...(withSeconds ? { second: '2-digit' } : {}),
     });
@@ -219,7 +270,7 @@ export const DateFormats = {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
-      hour: '2-digit',
+      hour: hourStyle(locale),
       minute: '2-digit',
       second: '2-digit',
     });
