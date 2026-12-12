@@ -463,3 +463,142 @@ describe('TypeConverterSession, from code (lot 2)', () => {
     });
   });
 });
+
+const SCHEMA = JSON.stringify(
+  {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    title: 'Tool',
+    type: 'object',
+    properties: { id: { type: 'string' }, ready: { type: 'boolean' } },
+    required: ['id', 'ready'],
+  },
+  null,
+  2,
+);
+
+/** The schema reader is loaded on first use: the answer takes more than one turn. */
+async function done(session: TypeConverterSession): Promise<void> {
+  await vi.waitFor(() => {
+    expect(session.getState().pending).toBe(false);
+  });
+}
+
+describe('TypeConverterSession, from a JSON Schema (lot 3)', () => {
+  it('detects a schema pasted over a JSON, and a JSON pasted over a schema', async () => {
+    const session = start();
+    await settle();
+    session.setText(SCHEMA);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json-schema', target: 'java' });
+    expect(firstFile(session)).toContain('public class Tool');
+    expect(session.getState().output?.counts).toMatchObject({ class: 1 });
+    session.setText(JSON_TEXT);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json', target: 'java' });
+  });
+
+  it('keeps a schema a schema while a brace is missing, with its fault', async () => {
+    const session = start(SCHEMA);
+    await done(session);
+    session.setText(SCHEMA.slice(0, -1));
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json-schema', stale: true });
+    expect(session.getState().issue).toBeDefined();
+    session.setText(`"title": "x"\n}`);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    expect(session.getState().source).toBe('json-schema');
+    await settle();
+  });
+
+  it('tells a schema it cannot read', async () => {
+    const session = start(SCHEMA);
+    session.setSource('json-schema');
+    session.setText('{"type": "strng"}');
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState().failure).toEqual({ code: 'invalid-schema', name: 'strng' });
+  });
+
+  it('goes both ways between a schema and Java, TypeScript or an example JSON', async () => {
+    expect(reverseOf({ source: 'json-schema', target: 'java' })).toEqual({
+      source: 'java',
+      target: 'json-schema',
+    });
+    expect(reverseOf({ source: 'typescript', target: 'json-schema' })).toEqual({
+      source: 'json-schema',
+      target: 'typescript',
+    });
+    expect(reverseOf({ source: 'json', target: 'json-schema' })).toEqual({
+      source: 'json-schema',
+      target: 'json-example',
+    });
+    expect(reverseOf({ source: 'json-schema', target: 'json-example' })).toEqual({
+      source: 'json',
+      target: 'json-schema',
+    });
+    expect(reverseOf({ source: 'json-schema', target: 'zod' })).toBeUndefined();
+    const session = start(SCHEMA);
+    await done(session);
+    session.applySwap(swapPlan(session.getState()) ?? { source: 'json', target: 'java', text: '' });
+    expect(session.getState()).toMatchObject({ source: 'java', target: 'json-schema' });
+    await vi.waitFor(() => {
+      expect(firstFile(session)).toContain('"ready": {');
+    });
+  });
+});
+
+describe('TypeConverterSession, from a JSON Schema: review fixes', () => {
+  const BARE_SCHEMA = '{"properties": {"a": {"type": "string"}}}';
+
+  it('keeps the language of an opened .schema.json until the text changes', async () => {
+    const session = start();
+    await done(session);
+    session.replaceText(BARE_SCHEMA, 'json-schema');
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json-schema', sourceChosen: false });
+    expect(firstFile(session)).toContain('private String a;');
+    session.setTarget('typescript');
+    await done(session);
+    expect(session.getState().source).toBe('json-schema');
+    session.setText(`${BARE_SCHEMA} `);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState().source).toBe('json');
+  });
+
+  it('reads a data file that names its $schema as a JSON (tsconfig.json)', async () => {
+    const tsconfig =
+      '{"$schema": "https://json.schemastore.org/tsconfig", "compilerOptions": {"strict": true}}';
+    const session = start();
+    await done(session);
+    session.setText(tsconfig);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json', failure: undefined });
+    expect(firstFile(session)).toContain('class CompilerOptions');
+  });
+
+  it('keeps a schema chosen by hand, even one without types', async () => {
+    const session = start('{"$schema": "x", "description": "nothing"}');
+    await done(session);
+    session.setSource('json-schema');
+    await done(session);
+    expect(session.getState()).toMatchObject({
+      source: 'json-schema',
+      failure: { code: 'no-declaration' },
+    });
+  });
+
+  it('names the root of a schema without title after the main type name', async () => {
+    const session = start(BARE_SCHEMA);
+    session.replaceText(BARE_SCHEMA, 'json-schema');
+    await done(session);
+    session.setRootName('Invoice');
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(firstFile(session)).toContain('public class Invoice');
+  });
+});

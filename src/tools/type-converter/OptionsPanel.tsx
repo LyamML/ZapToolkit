@@ -25,13 +25,17 @@ function TextField({
   value,
   onChange,
   placeholder,
+  hint,
 }: {
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly placeholder?: string;
+  /** A line under the field that says when it applies. */
+  readonly hint?: string;
 }): React.JSX.Element {
   const id = useId();
+  const hintId = useId();
   return (
     <div className="json-field">
       <label htmlFor={id}>{label}</label>
@@ -40,6 +44,7 @@ function TextField({
         className="json-input"
         value={value}
         placeholder={placeholder}
+        aria-describedby={hint === undefined ? undefined : hintId}
         spellCheck={false}
         autoCapitalize="off"
         autoComplete="off"
@@ -47,6 +52,11 @@ function TextField({
           onChange(event.target.value);
         }}
       />
+      {hint !== undefined && (
+        <p className="json-hint" id={hintId}>
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -60,14 +70,18 @@ export function OptionsPanel({ session, state, t }: PanelProps): React.JSX.Eleme
   const target = state.target;
   const source = state.source;
   const fromCode = source === 'java' || source === 'typescript';
+  const fromSchema = source === 'json-schema';
+  // A JSON Schema names its keys, and its main type when it has a title.
+  const fromData = !fromSchema && !fromCode;
   if (target === 'json-example') return <ExampleOptions session={session} state={state} t={t} />;
   return (
     <>
       <SideSection title={t.languages[target]}>
-        {!fromCode && (
+        {(fromData || fromSchema) && (
           <TextField
             label={t.rootName}
             value={state.rootName}
+            {...(fromSchema ? { hint: t.rootNameSchema } : {})}
             onChange={(rootName) => {
               session.setRootName(rootName);
             }}
@@ -89,7 +103,7 @@ export function OptionsPanel({ session, state, t }: PanelProps): React.JSX.Eleme
         )}
       </SideSection>
       {source === 'java' && <JavaReadOptions session={session} state={state} t={t} />}
-      {!fromCode && <JsonReadOptions session={session} state={state} t={t} />}
+      {fromData && <JsonReadOptions session={session} state={state} t={t} />}
     </>
   );
 }
@@ -196,7 +210,7 @@ function ExampleOptions({ session, state, t }: PanelProps): React.JSX.Element {
       </SideSection>
       <SideSection title={t.example.values}>
         <p className="json-hint">
-          {t.example.valuesIntro}
+          {state.source === 'json-schema' ? t.example.valuesIntroSchema : t.example.valuesIntro}
           <code>email</code> → <code>jeanne@example.com</code>, <code>id</code> → <code>1</code>,{' '}
           {t.example.enumValue}
         </p>

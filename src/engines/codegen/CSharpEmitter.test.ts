@@ -84,7 +84,7 @@ public record Root
     public required string Name { get; init; }
 
     [JsonProperty("note")]
-    public object? Note { get; init; } // No value in the sample to tell this type from.
+    public object? Note { get; init; } // No value in the input to tell this type from.
 }
 `);
   });
@@ -120,7 +120,7 @@ public record Root
       '    public required Dictionary<string, List<int?>> Scores { get; set; }',
     );
     expect(code).toContain(
-      '    public required List<object> Mixed { get; set; } // Values of several types in the sample.',
+      '    public required List<object> Mixed { get; set; } // Values of several types in the input.',
     );
     expect(code).toContain('using System.Numerics;');
     expect(emit('{"a": [null, "x"]}', { serializer: 'none' })).toContain('List<string?> A');
@@ -160,7 +160,7 @@ public class Root
   it('writes an empty class and a fixed comment without objects', () => {
     expect(emit('{}')).toBe('public class Root\n{\n}\n');
     expect(emit('[1]', { namespace: 'Zap' })).toBe(
-      'namespace Zap;\n\n// The JSON holds no object: there is no class to write.\n',
+      'namespace Zap;\n\n// The input holds no object: there is no class to write.\n',
     );
   });
 

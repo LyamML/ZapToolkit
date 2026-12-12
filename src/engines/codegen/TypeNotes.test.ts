@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { TypeRef } from './TypeModel';
 import { readerNote, typeNote } from './TypeNotes';
 
-const UNKNOWN = 'No value in the sample to tell this type from.';
-const MIXED = 'Values of several types in the sample.';
+const UNKNOWN = 'No value in the input to tell this type from.';
+const MIXED = 'Values of several types in the input.';
 
 describe('typeNote', () => {
   it('says nothing of a type the sample tells', () => {

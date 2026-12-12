@@ -12,6 +12,20 @@ const LANGUAGES = {
   zod: 'Zod',
 } as const satisfies Record<Exclude<TargetLanguage, 'json-example'>, string>;
 
+/**
+ * A language named inside a French sentence: « schéma JSON », as the catalogue says; the
+ * lists « De » / « Vers » and the pane's header keep the name of the language.
+ */
+function inSentence(language: string): string {
+  return language === 'JSON Schema' ? 'schéma JSON' : language;
+}
+
+/** The same at the start of a sentence. */
+function atStart(language: string): string {
+  const phrase = inSentence(language);
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+}
+
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -98,11 +112,16 @@ export const texts = defineMessages({
       noWorker: 'Your browser cannot run this processing here.',
       workerFailed: 'The processing stopped on an unexpected error.',
       noDeclaration: (language: string) =>
-        language === 'TypeScript'
-          ? 'No type found in this TypeScript.'
+        language === 'TypeScript' || language === 'JSON Schema'
+          ? `No type found in this ${language}.`
           : `No class found in this ${language}.`,
       readerUnavailable: (language: string) => `The ${language} reader could not load.`,
       invalidSource: 'This declaration cannot be read.',
+      invalidSchema: (type?: string) =>
+        type === undefined
+          ? 'This JSON Schema cannot be read.'
+          : `Unknown type in this JSON Schema: ${type}.`,
+      tooComplex: 'This JSON Schema unfolds into types too large to write.',
     },
     losses: {
       notCarried: 'Not carried over: ',
@@ -111,6 +130,8 @@ export const texts = defineMessages({
       unreadable: (lines: readonly number[]) =>
         `${plural(lines.length, 'Line', 'Lines')} ${listOf(lines.map(String), 'and')} could not be read, skipped.`,
       others: (count: number) => `and ${String(count)} more`,
+      unfollowed: (count: number) => `${plural(count, 'Reference', 'References')} not followed: `,
+      missing: (count: number) => `${plural(count, 'Reference', 'References')} not found: `,
     },
     read: {
       title: 'Reading the JSON',
@@ -138,9 +159,12 @@ export const texts = defineMessages({
       tab: 'Tab',
       values: 'Values',
       valuesIntro: 'Guessed from the name and the type of each field, always the same: ',
+      valuesIntroSchema:
+        'Those the schema gives first (examples, default, const), else guessed from the name and the type of each field: ',
       enumValue: 'enumeration → first value.',
     },
     rootName: 'Main type name',
+    rootNameSchema: 'Used when the schema has no title.',
     writeWith: 'Write with',
     none: 'None',
     package: 'Package',
@@ -199,7 +223,7 @@ export const texts = defineMessages({
     help: {
       example: 'Try with the example',
       steps: [
-        'Paste a JSON sample or Java or TypeScript types, type them, drop a file on it or click Open.',
+        'Paste a JSON sample, Java or TypeScript types or a JSON Schema, type them, drop a file on it or click Open.',
         'Choose the language in To: the types appear on the right, with the options of that language in the panel.',
         'Copy the code, or save it: one file, or a ZIP when Java or C# classes go in separate files.',
       ],
@@ -245,7 +269,7 @@ export const texts = defineMessages({
         }`,
       invalid: 'JSON invalide',
       read: (language: string, counts: KindCounts) =>
-        `${language} lu · ${countList(counts, {
+        `${atStart(language)} lu · ${countList(counts, {
           class: ['classe', 'classes'],
           record: ['record', 'records'],
           interface: ['interface', 'interfaces'],
@@ -259,21 +283,33 @@ export const texts = defineMessages({
     goTo: 'Aller à l’erreur',
     failures: {
       tooLarge: (size: string) => `Ce texte pèse ${size}\u00a0: Zap s’arrête à 2\u00a0Mo.`,
-      tooDeep: (language: string) => `Ce ${language} est imbriqué sur plus de 64 niveaux.`,
-      tooManyClasses: (language: string) => `Ce ${language} donnerait plus de 500 classes.`,
-      tooManyFields: (language: string) => `Ce ${language} donnerait plus de 2\u00a0000 champs.`,
-      outputTooLarge: (language: string) => `Ce ${language} donnerait plus de 5\u00a0Mo de code.`,
+      tooDeep: (language: string) =>
+        `Ce ${inSentence(language)} est imbriqué sur plus de 64 niveaux.`,
+      tooManyClasses: (language: string) =>
+        `Ce ${inSentence(language)} donnerait plus de 500 classes.`,
+      tooManyFields: (language: string) =>
+        `Ce ${inSentence(language)} donnerait plus de 2\u00a0000 champs.`,
+      outputTooLarge: (language: string) =>
+        `Ce ${inSentence(language)} donnerait plus de 5\u00a0Mo de code.`,
       timeout: 'La conversion a pris trop de temps.',
       notText: 'Ce fichier n’est pas un texte.',
       firstOnly: 'Seul le premier fichier est ouvert\u00a0: les autres sont ignorés.',
       noWorker: 'Ton navigateur ne sait pas lancer ce traitement ici.',
       workerFailed: 'Le traitement s’est arrêté sur une erreur inattendue.',
       noDeclaration: (language: string) =>
-        language === 'TypeScript'
-          ? 'Aucun type trouvé dans ce TypeScript.'
+        language === 'TypeScript' || language === 'JSON Schema'
+          ? `Aucun type trouvé dans ce ${inSentence(language)}.`
           : `Aucune classe trouvée dans ce ${language}.`,
-      readerUnavailable: (language: string) => `Le lecteur ${language} n’a pas pu se charger.`,
+      readerUnavailable: (language: string) =>
+        language === 'JSON Schema'
+          ? 'Le lecteur de schéma JSON n’a pas pu se charger.'
+          : `Le lecteur ${language} n’a pas pu se charger.`,
       invalidSource: 'Cette déclaration est illisible.',
+      invalidSchema: (type?: string) =>
+        type === undefined
+          ? 'Ce schéma JSON est illisible.'
+          : `Type inconnu dans ce schéma JSON\u00a0: ${type}.`,
+      tooComplex: 'Ce schéma JSON se déplie en types trop grands pour être écrits.',
     },
     losses: {
       notCarried: 'Non repris\u00a0: ',
@@ -284,6 +320,10 @@ export const texts = defineMessages({
           ? `Ligne ${listOf(lines.map(String), 'et')} illisible, ignorée.`
           : `Lignes ${listOf(lines.map(String), 'et')} illisibles, ignorées.`,
       others: (count: number) => `et ${String(count)} ${plural(count, 'autre', 'autres')}`,
+      unfollowed: (count: number) =>
+        `${plural(count, 'Référence non suivie', 'Références non suivies')}\u00a0: `,
+      missing: (count: number) =>
+        `${plural(count, 'Référence introuvable', 'Références introuvables')}\u00a0: `,
     },
     read: {
       title: 'Lecture du JSON',
@@ -311,9 +351,12 @@ export const texts = defineMessages({
       tab: 'Tab',
       values: 'Valeurs',
       valuesIntro: 'Devinées d’après le nom et le type de chaque champ, toujours les mêmes\u00a0: ',
+      valuesIntroSchema:
+        'Celles du schéma d’abord (examples, default, const), sinon devinées d’après le nom et le type de chaque champ\u00a0: ',
       enumValue: 'énumération → première valeur.',
     },
     rootName: 'Nom du type principal',
+    rootNameSchema: 'Sert quand le schéma n’a pas de title.',
     writeWith: 'Écrire avec',
     none: 'Aucune',
     package: 'Paquet',
@@ -372,7 +415,7 @@ export const texts = defineMessages({
     help: {
       example: 'Essayer avec l’exemple',
       steps: [
-        'Colle un exemple JSON ou des types Java ou TypeScript, tape-les, dépose un fichier dessus ou clique sur Ouvrir.',
+        'Colle un exemple JSON, des types Java ou TypeScript ou un schéma JSON, tape-les, dépose un fichier dessus ou clique sur Ouvrir.',
         'Choisis le langage dans Vers\u00a0: les types s’affichent à droite, avec les options de ce langage dans le panneau.',
         'Copie le code, ou enregistre-le\u00a0: un fichier, ou un ZIP quand les classes Java ou C# vont dans des fichiers séparés.',
       ],

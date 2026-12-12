@@ -33,8 +33,12 @@ export async function openConverterFiles(
   if (files.length > 1) target.showNotice({ code: 'first-only' });
 }
 
-/** The language a file's extension says: a `.json` stays a JSON while it is being fixed. */
+/**
+ * The language a file's extension says: a `.json` stays a JSON while it is being fixed, a
+ * `.schema.json` is a JSON Schema.
+ */
 export function sourceOfName(name: string): SourceLanguage | undefined {
+  if (/\.schema\.json$/i.test(name)) return 'json-schema';
   const extension = /\.([A-Za-z]+)$/.exec(name)?.[1]?.toLowerCase();
   switch (extension) {
     case 'json':

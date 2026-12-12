@@ -2,7 +2,7 @@
 export type UnsupportedLanguage = 'python' | 'kotlin' | 'go' | 'csharp' | 'sql';
 
 /** Languages Zap reads. */
-export type SourceLanguage = 'json' | 'java' | 'typescript';
+export type SourceLanguage = 'json' | 'java' | 'typescript' | 'json-schema';
 
 export type DetectedSource =
   | { readonly kind: 'empty' }
@@ -16,7 +16,7 @@ export const DETECTION_BYTES = 64 * 1024;
 /** A line is looked at up to this length: every expression below runs in bounded time. */
 const LINE_LENGTH = 300;
 
-type Scored = Exclude<SourceLanguage, 'json'> | UnsupportedLanguage;
+type Scored = 'java' | 'typescript' | UnsupportedLanguage;
 
 /**
  * Words a declaration may start with, taken off before the tests (`public static final`).
@@ -109,7 +109,7 @@ export function detectSource(text: string): DetectedSource {
     if (first === undefined && !COMMENT.test(trimmed)) first = trimmed;
     if (first === undefined) continue;
     if (first.startsWith('{') || first.startsWith('[')) {
-      return { kind: 'source', language: 'json' };
+      return { kind: 'source', language: looksLikeSchema(text) ? 'json-schema' : 'json' };
     }
     const bare = trimmed.replace(MODIFIERS, '');
     for (const mark of MARKS) {
@@ -132,4 +132,76 @@ export function detectSource(text: string): DetectedSource {
   return best === 'java' || best === 'typescript'
     ? { kind: 'source', language: best }
     : { kind: 'unsupported', language: best };
+}
+
+/** Keys of a root object that make it a schema, with `"type": "object"` (spec 2.5). */
+const SCHEMA_KEYS = new Set(['properties', '$defs', 'definitions']);
+
+/**
+ * A JSON Schema, by the keys of its root object (spec 2.5): `$schema`, or `properties`,
+ * `$defs` or `definitions` with `"type": "object"`. Read token by token over the first
+ * 64 KB, without parsing: a schema being typed, a brace missing, is told all the same.
+ */
+export function looksLikeSchema(text: string): boolean {
+  const keys = rootKeys(text.slice(0, DETECTION_BYTES));
+  if (keys.has('$schema')) return true;
+  return keys.get('type') === 'object' && [...SCHEMA_KEYS].some((key) => keys.has(key));
+}
+
+/**
+ * The keys of the root object, each with its value when that value is a string. One pass
+ * over the characters, strings skipped as a whole: linear on any input.
+ */
+function rootKeys(text: string): Map<string, string | undefined> {
+  const keys = new Map<string, string | undefined>();
+  const start = text.search(/\S/);
+  if (start < 0 || text[start] !== '{') return keys;
+  let depth = 0;
+  /** The last string read at depth 1, and whether it was a key. */
+  let key: string | undefined;
+  let afterColon = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '"') {
+      const end = stringEnd(text, index);
+      if (depth === 1) {
+        const value = unquoted(text.slice(index + 1, end));
+        if (afterColon && key !== undefined) {
+          keys.set(key, value);
+          key = undefined;
+          afterColon = false;
+        } else {
+          key = value;
+        }
+      }
+      index = end;
+    } else if (char === '{' || char === '[') {
+      depth += 1;
+      if (depth === 2) afterColon = false;
+    } else if (char === '}' || char === ']') {
+      depth -= 1;
+      if (depth <= 0) break;
+    } else if (char === ':' && depth === 1 && key !== undefined) {
+      keys.set(key, undefined);
+      afterColon = true;
+    } else if (char === ',' && depth === 1) {
+      key = undefined;
+      afterColon = false;
+    }
+  }
+  return keys;
+}
+
+/** Where the string that starts at `start` ends, its closing quote, or the text's end. */
+function stringEnd(text: string, start: number): number {
+  for (let index = start + 1; index < text.length; index += 1) {
+    if (text[index] === '\\') index += 1;
+    else if (text[index] === '"') return index;
+  }
+  return text.length;
+}
+
+/** A key as written, its common escapes undone; enough to compare it with a keyword. */
+function unquoted(raw: string): string {
+  return raw.includes('\\') ? raw.replace(/\\(.)/g, '$1') : raw;
 }

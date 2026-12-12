@@ -98,6 +98,47 @@ describe('CodegenWorkerHost', () => {
     });
   });
 
+  it('reads a JSON Schema, and says why one cannot be read (lot 3)', async () => {
+    const host = new CodegenWorkerHost();
+    const schema = (text: string, id: number) => ({
+      ...body(text),
+      source: 'json-schema' as const,
+      id,
+    });
+    expect(
+      await host.handle(schema('{"type": "object", "properties": {"a": {"$ref": "x.json"}}}', 1)),
+    ).toMatchObject({
+      ok: true,
+      result: {
+        losses: [{ kind: 'unfollowed-ref', name: 'x.json' }],
+        counts: { class: 1 },
+      },
+    });
+    expect(await host.handle(schema('{"type": "strng"}', 2))).toEqual({
+      id: 2,
+      ok: false,
+      failure: { code: 'invalid-schema', name: 'strng' },
+    });
+    expect(await host.handle(schema('[]', 3))).toEqual({
+      id: 3,
+      ok: false,
+      failure: { code: 'invalid-schema' },
+    });
+    expect(await host.handle(schema('{"type": ', 4))).toMatchObject({
+      ok: false,
+      failure: { code: 'invalid-json', issue: { line: 1 } },
+    });
+    const defs: Record<string, unknown> = {};
+    for (let index = 0; index < 20; index += 1) {
+      const next = { $ref: `#/$defs/d${String(index + 1)}` };
+      defs[`d${String(index)}`] = { anyOf: [next, { type: 'array', items: next }] };
+    }
+    defs['d20'] = { type: 'string' };
+    expect(
+      await host.handle(schema(JSON.stringify({ $ref: '#/$defs/d0', $defs: defs }), 5)),
+    ).toEqual({ id: 5, ok: false, failure: { code: 'too-complex' } });
+  });
+
   it('says it started only once the grammar is loaded: the time limit is for the reading', async () => {
     const events: string[] = [];
     const loading = async () => {
@@ -109,7 +150,11 @@ describe('CodegenWorkerHost', () => {
       return new JavaDeclarationReader();
     };
     const host = new CodegenWorkerHost(
-      new TypeConverter(CODEGEN_LIMITS, { java: loading, typescript: loading }),
+      new TypeConverter(CODEGEN_LIMITS, {
+        java: loading,
+        typescript: loading,
+        'json-schema': loading,
+      }),
     );
     const response = await host.handle(
       { ...body('class A { int a; }'), source: 'java', id: 2 },
@@ -122,7 +167,11 @@ describe('CodegenWorkerHost', () => {
   it('says when a reader cannot load (E9)', async () => {
     const failing = () => Promise.reject(new Error('offline'));
     const host = new CodegenWorkerHost(
-      new TypeConverter(CODEGEN_LIMITS, { java: failing, typescript: failing }),
+      new TypeConverter(CODEGEN_LIMITS, {
+        java: failing,
+        typescript: failing,
+        'json-schema': failing,
+      }),
     );
     expect(await host.handle({ ...body('class A {}'), source: 'java', id: 1 })).toEqual({
       id: 1,

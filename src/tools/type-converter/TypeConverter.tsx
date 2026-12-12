@@ -99,6 +99,7 @@ function sourceHighlighter(
     case 'go':
       return (text) => highlightCode(text, language);
     case 'json':
+    case 'json-schema':
     case 'sql':
     case undefined:
       return highlightLines;
@@ -114,8 +115,8 @@ function detectedLanguage(
     : undefined;
 }
 
-/** The sources "From" offers (D-054 § 3): JSON Schema comes with lot 3. */
-const SOURCES: readonly SourceLanguage[] = ['json', 'java', 'typescript'];
+/** The sources "From" offers (D-054 § 3). */
+const SOURCES: readonly SourceLanguage[] = ['json', 'java', 'typescript', 'json-schema'];
 
 /** The neutral line of a text Zap does not read (mockup, "Language not recognised"). */
 function unreadLanguage(detected: DetectedSource, t: ConverterTexts): string {
@@ -136,7 +137,15 @@ function LossLine({
 }): React.JSX.Element | null {
   const parts = lossParts(output.losses);
   const carried = [...parts.methods, ...parts.dropped];
-  if (carried.length === 0 && parts.unknown.length === 0 && parts.lines.length === 0) return null;
+  if (
+    carried.length === 0 &&
+    parts.unknown.length === 0 &&
+    parts.lines.length === 0 &&
+    parts.unfollowed.length === 0 &&
+    parts.missing.length === 0
+  ) {
+    return null;
+  }
   const names = (list: readonly string[]) => {
     const { shown, more } = shownNames(list);
     return (
@@ -176,6 +185,28 @@ function LossLine({
         <>
           {t.losses.unknown(parts.unknown.length)}
           {names(parts.unknown)}.
+        </>
+      ),
+    });
+  }
+  if (parts.missing.length > 0) {
+    sentences.push({
+      key: 'missing',
+      node: (
+        <>
+          {t.losses.missing(parts.missing.length)}
+          {names(parts.missing)}.
+        </>
+      ),
+    });
+  }
+  if (parts.unfollowed.length > 0) {
+    sentences.push({
+      key: 'unfollowed',
+      node: (
+        <>
+          {t.losses.unfollowed(parts.unfollowed.length)}
+          {names(parts.unfollowed)}.
         </>
       ),
     });
@@ -369,7 +400,8 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
       ? t.swapName
       : reverse === undefined
         ? t.swapUnavailable(targetName)
-        : t.swap(targetName, sourceName);
+        : // The target ⇄ gives, by its name in "To": "Java to Example JSON".
+          t.swap(targetName, t.languages[reverse.target]);
 
   function swap(): void {
     if (plan === undefined) return;

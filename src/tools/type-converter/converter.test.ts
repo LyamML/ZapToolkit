@@ -70,6 +70,39 @@ describe('failureText', () => {
     ).toBe('');
   });
 
+  it('tells why a JSON Schema cannot be read (lot 3)', () => {
+    expect(failureText({ code: 'invalid-schema' }, en, 'en', 'JSON Schema')).toBe(
+      'This JSON Schema cannot be read.',
+    );
+    expect(failureText({ code: 'invalid-schema', name: 'strng' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Type inconnu dans ce schéma JSON\u00a0: strng.',
+    );
+    expect(failureText({ code: 'too-complex' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce schéma JSON se déplie en types trop grands pour être écrits.',
+    );
+    expect(failureText({ code: 'invalid-schema' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce schéma JSON est illisible.',
+    );
+    expect(failureText({ code: 'no-declaration' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Aucun type trouvé dans ce schéma JSON.',
+    );
+    expect(failureText({ code: 'reader-unavailable' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Le lecteur de schéma JSON n’a pas pu se charger.',
+    );
+    expect(failureText({ code: 'too-many-classes', count: 501 }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce schéma JSON donnerait plus de 500 classes.',
+    );
+    expect(
+      fr.status.read('JSON Schema', { class: 1, record: 0, interface: 0, type: 0, enum: 0 }),
+    ).toBe('Schéma JSON lu · 1 classe');
+    expect(failureText({ code: 'no-declaration' }, en, 'en', 'JSON Schema')).toBe(
+      'No type found in this JSON Schema.',
+    );
+    expect(failureText({ code: 'too-deep' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce schéma JSON est imbriqué sur plus de 64 niveaux.',
+    );
+  });
+
   it('says nothing for what a banner or nothing tells', () => {
     expect(failureText({ code: 'empty' }, en, 'en', 'JSON')).toBe('');
     expect(failureText({ code: 'superseded' }, en, 'en', 'JSON')).toBe('');
@@ -143,6 +176,8 @@ describe('openConverterFiles', () => {
     expect(sourceOfName('Order.JAVA')).toBe('java');
     expect(sourceOfName('types.d.ts')).toBe('typescript');
     expect(sourceOfName('App.tsx')).toBe('typescript');
+    expect(sourceOfName('order.schema.json')).toBe('json-schema');
+    expect(sourceOfName('Order.Schema.JSON')).toBe('json-schema');
     expect(sourceOfName('model.py')).toBeUndefined();
     expect(sourceOfName('README')).toBeUndefined();
   });
@@ -187,7 +222,30 @@ describe('losses', () => {
       dropped: ['@Data', 'Partial<User>'],
       unknown: ['Address', 'T'],
       lines: [12],
+      unfollowed: [],
+      missing: [],
     });
+  });
+
+  it('groups what a JSON Schema loses (E11, E12)', () => {
+    expect(
+      lossParts([
+        { kind: 'keyword', name: 'allOf' },
+        { kind: 'unfollowed-ref', name: 'https://example.com/a.json' },
+        { kind: 'missing-ref', name: '#/$defs/Missing' },
+      ]),
+    ).toEqual({
+      methods: [],
+      dropped: ['allOf'],
+      unknown: [],
+      lines: [],
+      unfollowed: ['https://example.com/a.json'],
+      missing: ['#/$defs/Missing'],
+    });
+    expect(en.losses.unfollowed(1)).toBe('Reference not followed: ');
+    expect(fr.losses.unfollowed(2)).toBe('Références non suivies\u00a0: ');
+    expect(en.losses.missing(1)).toBe('Reference not found: ');
+    expect(fr.losses.missing(1)).toBe('Référence introuvable\u00a0: ');
   });
 
   it('shows three names, then how many more', () => {

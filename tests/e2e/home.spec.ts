@@ -395,6 +395,29 @@ test('Ctrl K, the arrows and Enter open a tool from the palette', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: ORGANIZER_TITLE })).toBeVisible();
 });
 
+test('the palette opens the page an alias names, for every built tool', async ({ page }) => {
+  const cases = [
+    ['schema to java', /\/developer\/convert\/json-schema-to-java$/],
+    ['java to kotlin', /\/developer\/convert\/java-to-kotlin$/],
+    ['merge pdf', /\/pdf\/merge$/],
+    ['jpg to png', /\/images\/jpg-to-png$/],
+    ['csv to json', /\/data\/convert\/csv-to-json$/],
+  ] as const;
+  for (const [query, address] of cases) {
+    await openHome(page);
+    await page.keyboard.press('Control+k');
+    await page.getByRole('combobox', { name: 'Search for a tool' }).fill(query);
+    const option = page
+      .getByRole('dialog')
+      .getByRole('option')
+      .filter({ hasNotText: /coming soon/ })
+      .first();
+    await option.click();
+    await expect(page, query).toHaveURL(address);
+  }
+  await expect(page.locator('.conv-pick select').first()).toHaveValue('csv');
+});
+
 test('the palette keeps the focus inside while open', async ({ page }) => {
   await openHome(page);
   await page.keyboard.press('Control+k');

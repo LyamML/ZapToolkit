@@ -41,6 +41,10 @@ export type CodegenFailure =
   | { readonly code: 'invalid-source'; readonly position: SourcePosition }
   /** The grammar of the language could not be loaded (E9). */
   | { readonly code: 'reader-unavailable' }
+  /** A JSON Schema that is not one; `name`: a `type` no schema has. */
+  | { readonly code: 'invalid-schema'; readonly name?: string }
+  /** References of a JSON Schema that unfold into types too large to write. */
+  | { readonly code: 'too-complex' }
   /** The browser cannot start a Web Worker. */
   | { readonly code: 'no-worker' }
   | CommonFailure<CodegenRequestType>;

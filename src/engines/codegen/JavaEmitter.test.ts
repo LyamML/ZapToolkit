@@ -247,9 +247,9 @@ public class Root {
     expect(code).toContain('    private String at;');
     expect(code).toContain('    private String day;');
     expect(code).toContain(
-      '    private Object any; // No value in the sample to tell this type from.',
+      '    private Object any; // No value in the input to tell this type from.',
     );
-    expect(code).toContain('    private Object[] mixed; // Values of several types in the sample.');
+    expect(code).toContain('    private Object[] mixed; // Values of several types in the input.');
     expect(emit('{"at": "2026-12-05T10:00:00Z"}')).toContain('private OffsetDateTime at;');
   });
 
@@ -330,10 +330,10 @@ public class Root {
     expect(files('[1, 2]', { packageName: 'a.b' })).toEqual([
       {
         name: 'a/b/Root.java',
-        content: 'package a.b;\n\n// The JSON holds no object: there is no class to write.\n',
+        content: 'package a.b;\n\n// The input holds no object: there is no class to write.\n',
       },
     ]);
-    expect(emit('"x"')).toBe('// The JSON holds no object: there is no class to write.\n');
+    expect(emit('"x"')).toBe('// The input holds no object: there is no class to write.\n');
   });
 
   it('turns hostile keys into valid fields and escapes their JSON names', () => {

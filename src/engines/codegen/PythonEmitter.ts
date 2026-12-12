@@ -67,8 +67,10 @@ export class PythonEmitter implements CodeEmitter<PythonOptions> {
   }
 }
 
+/** The module name of a type: snake case, a keyword given a `_` suffix (`class_.py`). */
 function snakeFile(name: string): string {
-  return name.replace(/(?<=[a-z0-9])([A-Z])/g, '_$1').toLowerCase();
+  const file = name.replace(/(?<=[a-z0-9])([A-Z])/g, '_$1').toLowerCase();
+  return KEYWORDS.has(file) ? `${file}_` : file;
 }
 
 class PythonWriter {

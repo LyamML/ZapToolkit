@@ -77,7 +77,12 @@ export function nameModel(
     for (const field of shape.fields) {
       const type = copy(field.type);
       if (options.fieldNames === 'source') {
-        renamed.fields.push({ key: field.sourceName ?? field.key, type, optional: field.optional });
+        renamed.fields.push({
+          key: field.sourceName ?? field.key,
+          type,
+          optional: field.optional,
+          ...(field.example === undefined ? {} : { example: field.example }),
+        });
       } else {
         renamed.fields.push({ ...field, type });
       }
@@ -89,5 +94,6 @@ export function nameModel(
     shapes: [...shapes.values()],
     enums: [...enums.values()],
     rootName: root.kind === 'object' ? root.shape.name : free(model.rootName),
+    ...(model.example === undefined ? {} : { example: model.example }),
   };
 }
