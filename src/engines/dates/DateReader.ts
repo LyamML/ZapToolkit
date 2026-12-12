@@ -42,7 +42,8 @@ export class DateReader {
     try {
       for (const reader of this.readers) {
         const reading = reader.read(input);
-        if (reading !== undefined) return { status: 'ok', reading: withYearNote(reading) };
+        if (reading !== undefined)
+          return { status: 'ok', reading: withYearNote(reading, options.zone) };
       }
       return { status: 'error', error: new DateError('unrecognised') };
     } catch (error) {
@@ -54,8 +55,12 @@ export class DateReader {
 }
 
 /** E5: a year outside 0001–9999 is computed, and said (ISO then writes it on six digits). */
-function withYearNote(reading: Reading): Reading {
-  const { year } = reading.instant.toZonedDateTimeISO('UTC');
-  if (year >= PLAIN_YEARS.first && year <= PLAIN_YEARS.last) return reading;
+/** The year is checked in UTC and where the date is read: both are written in the results. */
+function withYearNote(reading: Reading, zone: string): Reading {
+  const plain = (at: string): boolean => {
+    const { year } = reading.instant.toZonedDateTimeISO(at);
+    return year >= PLAIN_YEARS.first && year <= PLAIN_YEARS.last;
+  };
+  if (plain('UTC') && plain(zone)) return reading;
   return { ...reading, notes: [...reading.notes, { code: 'extended-year' }] };
 }

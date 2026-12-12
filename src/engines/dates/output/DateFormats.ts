@@ -95,6 +95,11 @@ export const DateFormats = {
     return format(instant, zone, locale, { dateStyle: 'full', timeStyle: 'medium' });
   },
 
+  /** « vendredi 25 décembre 2026 à 14:32 »: the date a relative expression gives. */
+  fullShort(instant: Temporal.Instant, zone: string, locale: DateLocale): string {
+    return format(instant, zone, locale, { dateStyle: 'full', timeStyle: 'short' });
+  },
+
   /** `1796995928`, decimals only when the instant has some. */
   seconds(instant: Temporal.Instant): string {
     return scaled(instant.epochNanoseconds, NANOSECONDS.s);

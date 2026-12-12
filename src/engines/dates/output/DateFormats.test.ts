@@ -16,6 +16,15 @@ describe('DateFormats: the lines of the results (spec 2.4)', () => {
     expect(DateFormats.full(PASTED, PARIS, 'en')).toBe('Tuesday, November 14, 2023 at 11:13:20 PM');
   });
 
+  it('writes the full date with a short time, for a relative expression', () => {
+    expect(DateFormats.fullShort(instant('2026-12-25T13:32:08Z'), PARIS, 'fr')).toBe(
+      'vendredi 25 décembre 2026 à 14:32',
+    );
+    expect(DateFormats.fullShort(instant('-000044-03-15T12:00:00Z'), 'UTC', 'fr')).toMatch(
+      /av\. J\.-C\./,
+    );
+  });
+
   it('writes the era before year 1', () => {
     const old = instant('-000044-03-15T12:00:00Z');
     expect(DateFormats.full(old, 'UTC', 'fr')).toMatch(/av\. J\.-C\./);

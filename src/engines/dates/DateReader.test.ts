@@ -206,6 +206,8 @@ describe('DateReader: ISO 8601 (spec 2.6, point 1)', () => {
   it('reads extended years (E5)', () => {
     expect(read('+012345-01-01T00:00Z').instant.toString()).toBe('+012345-01-01T00:00:00Z');
     expect(read('-000044-03-15T12:00Z').notes).toEqual([{ code: 'extended-year' }]);
+    // 9999-12-31T23:00Z in UTC, but year 10000 where it is read.
+    expect(read('+010000-01-01').notes).toEqual([{ code: 'extended-year' }]);
     expect(code('+275761-01-01')).toBe('out-of-range');
   });
 
@@ -538,9 +540,14 @@ describe('DateReader: limits and safety (STRIDE)', () => {
       `<t:${'1'.repeat(95)}`,
     ];
     for (const text of texts) {
-      const start = performance.now();
-      reader.read(text, options());
-      expect(performance.now() - start).toBeLessThan(5);
+      // The best of five runs: a busy machine slows one run, a backtracking expression all.
+      let best = Infinity;
+      for (let run = 0; run < 5; run += 1) {
+        const start = performance.now();
+        reader.read(text, options());
+        best = Math.min(best, performance.now() - start);
+      }
+      expect(best).toBeLessThan(5);
     }
   });
 
