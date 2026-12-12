@@ -404,7 +404,7 @@ export function App({
         />
         <SearchPalette
           catalog={catalog}
-          titlesOf={registry.titlesOf}
+          pagesOf={registry.pagesOf}
           open={search.open}
           initialQuery={search.initialQuery}
           onClose={closeSearch}

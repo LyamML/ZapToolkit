@@ -57,9 +57,9 @@ export class ToolRegistry {
     }
   }
 
-  /** The titles of a tool's pages, for the search; none for a tool not built. */
-  readonly titlesOf = (toolId: string): readonly LocalText[] =>
-    this.tools.find((tool) => tool.id === toolId)?.aliases.map((alias) => alias.title) ?? [];
+  /** The pages of a tool, for the search; none for a tool not built. */
+  readonly pagesOf = (toolId: string): readonly ToolAlias[] =>
+    this.tools.find((tool) => tool.id === toolId)?.aliases ?? [];
 
   resolve(pathname: string): ToolMatch | undefined {
     return this.byPath.get(normalise(pathname));

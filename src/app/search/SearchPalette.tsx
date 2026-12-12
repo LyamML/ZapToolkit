@@ -3,8 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Icon } from '../../ui/icons';
 import { useModalDialog } from '../../ui/useModalDialog';
 import { Catalog } from '../catalog/Catalog';
-import { ToolSearch } from '../catalog/ToolSearch';
-import type { LocalText } from '../i18n/Locale';
+import { ToolSearch, type SearchPage } from '../catalog/ToolSearch';
 import { useLocale } from '../i18n/LocaleContext';
 import { defineMessages, useMessages } from '../i18n/translations';
 
@@ -43,8 +42,8 @@ const messages = defineMessages({
 
 interface SearchPaletteProps {
   readonly catalog: Catalog;
-  /** The titles of a built tool's pages, found by the search too. */
-  readonly titlesOf?: ((toolId: string) => readonly LocalText[]) | undefined;
+  /** The pages of a built tool, found by the search too, and opened when named. */
+  readonly pagesOf?: ((toolId: string) => readonly SearchPage[]) | undefined;
   readonly open: boolean;
   /** Text typed in the header before the palette opened. */
   readonly initialQuery: string;
@@ -62,7 +61,7 @@ interface SearchPaletteProps {
  */
 export function SearchPalette({
   catalog,
-  titlesOf,
+  pagesOf,
   open,
   initialQuery,
   onClose,
@@ -79,7 +78,7 @@ export function SearchPalette({
     <dialog ref={dialog} className="palette" aria-label={t.title}>
       <PaletteContent
         catalog={catalog}
-        titlesOf={titlesOf}
+        pagesOf={pagesOf}
         initialQuery={initialQuery}
         onClose={onClose}
         onOpenTool={onOpenTool}
@@ -90,14 +89,14 @@ export function SearchPalette({
 
 function PaletteContent({
   catalog,
-  titlesOf,
+  pagesOf,
   initialQuery,
   onClose,
   onOpenTool,
 }: Omit<SearchPaletteProps, 'open'>): React.JSX.Element {
   const t = useMessages(messages);
   const locale = useLocale();
-  const search = useMemo(() => new ToolSearch(catalog, titlesOf), [catalog, titlesOf]);
+  const search = useMemo(() => new ToolSearch(catalog, pagesOf), [catalog, pagesOf]);
   const [query, setQuery] = useState(initialQuery);
   const results = useMemo(() => search.find(query), [search, query]);
   const [active, setActive] = useState(0);
@@ -113,9 +112,9 @@ function PaletteContent({
   }
 
   function openAt(index: number): void {
-    const tool = results[index]?.tool;
-    if (tool !== undefined && Catalog.isAvailable(tool)) {
-      onOpenTool(tool.path);
+    const result = results[index];
+    if (result?.path !== undefined && Catalog.isAvailable(result.tool)) {
+      onOpenTool(result.path);
     }
   }
 

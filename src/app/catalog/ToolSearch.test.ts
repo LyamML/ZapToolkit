@@ -127,10 +127,31 @@ describe('ToolSearch', () => {
     });
 
     it('reaches a tool by the title of one of its pages, in both languages', () => {
-      const titled = new ToolSearch(catalog, toolRegistry.titlesOf);
+      const titled = new ToolSearch(catalog, toolRegistry.pagesOf);
       expect(names(titled, 'JSON en Java')).toEqual(['Convertisseur de types']);
       expect(names(titled, 'Java en TypeScript')).toEqual(['Convertisseur de types']);
       expect(names(titled, 'TypeScript to JSON example', 'en')).toContain('Type converter');
+    });
+
+    it('opens the page whose title the query names, the main page for the tool name', () => {
+      const paged = new ToolSearch(catalog, toolRegistry.pagesOf);
+      // The path of the first built tool found.
+      const path = (query: string): string | undefined =>
+        paged.find(query).find((result) => result.path !== undefined)?.path;
+      expect(path('schema to java')).toBe('/developer/convert/json-schema-to-java');
+      expect(path('java to kotlin')).toBe('/developer/convert/java-to-kotlin');
+      // The JSON workshop comes first (D-055 § 3); the converter's line opens its own page.
+      expect(
+        paged.find('json-schema-to-typescript').find(({ tool }) => tool.id === 'type-converter')
+          ?.path,
+      ).toBe('/developer/convert/json-schema-to-typescript');
+      expect(path('type converter')).toBe('/developer/convert');
+      expect(path('Fusionner des PDF')).toBe('/pdf/merge');
+      expect(path('organize pdf')).toBe('/pdf/organize');
+      expect(path('jpg to png')).toBe('/images/jpg-to-png');
+      expect(path('csv to json')).toBe('/data/convert/csv-to-json');
+      // Without its pages, a tool opens on its main page.
+      expect(site.find('json to java')[0]?.path).toBe('/developer/convert');
     });
 
     it('reaches the type converter from a pair read from code', () => {

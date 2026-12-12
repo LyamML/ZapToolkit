@@ -3,13 +3,29 @@ import userEvent from '@testing-library/user-event';
 
 import { Catalog } from '../catalog/Catalog';
 import { pdfCategory } from '../catalog/testing';
+import type { SearchPage } from '../catalog/ToolSearch';
 import type { Locale } from '../i18n/Locale';
 import { LocaleContext } from '../i18n/LocaleContext';
 import { SearchPalette } from './SearchPalette';
 
 const catalog = new Catalog([pdfCategory()]);
 
-function renderPalette(options: { open?: boolean; initialQuery?: string; locale?: Locale } = {}): {
+const PAGES: readonly SearchPage[] = [
+  {
+    slug: 'pdf-organizer',
+    path: '/pdf/organize',
+    title: { en: 'Organize PDF', fr: 'Réorganiser PDF' },
+  },
+  {
+    slug: 'pdf-merge',
+    path: '/pdf/merge',
+    title: { en: 'Merge PDF files', fr: 'Fusionner des PDF' },
+  },
+];
+
+function renderPalette(
+  options: { open?: boolean; initialQuery?: string; locale?: Locale; paged?: boolean } = {},
+): {
   onClose: ReturnType<typeof vi.fn>;
   onOpenTool: ReturnType<typeof vi.fn>;
 } {
@@ -19,6 +35,7 @@ function renderPalette(options: { open?: boolean; initialQuery?: string; locale?
     <LocaleContext value={options.locale ?? 'en'}>
       <SearchPalette
         catalog={catalog}
+        pagesOf={options.paged === true ? (id) => (id === 'pdf-organizer' ? PAGES : []) : undefined}
         open={options.open ?? true}
         initialQuery={options.initialQuery ?? ''}
         onClose={onClose}
@@ -119,6 +136,15 @@ describe('SearchPalette', () => {
     await user.type(field(), 'organize{Enter}');
 
     expect(onOpenTool).toHaveBeenCalledWith('/pdf/organize');
+  });
+
+  it('opens the page of the tool the query names (its alias)', async () => {
+    const user = userEvent.setup();
+    const { onOpenTool } = renderPalette({ paged: true });
+
+    await user.type(field(), 'merge{Enter}');
+
+    expect(onOpenTool).toHaveBeenCalledWith('/pdf/merge');
   });
 
   it('does not open a tool that is not built yet', async () => {
