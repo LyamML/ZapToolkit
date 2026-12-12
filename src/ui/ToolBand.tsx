@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+
 import type { Tint } from '../app/catalog/Catalog';
 import { FavoriteToggle } from '../app/favorites/FavoriteToggle';
 import { Icon, type IconName } from './icons';
@@ -29,19 +31,62 @@ export function ToolBand({
   icon,
   tint,
 }: ToolBandProps): React.JSX.Element {
+  const inner = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const tight = useTightName(inner, title);
   return (
-    <div className="tool-band">
+    <div className={`tool-band${tight ? ' is-tight' : ''}`}>
       <svg className="tool-band-bolt" viewBox="20 12 52 68" aria-hidden="true">
         <path d="M52 14 L22 52 H42 L36 78 L70 38 H50 Z" />
       </svg>
-      <div className="tool-band-inner">
+      <div className="tool-band-inner" ref={inner}>
         <span className={`tool-band-icon tool-band-icon-${tint}`}>
           <Icon name={icon} size={22} />
         </span>
-        <h1 className="display-title">{toolName}</h1>
+        <h1 className="display-title" ref={title}>
+          {toolName}
+        </h1>
         <p>{description}</p>
         <FavoriteToggle toolId={toolId} toolName={toolName} variant="band" />
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the name would be cut on its line: the description gives its room first (CSS),
+ * then the star drops its label (`is-tight`), so that a long name stays whole in a window
+ * just over the phone width with the sidebar open. The label comes back once the band is
+ * wide enough again for the name with it.
+ */
+function useTightName(
+  inner: React.RefObject<HTMLDivElement | null>,
+  title: React.RefObject<HTMLHeadingElement | null>,
+): boolean {
+  const [isTight, setTight] = useState(false);
+  /** The width of the band from which the name fits with the label, once tight. */
+  const roomNeeded = useRef(0);
+
+  useLayoutEffect(() => {
+    const band = inner.current;
+    const heading = title.current;
+    if (band === null || heading === null) return undefined;
+    const measure = (): void => {
+      setTight((tight) => {
+        if (tight) return band.clientWidth < roomNeeded.current;
+        const missing = heading.scrollWidth - heading.clientWidth;
+        if (missing <= 1) return false;
+        roomNeeded.current = band.clientWidth + missing;
+        return true;
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : undefined;
+    observer?.observe(band);
+    return () => {
+      observer?.disconnect();
+    };
+  }, [inner, title]);
+
+  return isTight;
 }
