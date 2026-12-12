@@ -150,6 +150,11 @@ describe('ToolSearch', () => {
       expect(path('organize pdf')).toBe('/pdf/organize');
       expect(path('jpg to png')).toBe('/images/jpg-to-png');
       expect(path('csv to json')).toBe('/data/convert/csv-to-json');
+      // One encoder page, its codings and the image line as aliases (no second tile).
+      expect(path('image to base64')).toBe('/developer/encode/image-to-base64');
+      expect(path('Image en Base64')).toBe('/developer/encode/image-to-base64');
+      expect(path('url decode')).toBe('/developer/encode/url-decode');
+      expect(paged.find('base64').filter(({ tool }) => tool.id === 'encoder')).toHaveLength(1);
       // Without its pages, a tool opens on its main page.
       expect(site.find('json to java')[0]?.path).toBe('/developer/convert');
     });
