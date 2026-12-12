@@ -1,7 +1,6 @@
 import { CryptoRandomSource } from './CryptoRandomSource';
 import { entropyOf } from './Entropy';
-import { MAX_TRIES } from './PasswordGenerator';
-import { PinGenerator } from './PinGenerator';
+import { MAX_TRIES, PinGenerator } from './PinGenerator';
 import { DEFAULT_PIN_OPTIONS, PinPolicy, isEasyPin } from './PinPolicy';
 import { RandomError } from './RandomError';
 import { UniformPicker } from './UniformPicker';

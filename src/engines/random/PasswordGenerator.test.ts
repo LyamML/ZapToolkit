@@ -1,6 +1,6 @@
 import { AMBIGUOUS, CHAR_KINDS, kindOf, type CharKind } from './CharacterSet';
 import { CryptoRandomSource } from './CryptoRandomSource';
-import { MAX_TRIES, PasswordGenerator } from './PasswordGenerator';
+import { PasswordGenerator } from './PasswordGenerator';
 import { DEFAULT_PASSWORD_OPTIONS, PasswordPolicy, type PasswordOptions } from './PasswordPolicy';
 import type { RandomError } from './RandomError';
 import { UniformPicker } from './UniformPicker';
@@ -46,14 +46,44 @@ describe('PasswordGenerator', () => {
     );
   });
 
-  it('gives up after 1 000 tries when a kind never comes (spec E6)', () => {
-    // A source stuck on 0 always picks the first character: never a digit.
-    const source = new ConstantSource(0);
-    const stuck = new PasswordGenerator(new UniformPicker(source));
-    expect(() => stuck.generate(policy({ kinds: ['lower', 'digit'] }))).toThrow(
-      expect.objectContaining({ code: 'retry-limit' }) as RandomError,
+  it('never fails, even with a source stuck on one value', () => {
+    // Drawing again until every kind comes would loop forever here: an exact draw does not.
+    const stuck = new PasswordGenerator(new UniformPicker(new ConstantSource(0)));
+    expect(stuck.generate(policy({ kinds: ['lower', 'digit'], length: 4 }))).toMatch(
+      /^(?=.*[a-z])(?=.*\d)[a-z\d]{4}$/u,
     );
-    expect(source.calls).toBe(MAX_TRIES * 16);
+  });
+
+  it('draws a valid password when most characters are excluded (review)', () => {
+    const tight = policy({
+      length: 4,
+      symbols: '!',
+      exclude: 'ABCDEFGHIJKLMNOPQRSTUVWXY012345678',
+    });
+    for (let i = 0; i < 500; i++) {
+      const value = generator.generate(tight);
+      expect(value).toMatch(/^(?=.*[a-z])(?=.*Z)(?=.*9)(?=.*!)[a-zZ9!]{4}$/u);
+    }
+  });
+
+  it('gives every valid password the same chance (exhaustive small case)', () => {
+    // Digits 0-1 and symbols ! #, length 4: 4^4 - 2^4 - 2^4 = 224 valid passwords.
+    const small = policy({
+      length: 4,
+      kinds: ['digit', 'symbol'],
+      symbols: '!#',
+      exclude: '23456789',
+    });
+    const counts = new Map<string, number>();
+    const draws = 60_000;
+    for (let i = 0; i < draws; i++) {
+      const value = generator.generate(small);
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    expect(BigInt(counts.size)).toBe(small.combinations());
+    expect(counts.size).toBe(224);
+    // df 223, p ≈ 1e-6: 330.
+    expect(chiSquared([...counts.values()])).toBeLessThan(330);
   });
 
   it('draws 50 passwords of 128 characters quickly', () => {

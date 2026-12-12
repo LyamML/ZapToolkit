@@ -1,7 +1,9 @@
-import { MAX_TRIES } from './PasswordGenerator';
 import { isEasyPin, type PinPolicy } from './PinPolicy';
 import { RandomError } from './RandomError';
 import type { UniformPicker } from './UniformPicker';
+
+/** Tries before a PIN that keeps coming out easy is given up (spec E6). */
+export const MAX_TRIES = 1000;
 
 /** Draws PINs digit by digit; an easy code is drawn again in full when asked to avoid it. */
 export class PinGenerator {

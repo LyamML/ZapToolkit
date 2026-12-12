@@ -34,6 +34,32 @@ export class UniformPicker {
     }
   }
 
+  /**
+   * An integer in [0, n) for any positive n. Above 2³², it joins as many 32-bit words as
+   * the bits of n - 1 need, keeps only those bits, and draws again at or above n: at worst
+   * one draw in two is rejected, and every result keeps the same chance.
+   */
+  belowBig(n: bigint): bigint {
+    if (n < 1n) {
+      throw new RandomError('out-of-range', `belowBig(${String(n)}): n must be at least 1`);
+    }
+    if (n <= BigInt(RANGE)) {
+      return BigInt(this.below(Number(n)));
+    }
+    const bits = (n - 1n).toString(2).length;
+    const words = Math.ceil(bits / 32);
+    const topShift = 32 * words - bits;
+    for (;;) {
+      let value = BigInt(this.#source.nextUint32() >>> topShift);
+      for (let word = 1; word < words; word++) {
+        value = (value << 32n) | BigInt(this.#source.nextUint32());
+      }
+      if (value < n) {
+        return value;
+      }
+    }
+  }
+
   /** One item of a non-empty list, each with the same chance. */
   pick<T>(items: readonly T[]): T {
     if (items.length === 0) {

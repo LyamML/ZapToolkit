@@ -40,6 +40,42 @@ describe('UniformPicker.below', () => {
   });
 });
 
+describe('UniformPicker.belowBig', () => {
+  it('draws small bounds like below()', () => {
+    expect(new UniformPicker(new ScriptedSource([MAX, 7])).belowBig(10n)).toBe(7n);
+    expect(new UniformPicker(new ConstantSource(5)).belowBig(1n)).toBe(0n);
+  });
+
+  it('joins 32-bit words, keeps only the bits it needs, and rejects values above n', () => {
+    // n = 2^40 + 1 needs 41 bits: 9 bits of the first word, then a whole word.
+    const n = 2n ** 40n + 1n;
+    // The first word gives its 9 top bits. First try: 2^41 - 1 ≥ n, drawn again.
+    const picker = new UniformPicker(new ScriptedSource([MAX, MAX, 2 ** 23, 2]));
+    expect(picker.belowBig(n)).toBe((1n << 32n) + 2n);
+  });
+
+  it('reaches the top of the range', () => {
+    const n = 2n ** 64n;
+    expect(new UniformPicker(new ScriptedSource([MAX, MAX])).belowBig(n)).toBe(n - 1n);
+  });
+
+  it.each([0n, -3n])('refuses n = %s', (n) => {
+    expect(() => new UniformPicker(new ConstantSource(0)).belowBig(n)).toThrow(RandomError);
+  });
+
+  it('spreads a bound above 2^32 evenly over its top bits', () => {
+    const picker = new UniformPicker(CryptoRandomSource.fromGlobal());
+    const n = 3n * 2n ** 60n; // three equal thirds
+    const counts = [0, 0, 0];
+    for (let i = 0; i < 30_000; i++) {
+      const third = Number(picker.belowBig(n) / 2n ** 60n);
+      counts[third] = (counts[third] ?? 0) + 1;
+    }
+    // 2 degrees of freedom, p = 1e-6.
+    expect(chiSquared(counts)).toBeLessThan(27.7);
+  });
+});
+
 describe('UniformPicker statistics (true randomness, tolerant thresholds)', () => {
   const picker = new UniformPicker(CryptoRandomSource.fromGlobal());
 

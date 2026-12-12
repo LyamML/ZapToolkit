@@ -342,9 +342,9 @@ describe('PasswordsSession', () => {
 
   describe('E6: a draw that never fits', () => {
     it('gives up after the retry limit and says so', () => {
-      // Always the first character of the alphabet: the other kinds never come.
+      // A source stuck on 0 only ever gives 000000, an easy PIN.
       const source: RandomSource = new ConstantSource(0);
-      const session = new PasswordsSession(deps({ createSource: () => source }), 'password', 'en');
+      const session = new PasswordsSession(deps({ createSource: () => source }), 'pin', 'en');
       expect(session.getState().result).toEqual({ status: 'error', error: 'retry-limit' });
     });
   });
