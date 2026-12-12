@@ -52,6 +52,17 @@ describe('French word list (Zap, from Lexique 3.83)', () => {
     }
   });
 
+  it('leaves out the words the review found, and skin colours (review)', () => {
+    const found =
+      'charnier kamikaze cannibale mourant moribond deuil bourreau gibet poison putsch ' +
+      'seringue whisky vodka alcool rectal peste virus psychose boulimie esclavage esclave ' +
+      'race ethnie colonial sauvage messe nonne moine enfer diable mafia taulard ' +
+      'blanc noir jaune svastika ratonnade raton canaque';
+    for (const word of found.split(' ')) {
+      expect(FR_ZAP.words).not.toContain(word);
+    }
+  });
+
   it('is frozen', () => {
     expect(Object.isFrozen(FR_ZAP.words)).toBe(true);
   });

@@ -20,9 +20,12 @@ Running it again on the same table gives the same file, byte for byte.
    are left out too: Lexique writes the ligature œ that way (`coeur`, `oeil`).
 4. **No homophones**: among all the lemmas of Lexique, whatever their category, only the most
    frequent spelling of a pronunciation (`phon`) can be kept. « mer » gives way to « mère ».
-5. **Read by hand**: the 8 600 first candidates were read; vulgar, sexual or bodily words,
-   insults and slurs, death, crime, drugs and illness, religions, politics, peoples and places,
-   first names, brands, abbreviations and odd English words are listed in `excluded.txt`.
+5. **Read by hand**: the 8 600 first candidates were read, then the whole list again, then
+   each word that came in after a removal, until none was left out. Vulgar, sexual or bodily
+   words, insults and slurs, death, violence, crime and weapons, drugs, alcohol and tobacco,
+   illness, religions, politics and war, peoples, places and skin colours (so that no hurtful
+   pair can come out by chance), first names, brands, abbreviations and odd English words are
+   listed in `excluded.txt`.
 6. **No prefixes**: from the most frequent word down, a word is skipped when a kept word starts
    it or it starts a kept word, so the words read apart even when glued together.
 7. The **7 776 most frequent** words left (6⁵, 12.9 bits each) are written in alphabetical order.
