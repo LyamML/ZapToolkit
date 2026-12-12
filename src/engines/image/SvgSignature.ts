@@ -86,4 +86,32 @@ export const SvgSignature = {
     }
     return { size: declaredSize(start.slice(0, end)) };
   },
+
+  /**
+   * The size the root writes itself (`width` and `height`, or the `viewBox`), or `undefined`
+   * for an SVG without a fixed size, or one Zap refuses to draw.
+   */
+  declaredSize(text: string): ImageSize | undefined {
+    const header = SvgSignature.read(text);
+    if (header === undefined) {
+      return undefined;
+    }
+    const start = startOf(text);
+    const root = start.slice(0, start.indexOf('>'));
+    if (
+      pixels(attribute(root, 'width')) !== undefined ||
+      pixels(attribute(root, 'height')) !== undefined
+    ) {
+      return header.size;
+    }
+    const [, , width, height] = (attribute(root, 'viewBox') ?? '')
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    return viewBoxRatio(attribute(root, 'viewBox')) === undefined ||
+      width === undefined ||
+      height === undefined
+      ? undefined
+      : { width: Math.round(width), height: Math.round(height) };
+  },
 };

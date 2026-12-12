@@ -64,3 +64,19 @@ describe('SvgSignature.read', () => {
     });
   });
 });
+
+describe('SvgSignature.declaredSize', () => {
+  it('reads width and height, or the viewBox, or nothing', () => {
+    expect(SvgSignature.declaredSize('<svg width="300" viewBox="0 0 100 50"/>')).toEqual({
+      width: 300,
+      height: 150,
+    });
+    expect(SvgSignature.declaredSize('<svg viewBox="0,0,24,12.4"/>')).toEqual({
+      width: 24,
+      height: 12,
+    });
+    expect(SvgSignature.declaredSize('<svg viewBox="0 0 nope"/>')).toBeUndefined();
+    expect(SvgSignature.declaredSize('<svg/>')).toBeUndefined();
+    expect(SvgSignature.declaredSize('<p>not an svg</p>')).toBeUndefined();
+  });
+});
