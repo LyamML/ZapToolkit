@@ -63,7 +63,21 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.config.{js,ts}', 'tests/**/*.ts'],
+    // Spec of the password tool § 3: the random engine draws from Web Crypto only.
+    files: ['src/engines/random/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Use a RandomSource (crypto.getRandomValues), never Math.random.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['*.config.{js,ts}', 'tests/**/*.ts', 'scripts/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   prettier,
