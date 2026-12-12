@@ -1563,11 +1563,12 @@ export const catalog = new Catalog([
         'passwords',
         { en: 'Passwords', fr: 'Mots de passe' },
         {
-          en: 'Generate a strong password and measure its strength.',
-          fr: 'Générer un mot de passe solide et mesurer sa force.',
-        }, // provisional
+          en: 'A password, a passphrase or a PIN, picked at random.',
+          fr: 'Mot de passe, phrase de passe ou code PIN, tiré au hasard.',
+        },
         'password',
-        'password-generator passphrase-generator pin-generator',
+        'password-generator passphrase-generator pin-generator generateur-de-mot-de-passe phrase-de-passe code-pin',
+        '/files-and-security/passwords',
       ),
       tool(
         'zip-archives',
