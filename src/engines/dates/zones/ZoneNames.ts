@@ -1,3 +1,4 @@
+import { own } from '../input/DateWords';
 import type { DateLocale } from '../Reading';
 
 /**
@@ -53,7 +54,10 @@ const NAMES: Readonly<Record<string, string | { readonly en: string; readonly fr
   'Africa/Johannesburg': 'Johannesburg',
   'Africa/Lagos': 'Lagos',
   'Asia/Dubai': { en: 'Dubai', fr: 'Dubaï' },
-  'Asia/Kolkata': { en: 'Kolkata', fr: 'Calcutta' },
+  'Asia/Kolkata': 'Kolkata',
+  'Asia/Kathmandu': { en: 'Kathmandu', fr: 'Katmandou' },
+  'Asia/Ho_Chi_Minh': { en: 'Ho Chi Minh City', fr: 'Hô Chi Minh-Ville' },
+  'Africa/Kinshasa': 'Kinshasa',
   'Asia/Shanghai': 'Shanghai',
   'Asia/Hong_Kong': 'Hong Kong',
   'Asia/Singapore': { en: 'Singapore', fr: 'Singapour' },
@@ -74,35 +78,80 @@ const NAMES: Readonly<Record<string, string | { readonly en: string; readonly fr
   'America/Argentina/Buenos_Aires': 'Buenos Aires',
 };
 
+/**
+ * Zones renamed by IANA that browsers still list under their old name (ICU): shown and
+ * kept under the current one. Keys in lower case.
+ */
+const RENAMED: Readonly<Record<string, string>> = {
+  'asia/calcutta': 'Asia/Kolkata',
+  'europe/kiev': 'Europe/Kyiv',
+  'america/buenos_aires': 'America/Argentina/Buenos_Aires',
+  'asia/katmandu': 'Asia/Kathmandu',
+  'asia/saigon': 'Asia/Ho_Chi_Minh',
+  'asia/rangoon': 'Asia/Yangon',
+  'atlantic/faeroe': 'Atlantic/Faroe',
+  'america/godthab': 'America/Nuuk',
+  'africa/asmera': 'Africa/Asmara',
+  'america/indianapolis': 'America/Indiana/Indianapolis',
+};
+
+/** Zones the browser does not list but people look for: Montréal shares Toronto's clock. */
+const ADDED: readonly string[] = ['America/Montreal'];
+
+/** Other names a town is searched by: its old name, a city on the same clock. */
+const ALSO: Readonly<Record<string, readonly string[]>> = {
+  'Asia/Kolkata': ['Calcutta', 'Mumbai', 'Bombay', 'New Delhi', 'Delhi'],
+  'Europe/Kyiv': ['Kiev'],
+  'Europe/Zurich': ['Genève', 'Geneva', 'Lausanne'],
+  'Asia/Kathmandu': ['Katmandu'],
+  'Asia/Ho_Chi_Minh': ['Saigon'],
+};
+
 export const ZoneNames = {
+  /** The zone's current IANA name: `Asia/Calcutta` → `Asia/Kolkata`. */
+  current(zone: string): string {
+    return own(RENAMED, zone.toLowerCase()) ?? zone;
+  },
+
   /** « Paris », « New York », « Londres ». */
   cityOf(zone: string, locale: DateLocale): string {
-    const known = NAMES[zone];
+    const named = ZoneNames.current(zone);
+    const known = own(NAMES, named);
     if (known !== undefined) return typeof known === 'string' ? known : known[locale];
-    const last = zone.split('/').pop() ?? zone;
+    const last = named.split('/').pop() ?? named;
     return last.replace(/_/g, ' ');
   },
 
-  /** The zones a user can add: the browser's list, UTC included. */
+  /** The zones a user can add: the browser's list under current names, UTC included. */
   all(): readonly string[] {
     const listed =
       typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
-    return listed.includes('UTC') ? listed : ['UTC', ...listed];
+    const zones = new Set(['UTC', ...listed.map((zone) => ZoneNames.current(zone))]);
+    if (listed.length > 0) for (const zone of ADDED) zones.add(zone);
+    return [...zones].sort((a, b) => (a === 'UTC' ? -1 : b === 'UTC' ? 1 : a.localeCompare(b)));
   },
 
   /**
-   * The zone a typed name points to: the IANA name (any case), or a town of the table or
-   * of the IANA names, in either language. Nothing when none or several match.
+   * The zone a typed name points to: the IANA name, old or current (any case), or a town
+   * of the table or of the IANA names, in either language. Nothing when none or several
+   * match.
    */
   find(typed: string, zones: readonly string[]): string | undefined {
     const wanted = foldName(typed);
     if (wanted === '') return undefined;
-    const byId = zones.find((zone) => zone.toLowerCase() === wanted.replace(/ /g, '_'));
-    if (byId !== undefined) return byId;
-    const byCity = zones.filter((zone) =>
-      (['en', 'fr'] as const).some((locale) => foldName(ZoneNames.cityOf(zone, locale)) === wanted),
-    );
-    return byCity.length === 1 ? byCity[0] : undefined;
+    const id = ZoneNames.current(typed.trim().replace(/\s+/g, '_')).toLowerCase();
+    const byId = zones.find((zone) => ZoneNames.current(zone).toLowerCase() === id);
+    if (byId !== undefined) return ZoneNames.current(byId);
+    const byCity = zones.filter((zone) => {
+      const named = ZoneNames.current(zone);
+      const names = [
+        ZoneNames.cityOf(named, 'en'),
+        ZoneNames.cityOf(named, 'fr'),
+        ...(own(ALSO, named) ?? []),
+      ];
+      return names.some((name) => foldName(name) === wanted);
+    });
+    return byCity.length === 1 ? ZoneNames.current(byCity[0] ?? '') : undefined;
   },
 };
 
@@ -111,6 +160,8 @@ function foldName(text: string): string {
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
+    .replace(/[-\u2019']/g, ' ')
     .replace(/\s*\(.*\)\s*$/, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }

@@ -39,4 +39,55 @@ describe('ZoneNames (spec 2.4)', () => {
     expect(ZoneNames.find('  ', zones)).toBeUndefined();
     expect(ZoneNames.find('Paris', ['Europe/Paris', 'Other/Paris'])).toBeUndefined();
   });
+
+  it('finds renamed zones under their current name, in both languages (review, 4)', () => {
+    const zones = ZoneNames.all();
+    expect(zones).toContain('Asia/Kolkata');
+    expect(zones).toContain('Europe/Kyiv');
+    expect(zones).not.toContain('Asia/Calcutta');
+    expect(zones).not.toContain('Europe/Kiev');
+    for (const typed of ['Kyiv', 'Kiev', 'Europe/Kyiv', 'europe/kiev']) {
+      expect(ZoneNames.find(typed, zones)).toBe('Europe/Kyiv');
+    }
+    for (const typed of ['Kolkata', 'Calcutta', 'Asia/Kolkata', 'Asia/Calcutta']) {
+      expect(ZoneNames.find(typed, zones)).toBe('Asia/Kolkata');
+    }
+    expect(ZoneNames.find('Katmandou', zones) ?? ZoneNames.find('Kathmandu', zones)).toBe(
+      'Asia/Kathmandu',
+    );
+    expect(ZoneNames.find('Buenos Aires', zones)).toBe('America/Argentina/Buenos_Aires');
+    for (const locale of ['en', 'fr'] as const) {
+      expect(ZoneNames.cityOf('Asia/Kolkata', locale)).toBe('Kolkata');
+      expect(ZoneNames.cityOf('Asia/Calcutta', locale)).toBe('Kolkata');
+      expect(ZoneNames.cityOf('Europe/Kiev', locale)).toBe('Kyiv');
+    }
+    expect(ZoneNames.current('Asia/Calcutta')).toBe('Asia/Kolkata');
+    expect(ZoneNames.current('Europe/Paris')).toBe('Europe/Paris');
+  });
+
+  it('finds the large French-speaking cities (review, 4)', () => {
+    const zones = ZoneNames.all();
+    const cities: readonly (readonly [string, string, string])[] = [
+      ['Montréal', 'America/Montreal', 'Montreal'],
+      ['Bruxelles', 'Europe/Brussels', 'Brussels'],
+      ['Genève', 'Europe/Zurich', 'Zurich'],
+      ['Dakar', 'Africa/Dakar', 'Dakar'],
+      ['Abidjan', 'Africa/Abidjan', 'Abidjan'],
+      ['Casablanca', 'Africa/Casablanca', 'Casablanca'],
+      ['Alger', 'Africa/Algiers', 'Algiers'],
+      ['Tunis', 'Africa/Tunis', 'Tunis'],
+      ['Kinshasa', 'Africa/Kinshasa', 'Kinshasa'],
+    ];
+    for (const [french, zone, english] of cities) {
+      expect(ZoneNames.find(french, zones)).toBe(zone);
+      expect(ZoneNames.find(english, zones)).toBe(zone);
+    }
+    expect(ZoneNames.cityOf('America/Montreal', 'fr')).toBe('Montréal');
+    expect(ZoneNames.find('America/Port-au-Prince', zones)).toBe('America/Port-au-Prince');
+    expect(ZoneNames.find('Port-au-Prince', zones)).toBe('America/Port-au-Prince');
+  });
+
+  it('reads no key of Object.prototype as a town', () => {
+    expect(ZoneNames.cityOf('constructor', 'fr')).toBe('constructor');
+  });
 });
