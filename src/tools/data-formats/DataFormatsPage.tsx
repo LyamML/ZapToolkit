@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { fileHandoff } from '../../app/handoff/FileHandoff';
-import { dataHandoff } from '../../app/handoff/TextHandoff';
+import { csvToDataHandoff, dataHandoff } from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolPageProps } from '../../app/registry/ToolRegistry';
 import { DataExamples } from '../../engines/data/DataExamples';
@@ -31,16 +31,19 @@ export default function DataFormatsPage({ alias }: ToolPageProps): React.JSX.Ele
     const preset = presetOf(alias.preset) ?? { from: 'csv' as const, to: 'json' as const };
     // Read, not erased: React may render this twice; the effect below erases it.
     const handed = dataHandoff.peek();
+    const handedCsv = csvToDataHandoff.peek();
     const dropped = fileHandoff.take();
     const session = new DataFormatsSession(
       worker,
-      handed === undefined
-        ? {
-            text: DataExamples.for(preset.from, locale),
-            to: preset.to,
-            write: presetWrite(alias.preset),
-          }
-        : { text: handed, from: 'json', to: 'yaml' },
+      handed !== undefined
+        ? { text: handed, from: 'json', to: 'yaml' }
+        : handedCsv !== undefined
+          ? { text: handedCsv, from: 'csv', to: 'json' }
+          : {
+              text: DataExamples.for(preset.from, locale),
+              to: preset.to,
+              write: presetWrite(alias.preset),
+            },
     );
     return {
       worker,
@@ -54,6 +57,7 @@ export default function DataFormatsPage({ alias }: ToolPageProps): React.JSX.Ele
   useEffect(() => {
     clearTimeout(wiring.closing);
     dataHandoff.take();
+    csvToDataHandoff.take();
     wiring.session.start();
     void openDataFiles(wiring.dropped, wiring.session);
     return () => {

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 
-import { dataHandoff, workshopHandoff } from '../../app/handoff/TextHandoff';
+import { csvWorkshopHandoff, dataHandoff, workshopHandoff } from '../../app/handoff/TextHandoff';
 import type { Locale } from '../../app/i18n/Locale';
 import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
@@ -69,6 +69,15 @@ describe('DataFormats', () => {
     expect(await screen.findByText(/"name": "Jeanne"/)).toBeInTheDocument();
     expect(screen.getByText('detected')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /From: CSV/ })).toHaveValue('csv');
+  });
+
+  it('opens a CSV source in the CSV workshop, through the session storage only', async () => {
+    const { user } = setUp();
+    await screen.findByText(/"name": "Jeanne"/);
+    await user.click(screen.getByRole('link', { name: 'Open in the CSV workshop' }));
+    expect(window.location.pathname).toBe('/data/csv');
+    expect(window.location.search).toBe('');
+    expect(csvWorkshopHandoff.take()).toContain('Jeanne');
   });
 
   it('speaks French with typographic marks', async () => {

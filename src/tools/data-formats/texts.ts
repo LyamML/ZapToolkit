@@ -56,6 +56,8 @@ const en = {
   workshopName: 'Open in the JSON workshop',
   types: 'Types',
   typesName: 'Open in the type converter',
+  csvWorkshop: 'CSV workshop',
+  csvWorkshopName: 'Open in the CSV workshop',
   status: {
     empty: 'Empty',
     delimited: (format: string, rows: number, columns: number) =>
@@ -295,6 +297,8 @@ const fr: DataTexts = {
   workshopName: 'Ouvrir dans l’Atelier JSON',
   types: 'Types',
   typesName: 'Ouvrir dans le Convertisseur de types',
+  csvWorkshop: 'Atelier CSV',
+  csvWorkshopName: 'Ouvrir dans l’Atelier CSV',
   status: {
     empty: 'Vide',
     delimited: (format, rows, columns) =>

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
-import { converterHandoff, workshopHandoff } from '../../app/handoff/TextHandoff';
+import {
+  converterHandoff,
+  csvWorkshopHandoff,
+  workshopHandoff,
+} from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { Link } from '../../app/router/Link';
@@ -364,32 +368,52 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
   );
 
   const showLinks = savable && shownTo === 'json';
-  const links = showLinks ? (
-    <>
-      <Link
-        to="/data/json"
-        className="json-text-button is-link"
-        aria-label={t.workshopName}
-        onNavigate={() => {
-          workshopHandoff.offer(shown);
-        }}
-      >
-        {t.workshop}
-        <Icon name="external" size={14} />
-      </Link>
-      <Link
-        to="/developer/convert"
-        className="json-text-button is-link"
-        aria-label={t.typesName}
-        onNavigate={() => {
-          converterHandoff.offer(shown);
-        }}
-      >
-        {t.types}
-        <Icon name="external" size={14} />
-      </Link>
-    </>
-  ) : null;
+  // A table in the source: the CSV workshop sorts, filters and checks it (spec of the workshop, § 2.7).
+  const tableSource = (from === 'csv' || from === 'tsv') && state.text.trim() !== '';
+  const links =
+    showLinks || tableSource ? (
+      <>
+        {tableSource && (
+          <Link
+            to="/data/csv"
+            className="json-text-button is-link"
+            aria-label={t.csvWorkshopName}
+            onNavigate={() => {
+              csvWorkshopHandoff.offer(state.text);
+            }}
+          >
+            {t.csvWorkshop}
+            <Icon name="external" size={14} />
+          </Link>
+        )}
+        {showLinks && (
+          <>
+            <Link
+              to="/data/json"
+              className="json-text-button is-link"
+              aria-label={t.workshopName}
+              onNavigate={() => {
+                workshopHandoff.offer(shown);
+              }}
+            >
+              {t.workshop}
+              <Icon name="external" size={14} />
+            </Link>
+            <Link
+              to="/developer/convert"
+              className="json-text-button is-link"
+              aria-label={t.typesName}
+              onNavigate={() => {
+                converterHandoff.offer(shown);
+              }}
+            >
+              {t.types}
+              <Icon name="external" size={14} />
+            </Link>
+          </>
+        )}
+      </>
+    ) : null;
 
   const pill =
     !usable || output === undefined
