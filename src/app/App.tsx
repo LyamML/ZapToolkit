@@ -38,6 +38,7 @@ import { ToolShellContext, type ToolShell } from './shell/ToolShellContext';
 import { ToolsSheet } from './shell/ToolsSheet';
 import { TopBar, type Crumb } from './shell/TopBar';
 import { ThemePreference } from './theme/ThemePreference';
+import { ToolErrorBoundary } from '../ui/ToolErrorBoundary';
 
 const SITE_NAME = 'zap';
 
@@ -52,6 +53,8 @@ const messages = defineMessages({
     notFoundText: 'This address leads to no tool.',
     backHome: 'Back to the home page',
     loading: 'Loading the tool…',
+    toolFailed: 'This tool stopped on an error. Reload the page to start again.',
+    reload: 'Reload the page',
     skipLink: 'Skip to content',
   },
   fr: {
@@ -62,6 +65,8 @@ const messages = defineMessages({
     notFoundText: 'Cette adresse ne mène à aucun outil.',
     backHome: 'Retour à l’accueil',
     loading: 'Chargement de l’outil…',
+    toolFailed: 'Cet outil s’est arrêté sur une erreur. Recharge la page pour recommencer.',
+    reload: 'Recharger la page',
     skipLink: 'Aller au contenu',
   },
 });
@@ -318,9 +323,11 @@ export function App({
     const Page = match.tool.page;
     content = (
       <ToolShellContext value={toolShell}>
-        <Suspense fallback={<p className="loading">{t.loading}</p>}>
-          <Page alias={match.alias} />
-        </Suspense>
+        <ToolErrorBoundary resetKey={pathname} message={t.toolFailed} reload={t.reload}>
+          <Suspense fallback={<p className="loading">{t.loading}</p>}>
+            <Page alias={match.alias} />
+          </Suspense>
+        </ToolErrorBoundary>
       </ToolShellContext>
     );
   } else if (isHome) {
