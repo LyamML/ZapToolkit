@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
@@ -10,6 +10,7 @@ import { presetOf } from './aliases';
 import type { DateConverterSession } from './DateConverterSession';
 import { DATE_CONVERTER_ID } from './definition';
 import { EntryCard } from './EntryCard';
+import { shownReading } from './shownReading';
 import { EXAMPLES, isUsRegion } from './locale';
 import { ResultsCard } from './ResultsCard';
 import { texts } from './texts';
@@ -33,7 +34,9 @@ export function DateConverter({ alias, session }: DateConverterProps): React.JSX
   const t = texts[locale];
   const state = useStore(session);
   const narrow = useNarrow();
-  const { copied, copy } = useCopy();
+  const { copied, notice, copy } = useCopy();
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const entryRef = useRef<HTMLDivElement>(null);
   const preset = presetOf(alias.preset);
 
   useEffect(() => {
@@ -49,7 +52,17 @@ export function DateConverter({ alias, session }: DateConverterProps): React.JSX
     };
   }, [session]);
 
-  const { outcome } = state;
+  const reading = shownReading(state);
+  const stale = state.outcome.status !== 'ok';
+
+  /** An example of the help: written in the field, then the field and its results in view. */
+  function tryExample(example: string): void {
+    session.setText(example);
+    fieldRef.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      entryRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+  }
   return (
     <div className="dates">
       <ToolBand
@@ -60,10 +73,13 @@ export function DateConverter({ alias, session }: DateConverterProps): React.JSX
         tint="violet"
       />
       <div className="dates-col">
-        <EntryCard session={session} state={state} t={t} narrow={narrow} />
-        {outcome.status === 'ok' ? (
+        <div ref={entryRef} className="dates-entry-wrap">
+          <EntryCard session={session} state={state} t={t} narrow={narrow} fieldRef={fieldRef} />
+        </div>
+        {reading !== undefined ? (
           <ResultsCard
-            reading={outcome.reading}
+            reading={reading}
+            stale={stale}
             session={session}
             state={state}
             preset={preset}
@@ -82,7 +98,7 @@ export function DateConverter({ alias, session }: DateConverterProps): React.JSX
           onCopy={copy}
         />
         <p className="visually-hidden" role="status">
-          {copied === undefined ? '' : t.copied}
+          {notice === 'copied' ? t.copied : notice === 'failed' ? t.copyFailed : ''}
         </p>
         <div className="dates-help">
           <ToolHelp
@@ -97,7 +113,7 @@ export function DateConverter({ alias, session }: DateConverterProps): React.JSX
                     type="button"
                     className="dates-ex"
                     onClick={() => {
-                      session.setText(example);
+                      tryExample(example);
                     }}
                   >
                     {example}

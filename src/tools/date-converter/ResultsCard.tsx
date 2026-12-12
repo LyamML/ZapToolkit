@@ -21,6 +21,8 @@ interface ResultsCardProps {
   readonly locale: DateLocale;
   readonly copied: string | undefined;
   readonly onCopy: (key: string, text: string) => void;
+  /** The last results, kept greyed while an error waits to be shown (11). */
+  readonly stale: boolean;
 }
 
 function CopyButton({
@@ -55,6 +57,7 @@ export function ResultsCard({
   locale,
   copied,
   onCopy,
+  stale,
 }: ResultsCardProps): React.JSX.Element {
   const styleId = useId();
   const context = { zone: state.zone, locale, now: state.tick };
@@ -62,7 +65,10 @@ export function ResultsCard({
   const style = session.discordStyle();
   const discord = discordRow(reading, style, context);
   return (
-    <section className="dates-card" aria-labelledby={`${styleId}-title`}>
+    <section
+      className={stale ? 'dates-card is-stale' : 'dates-card'}
+      aria-labelledby={`${styleId}-title`}
+    >
       <h2 className="dates-head" id={`${styleId}-title`}>
         {t.results}
       </h2>
@@ -104,7 +110,7 @@ export function ResultsCard({
               >
                 {DISCORD_STYLES.map((option) => (
                   <option key={option} value={option}>
-                    {`${option} · ${t.discordStyles[option]}`}
+                    {`${option} · ${t.discordStyles[option]}${option === 'f' ? ` ${t.discordDefault}` : ''}`}
                   </option>
                 ))}
               </select>

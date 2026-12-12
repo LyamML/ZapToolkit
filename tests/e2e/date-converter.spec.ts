@@ -141,6 +141,49 @@ test.describe('in English, in Paris', () => {
     await expect(page.getByRole('button', { name: 'Add a time zone' })).toBeFocused();
   });
 
+  test('gives the focus back to « Add a time zone » after Add, Cancel and Escape', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'keyboard');
+    await page.goto('/dates-and-times/convert');
+    const add = page.getByRole('button', { name: 'Add a time zone' });
+    const input = page.getByRole('combobox', { name: 'Time zone to add' });
+
+    await add.click();
+    await input.fill('Kyiv');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(add).toBeFocused();
+    await expect(page.locator('.dates-zone-item').filter({ hasText: 'Kyiv' })).toHaveCount(1);
+    expect(
+      await page.evaluate(() => localStorage.getItem('zap.tool.date-converter.zones')),
+    ).toContain('Europe/Kyiv');
+
+    await add.click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(add).toBeFocused();
+
+    await add.click();
+    await input.press('Escape');
+    await expect(add).toBeFocused();
+  });
+
+  test('keeps the page at the limits of the dates it can hold (review, 1)', async ({ page }) => {
+    await page.goto('/dates-and-times/convert');
+    const field = page.getByRole('textbox', { name: 'Date or timestamp' });
+    for (const text of [
+      '+275760-09-13T00:00Z',
+      '-271821-04-20T00:00Z',
+      '-271821-04-20',
+      '<t:8640000000000:R>',
+      '<t:8639999999999:R>',
+    ]) {
+      await field.fill(text);
+      await expect(results(page)).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    }
+  });
+
   test('works with the keyboard only', async ({ page, isMobile }) => {
     test.skip(isMobile, 'keyboard');
     await page.goto('/dates-and-times/convert');

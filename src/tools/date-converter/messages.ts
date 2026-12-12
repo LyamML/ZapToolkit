@@ -82,6 +82,10 @@ export function errorText(error: DateError, t: DateTexts, locale: DateLocale): s
       return t.errors.tooLong;
     case 'unknown-zone':
       return t.errors.unknownZone(details.zone ?? '');
+    case 'invalid-offset':
+      return t.errors.invalidOffset(details.offset ?? '');
+    case 'offset-mismatch':
+      return t.errors.offsetMismatch(details.offset ?? '', details.zone ?? '');
   }
 }
 
@@ -114,6 +118,8 @@ export function noteText(note: ReadingNote, t: DateTexts, locale: DateLocale): s
       return t.notes.weekday(weekdayName(locale, note.actual), weekdayName(locale, note.written));
     case 'truncated':
       return t.notes.truncated;
+    case 'calendar-ignored':
+      return t.notes.calendarIgnored(note.calendar);
   }
 }
 
@@ -150,7 +156,8 @@ export function readAsText(
     return {
       main: t.timestampIn[source.unit],
       details,
-      announce: t.announce.timestamp(t.timestampIn[source.unit]),
+      // « (forcé) » is said too: the reading changed even if the kind did not.
+      announce: [t.announce.timestamp(t.timestampIn[source.unit]), ...details].join(' '),
     };
   }
   if (source.kind === 'relative') {
@@ -161,8 +168,12 @@ export function readAsText(
     return { main: t.relativeSo(words, date), details: [], announce: t.announce.relative };
   }
   const parts = DateFormats.readingParts(instant, source.zone, locale);
-  const main = t.dateTime(parts.date, source.hasTime ? parts.time : t.midnight);
   const details: string[] = [];
+  const main =
+    source.timeOnly === true
+      ? t.today(parts.time)
+      : t.dateTime(parts.date, source.hasTime ? parts.time : t.midnight);
+  if (source.timeOnly === true) details.push(`(${parts.date})`);
   let announce = t.announce.date;
   if (source.order !== undefined) {
     const order = source.order.used === 'day-month' ? t.dayMonth : t.monthDay;
@@ -176,5 +187,8 @@ export function readAsText(
   if (reading.notes.some((note) => note.code === 'gap' || note.code === 'overlap')) {
     details.push(`(${DateFormats.utcOffset(DateFormats.offsetAt(instant, source.zone))})`);
   }
+  // The time chosen in a repeated hour is said when « Prendre la seconde » changes it.
+  const overlap = reading.notes.find((note) => note.code === 'overlap');
+  if (overlap !== undefined) announce = `${announce}. ${noteText(overlap, t, locale)}`;
   return { main, details, announce };
 }

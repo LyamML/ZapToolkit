@@ -35,6 +35,7 @@ const en = {
   discordStyle: (style: string) => `(style ${style})`,
   dateTime: (date: string, time: string) => `${date}, ${time}`,
   midnight: 'midnight',
+  today: (time: string) => `today, ${time}`,
   dayMonth: '(day / month)',
   monthDay: '(month / day)',
   onlyReading: 'only possible reading',
@@ -61,6 +62,8 @@ const en = {
       `That month has no day ${String(day)}: read as its last day, ${date}.`,
     weekday: (actual: string, written: string) => `That day is a ${actual}, not a ${written}.`,
     truncated: 'Digits past the nanosecond are ignored.',
+    calendarIgnored: (calendar: string) =>
+      `The ${calendar} calendar is not used: the date is read in the ISO calendar.`,
   },
   errors: {
     unrecognised: 'This text is neither a date nor a timestamp.',
@@ -76,6 +79,9 @@ const en = {
     outOfRange: 'This date is outside the range handled (year −271821 to year 275760).',
     tooLong: 'Paste a single date or timestamp.',
     unknownZone: (zone: string) => `Unknown time zone: ${zone}.`,
+    invalidOffset: (offset: string) => `There is no offset ${offset} (from −23:59 to +23:59).`,
+    offsetMismatch: (offset: string, zone: string) =>
+      `The offset ${offset} does not match the time zone ${zone} on that date.`,
     noTemporal: 'This browser cannot compute dates here yet.',
   },
   results: 'Results',
@@ -93,6 +99,7 @@ const en = {
   weekValue: (week: number, day: number) => `week ${String(week)} · day ${String(day)}`,
   copy: (label: string) => `Copy: ${label}`,
   copied: 'Copied',
+  copyFailed: 'Could not copy: the browser refused.',
   discordStyleLabel: 'Style of the Discord tag',
   discordStyles: {
     t: 'short time',
@@ -104,6 +111,7 @@ const en = {
     R: 'relative',
   } satisfies Readonly<Record<DiscordStyle, string>>,
   discordPreview: 'Discord will show:',
+  discordDefault: '(default)',
   zones: {
     title: 'In other time zones',
     device: 'this device',
@@ -123,7 +131,7 @@ const en = {
     try: 'Try:',
     steps: [
       'Type or paste a timestamp, a date or an expression such as “in 2 weeks”: every format is written below, ready to copy.',
-      'Read as says how the text was understood. Change the unit, the order of day and month or the time zone there if it is not what you meant.',
+      '“Read as” says how the text was understood. Change the unit, the order of day and month or the time zone there if it is not what you meant.',
       'Add time zones under the results to see the same instant elsewhere.',
     ],
     tips: [
@@ -169,6 +177,7 @@ const fr: DateTexts = {
   discordStyle: (style) => `(style ${style})`,
   dateTime: (date, time) => `${date}, ${time}`,
   midnight: 'minuit',
+  today: (time) => `aujourd’hui, ${time}`,
   dayMonth: '(jour / mois)',
   monthDay: '(mois / jour)',
   onlyReading: 'seule lecture possible',
@@ -195,6 +204,8 @@ const fr: DateTexts = {
       `Ce mois n’a pas de ${String(day)}\u00a0: lu comme son dernier jour, le ${date}.`,
     weekday: (actual, written) => `Ce jour est un ${actual}, pas un ${written}.`,
     truncated: 'Les chiffres au-delà de la nanoseconde sont ignorés.',
+    calendarIgnored: (calendar) =>
+      `Le calendrier ${calendar} n’est pas utilisé\u00a0: la date est lue dans le calendrier ISO.`,
   },
   errors: {
     unrecognised: 'Ce texte n’est ni une date ni un timestamp.',
@@ -211,6 +222,9 @@ const fr: DateTexts = {
     outOfRange: 'Cette date sort de la plage gérée (de l’an −271821 à l’an 275760).',
     tooLong: 'Colle une seule date ou un seul timestamp.',
     unknownZone: (zone) => `Fuseau inconnu\u00a0: ${zone}.`,
+    invalidOffset: (offset) => `Le décalage ${offset} n’existe pas (de −23:59 à +23:59).`,
+    offsetMismatch: (offset, zone) =>
+      `Le décalage ${offset} ne correspond pas au fuseau ${zone} à cette date.`,
     noTemporal: 'Ce navigateur ne sait pas encore calculer les dates ici.',
   },
   results: 'Résultats',
@@ -228,6 +242,7 @@ const fr: DateTexts = {
   weekValue: (week, day) => `semaine ${String(week)} · jour ${String(day)}`,
   copy: (label) => `Copier\u00a0: ${label}`,
   copied: 'Copié',
+  copyFailed: 'Copie impossible\u00a0: le navigateur l’a refusée.',
   discordStyleLabel: 'Style de la balise Discord',
   discordStyles: {
     t: 'heure courte',
@@ -239,6 +254,7 @@ const fr: DateTexts = {
     R: 'relatif',
   },
   discordPreview: 'Discord affichera\u00a0:',
+  discordDefault: '(défaut)',
   zones: {
     title: 'Dans d’autres fuseaux',
     device: 'appareil',

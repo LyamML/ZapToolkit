@@ -7,9 +7,12 @@ import type {
   Disambiguation,
   DiscordStyle,
   ReadOutcome,
+  Reading,
   UnitChoice,
 } from '../../engines/dates/Reading';
 import type { TemporalApi } from '../../engines/dates/TemporalProvider';
+import { knowsZone } from '../../engines/dates/input/WallClock';
+import { ZoneNames } from '../../engines/dates/zones/ZoneNames';
 import type { Store } from '../../ui/store';
 
 /** The list of other time zones, kept in the browser; `null` until the user changes it. */
@@ -38,6 +41,13 @@ export interface DateState {
   /** "Now" for the relative line, refreshed every 30 seconds. */
   readonly tick: Temporal.Instant;
   readonly outcome: ReadOutcome;
+  /**
+   * Whether an error is shown (11): an error met while typing waits for a pause or for the
+   * field to be left, and the last results stay meanwhile.
+   */
+  readonly errorShown: boolean;
+  /** The last text that gave a date, kept while an error is not shown yet. */
+  readonly lastReading: Reading | undefined;
 }
 
 /** Where "now" and the device's zone come from; tests give a fixed one. */
@@ -71,7 +81,7 @@ export class DateConverterSession implements Store<DateState> {
       zone: () => temporal.Now.timeZoneId(),
     };
     const now = this.clock.instant();
-    const deviceZone = this.clock.zone();
+    const deviceZone = ZoneNames.current(this.clock.zone());
     const state = {
       // Arrival: the page opens on now, in seconds, already converted (spec 2.1).
       text: DateFormats.seconds(now).split('.')[0] ?? '',
@@ -87,7 +97,13 @@ export class DateConverterSession implements Store<DateState> {
       readAt: now,
       tick: now,
     } as const;
-    this.state = { ...state, outcome: this.read(state) };
+    const outcome = this.read(state);
+    this.state = {
+      ...state,
+      outcome,
+      errorShown: outcome.status === 'error',
+      lastReading: outcome.status === 'ok' ? outcome.reading : undefined,
+    };
   }
 
   getState(): DateState {
@@ -101,14 +117,16 @@ export class DateConverterSession implements Store<DateState> {
     };
   }
 
-  /** The Discord style shown: the user's, else the one of a pasted tag, else `f`. */
+  /** The Discord style shown: the last one chosen or pasted with a tag, else `f` (13). */
   discordStyle(): DiscordStyle {
-    const { discordStyle, outcome } = this.state;
-    const pasted =
-      outcome.status === 'ok' && outcome.reading.source.kind === 'timestamp'
-        ? outcome.reading.source.discord?.style
-        : undefined;
-    return discordStyle ?? pasted ?? DEFAULT_STYLE;
+    return this.state.discordStyle ?? DEFAULT_STYLE;
+  }
+
+  /** Shows the error of the field: after a pause in typing, or when the field is left. */
+  showError(): void {
+    if (this.state.errorShown || this.state.outcome.status !== 'error') return;
+    this.state = { ...this.state, errorShown: true };
+    this.notify();
   }
 
   /** The zones the reading zone can be: the device's, UTC and the list, once each. */
@@ -121,17 +139,23 @@ export class DateConverterSession implements Store<DateState> {
     const now = this.clock.instant();
     if (text.trim() === '') {
       // An emptied field forgets the choices made for the last text (A3, spec 2.5).
-      this.update({
-        text,
-        unit: 'auto',
-        order: undefined,
-        disambiguation: 'earlier',
-        readAt: now,
-        tick: now,
-      });
+      this.update(
+        { text, unit: 'auto', order: undefined, disambiguation: 'earlier', readAt: now, tick: now },
+        'typing',
+      );
       return;
     }
-    this.update({ text, readAt: now, tick: now, discordStyle: undefined });
+    this.update({ text, readAt: now, tick: now }, 'typing');
+    // Only a pasted tag with its style changes the style (13).
+    const { outcome } = this.state;
+    const pasted =
+      outcome.status === 'ok' && outcome.reading.source.kind === 'timestamp'
+        ? outcome.reading.source.discord?.style
+        : undefined;
+    if (pasted !== undefined && pasted !== this.state.discordStyle) {
+      this.state = { ...this.state, discordStyle: pasted };
+      this.notify();
+    }
   }
 
   /** « Maintenant » (A1): now in seconds, the unit back to Auto. */
@@ -142,7 +166,6 @@ export class DateConverterSession implements Store<DateState> {
       unit: 'auto',
       order: undefined,
       disambiguation: 'earlier',
-      discordStyle: undefined,
       readAt: now,
       tick: now,
     });
@@ -187,10 +210,11 @@ export class DateConverterSession implements Store<DateState> {
 
   addZone(zone: string): AddZoneResult {
     const { zones } = this.state;
-    if (!isKnownZone(this.temporal, zone)) return 'unknown';
-    if (zones.includes(zone)) return 'already';
+    if (!isNamedZone(this.temporal, zone)) return 'unknown';
+    const named = ZoneNames.current(zone);
+    if (zones.some((kept) => sameZone(kept, named))) return 'already';
     if (zones.length >= DATE_LIMITS.maxZones) return 'full';
-    this.saveZones([...zones, zone]);
+    this.saveZones([...zones, named]);
     return 'added';
   }
 
@@ -212,19 +236,36 @@ export class DateConverterSession implements Store<DateState> {
 
   private validZones(zones: readonly string[] | null): readonly string[] | null {
     if (zones === null) return null;
-    return unique(zones.filter((zone) => isKnownZone(this.temporal, zone))).slice(
-      0,
-      DATE_LIMITS.maxZones,
-    );
+    const valid: string[] = [];
+    for (const zone of zones) {
+      const named = ZoneNames.current(zone);
+      if (isNamedZone(this.temporal, named) && !valid.some((kept) => sameZone(kept, named))) {
+        valid.push(named);
+      }
+    }
+    return valid.slice(0, DATE_LIMITS.maxZones);
   }
 
-  private update(change: Partial<Omit<DateState, 'outcome'>>): void {
+  /**
+   * Reads the field again. While typing, an error waits to be shown (11); a choice made
+   * on the page (unit, order, zone) shows it at once.
+   */
+  private update(
+    change: Partial<Omit<DateState, 'outcome' | 'errorShown' | 'lastReading'>>,
+    cause: 'typing' | 'choice' = 'choice',
+  ): void {
     const next = { ...this.state, ...change };
-    this.state = { ...next, outcome: this.read(next) };
+    const outcome = this.read(next);
+    this.state = {
+      ...next,
+      outcome,
+      errorShown: outcome.status === 'error' && cause === 'choice',
+      lastReading: outcome.status === 'ok' ? outcome.reading : this.state.lastReading,
+    };
     this.notify();
   }
 
-  private read(state: Omit<DateState, 'outcome'>): ReadOutcome {
+  private read(state: Omit<DateState, 'outcome' | 'errorShown' | 'lastReading'>): ReadOutcome {
     return this.reader.read(state.text, {
       locale: state.locale,
       usRegion: state.usRegion,
@@ -245,11 +286,12 @@ function unique(zones: readonly string[]): readonly string[] {
   return [...new Set(zones)];
 }
 
-function isKnownZone(temporal: TemporalApi, zone: string): boolean {
-  try {
-    temporal.Now.zonedDateTimeISO(zone);
-    return true;
-  } catch {
-    return false;
-  }
+/** A zone with a name (an offset such as `+05:00` is not a place). */
+function isNamedZone(temporal: TemporalApi, zone: string): boolean {
+  return !/^[+-]/.test(zone) && knowsZone(temporal, zone);
+}
+
+/** Zone names compared as IANA does, without case. */
+function sameZone(a: string, b: string): boolean {
+  return ZoneNames.current(a).toLowerCase() === ZoneNames.current(b).toLowerCase();
 }

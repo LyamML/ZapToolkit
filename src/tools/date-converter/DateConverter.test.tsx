@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 
@@ -53,6 +53,12 @@ async function type(user: ReturnType<typeof userEvent.setup>, text: string): Pro
   await user.paste(text);
 }
 
+/** Types, then leaves the field: an error shows at once (11). */
+async function typeAndLeave(user: ReturnType<typeof userEvent.setup>, text: string): Promise<void> {
+  await type(user, text);
+  fireEvent.focusOut(field());
+}
+
 function value(label: string): string {
   const term = screen.getByText(label, { selector: 'dt' });
   const item = term.parentElement;
@@ -98,7 +104,7 @@ describe('DateConverter', () => {
 
   it('replaces the results with the error, and offers three examples (E1)', async () => {
     const { user } = setUp();
-    await type(user, 'bonjour');
+    await typeAndLeave(user, 'bonjour');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Ce texte n’est ni une date ni un timestamp.',
     );
@@ -112,6 +118,8 @@ describe('DateConverter', () => {
     );
     expect(field().value).toBe('dans 2 semaines');
     expect(screen.getByText('Résultats')).toBeInTheDocument();
+    // The focus goes back to the field, not to the top of the page (14).
+    expect(field()).toHaveFocus();
   });
 
   it.each([
@@ -123,9 +131,15 @@ describe('DateConverter', () => {
     ['2026-W54', 'L’année 2026 n’a pas de semaine 54.'],
     ['2026-367', 'L’année 2026 n’a pas de 367e jour.'],
     ['2026-12-11T10:00[Mars/Base]', 'Mars/Base.'],
+    ['25:00', '25:00 n’est pas une heure valide.'],
+    ['2026-12-11T14:00+25:00', 'Le décalage +25:00 n’existe pas (de −23:59 à +23:59).'],
+    [
+      '2026-12-11T14:00+05:00[Europe/Paris]',
+      'Le décalage +05:00 ne correspond pas au fuseau Europe/Paris à cette date.',
+    ],
   ])('says why %s is refused (E2 to E5)', async (text, message) => {
     const { user } = setUp();
-    await type(user, text);
+    await typeAndLeave(user, text);
     expect(screen.getByRole('alert')).toHaveTextContent(message);
   });
 
@@ -134,6 +148,7 @@ describe('DateConverter', () => {
     await user.click(field());
     await user.clear(field());
     await user.paste('1'.repeat(150));
+    fireEvent.focusOut(field());
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Colle une seule date ou un seul timestamp.',
     );
@@ -170,7 +185,7 @@ describe('DateConverter', () => {
     const { user } = setUp();
     await type(user, '2026-10-25 02:30');
     expect(
-      screen.getByText(
+      within(document.querySelector<HTMLElement>('.dates-notes') ?? document.body).getByText(
         /02:30 existe deux fois ce jour-là à Paris\. Lu comme la première \(UTC\+2\)\./,
       ),
     ).toBeInTheDocument();
@@ -296,8 +311,8 @@ describe('DateConverter', () => {
     expect(screen.queryByRole('combobox', { name: 'Fuseau à ajouter' })).toBeNull();
   });
 
-  it('refuses a ninth zone', async () => {
-    const { user, session } = setUp();
+  it('refuses a ninth zone', () => {
+    const { session } = setUp();
     for (const zone of [
       'Asia/Tokyo',
       'Asia/Kolkata',
@@ -310,12 +325,12 @@ describe('DateConverter', () => {
         session.addZone(zone);
       });
     }
-    await user.click(screen.getByRole('button', { name: 'Ajouter un fuseau' }));
-    await user.type(screen.getByRole('combobox', { name: 'Fuseau à ajouter' }), 'Africa/Cairo');
-    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('8 fuseaux au plus.');
-    await user.click(screen.getByRole('button', { name: 'Annuler' }));
-    expect(screen.getByRole('button', { name: 'Ajouter un fuseau' })).toBeInTheDocument();
+    // The limit is said on the button itself, before any try (16).
+    const add = screen.getByRole('button', { name: 'Ajouter un fuseau' });
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(add);
+    expect(screen.queryByRole('combobox', { name: 'Fuseau à ajouter' })).toBeNull();
+    expect(add).toHaveAccessibleDescription('8 fuseaux au plus.');
   });
 
   it('refreshes the relative line every 30 seconds', () => {
@@ -345,5 +360,111 @@ describe('DateConverter', () => {
     const before = window.location.href;
     await type(user, '1700000000');
     expect(window.location.href).toBe(before);
+  });
+
+  describe('review fixes', () => {
+    it('waits for a pause before an error, keeping the last results greyed (11)', async () => {
+      const { user } = setUp();
+      await type(user, '03/04/2026');
+      await type(user, '03/04/2026 1');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(field()).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByText('Résultats').closest('section')).toHaveClass('is-stale');
+      expect(value('Timestamp (secondes)')).toBe('1775167200');
+      expect(await screen.findByRole('alert', {}, { timeout: 2000 })).toBeInTheDocument();
+      expect(screen.queryByText('Résultats')).toBeNull();
+    });
+
+    it('shows the error when the field is left (11)', async () => {
+      const { user } = setUp();
+      await type(user, 'bonjou');
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.focusOut(field());
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
+    it('reads a time alone and says it is today (15)', async () => {
+      const { user } = setUp();
+      await type(user, '14:30');
+      expect(screen.getByText('aujourd’hui, 14:30')).toBeInTheDocument();
+      expect(screen.getByText('(vendredi 11 décembre 2026)')).toBeInTheDocument();
+      expect(value('ISO 8601 avec décalage')).toBe('2026-12-11T14:30:00+01:00');
+    });
+
+    it('says a calendar it does not use (6)', async () => {
+      const { user } = setUp();
+      await type(user, '2026-12-11T14:00[Europe/Paris][u-ca=hebrew]');
+      expect(screen.getByText(/Le calendrier hebrew n’est pas utilisé/)).toBeInTheDocument();
+    });
+
+    it('marks the default Discord style, and keeps the one chosen while typing (13, 16)', async () => {
+      const { user } = setUp();
+      const style = screen.getByRole('combobox', { name: 'Style de la balise Discord' });
+      expect(
+        within(style).getByRole('option', { name: 'f · date et heure (défaut)' }),
+      ).toBeInTheDocument();
+      await user.selectOptions(style, 'R');
+      await type(user, '1700000000');
+      expect(screen.getByText('<t:1700000000:R>')).toBeInTheDocument();
+    });
+
+    it('names the reading zones by their town (16)', () => {
+      setUp();
+      const zone = screen.getByRole('combobox', { name: 'Fuseau de lecture' });
+      expect(within(zone).getByRole('option', { name: 'Paris (appareil)' })).toBeInTheDocument();
+      expect(within(zone).getByRole('option', { name: 'UTC' })).toBeInTheDocument();
+    });
+
+    it('says when the copy fails (16)', async () => {
+      const { user, writeText } = setUp();
+      writeText.mockImplementation(() => Promise.reject(new Error('denied')));
+      await user.click(screen.getByRole('button', { name: /^Copier.*ISO 8601 \(UTC\)$/ }));
+      expect(await screen.findByText(/Copie impossible/)).toBeInTheDocument();
+    });
+
+    it('says each copy, even the same twice (16)', async () => {
+      const { user } = setUp();
+      const button = screen.getByRole('button', { name: /^Copier.*ISO 8601 \(UTC\)$/ });
+      await user.click(button);
+      const region = await screen.findByText('Copié');
+      // The region is emptied, then filled again: a screen reader says it a second time.
+      const seen: string[] = [];
+      const observer = new MutationObserver(() => {
+        seen.push(region.textContent);
+      });
+      observer.observe(region, { childList: true, characterData: true, subtree: true });
+      await user.click(button);
+      await waitFor(() => {
+        expect(seen.slice(-1)).toEqual(['Copié']);
+      });
+      observer.disconnect();
+      expect(seen).toContain('');
+    });
+
+    it('announces « Prendre la seconde » and a forced unit (16)', async () => {
+      const { user } = setUp();
+      await type(user, '2026-10-25 02:30');
+      await user.click(screen.getByRole('button', { name: 'Prendre la seconde (UTC+1)' }));
+      const statuses = screen.getAllByRole('status').map((element) => element.textContent);
+      expect(statuses.some((text) => /Lu comme la seconde \(UTC\+1\)/.test(text))).toBe(true);
+      await type(user, '1700000000');
+      await user.click(screen.getByRole('radio', { name: 'secondes' }));
+      expect(
+        screen.getAllByRole('status').some((element) => /\(forcé\)/.test(element.textContent)),
+      ).toBe(true);
+    });
+
+    it('brings the result into view after an example of the help (14)', async () => {
+      const { user } = setUp();
+      const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+      await user.click(screen.getByText('Comment ça marche'));
+      await user.click(screen.getByRole('button', { name: 'dans 2 semaines' }));
+      expect(field().value).toBe('dans 2 semaines');
+      expect(field()).toHaveFocus();
+      await waitFor(() => {
+        expect(scroll).toHaveBeenCalled();
+      });
+      scroll.mockRestore();
+    });
   });
 });

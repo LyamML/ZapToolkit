@@ -6,6 +6,7 @@ import type { DateLocale } from '../../engines/dates/Reading';
 import { ZoneNames } from '../../engines/dates/zones/ZoneNames';
 import { Icon } from '../../ui/icons';
 import type { AddZoneResult, DateConverterSession, DateState } from './DateConverterSession';
+import { shownReading } from './shownReading';
 import type { DateTexts } from './texts';
 
 interface ZonesCardProps {
@@ -34,8 +35,8 @@ export function ZonesCard({
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<Exclude<AddZoneResult, 'added'>>();
   const addButton = useRef<HTMLButtonElement>(null);
-  const { outcome } = state;
-  const instant = outcome.status === 'ok' ? outcome.reading.instant : undefined;
+  const instant = shownReading(state)?.instant;
+  const full = state.zones.length >= DATE_LIMITS.maxZones;
   // Without a date the offset is today's.
   const offsetAt = instant ?? state.tick;
 
@@ -171,17 +172,27 @@ export function ZonesCard({
             )}
           </form>
         ) : (
-          <button
-            ref={addButton}
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => {
-              setAdding(true);
-            }}
-          >
-            <Icon name="plus" size={18} />
-            {t.zones.add}
-          </button>
+          <div className="dates-row">
+            <button
+              ref={addButton}
+              type="button"
+              className="btn btn-ghost btn-small"
+              // aria-disabled, not disabled: the button keeps the focus after the eighth zone.
+              aria-disabled={full ? true : undefined}
+              aria-describedby={full ? `${id}-full` : undefined}
+              onClick={() => {
+                if (!full) setAdding(true);
+              }}
+            >
+              <Icon name="plus" size={18} />
+              {t.zones.add}
+            </button>
+            {full ? (
+              <span className="dates-muted" id={`${id}-full`}>
+                {t.zones.full(DATE_LIMITS.maxZones)}
+              </span>
+            ) : null}
+          </div>
         )}
       </div>
     </section>

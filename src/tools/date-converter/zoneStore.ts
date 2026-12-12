@@ -6,8 +6,8 @@ import type { ZoneListStore } from './DateConverterSession';
 /** The only thing the tool keeps (spec 2.4): zone names. « Effacer les données locales » forgets it. */
 export const ZONES_KEY = `${TOOL_DATA_PREFIX}date-converter.zones`;
 
-/** An IANA name or an offset; nothing that could carry anything else. */
-const ZONE_NAME = /^[A-Za-z0-9_+\-/]{1,64}$/;
+/** An IANA name, never a raw offset (`+05:00`); nothing that could carry anything else. */
+const ZONE_NAME = /^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/;
 
 export const zoneListCodec: Codec<readonly string[] | null> = {
   empty: null,

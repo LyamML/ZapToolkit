@@ -138,15 +138,44 @@ describe('DateConverterSession', () => {
   });
 
   describe('Discord style', () => {
-    it('is f unless a tag or the user says otherwise', () => {
+    it('is f until the user or a pasted tag with a style says otherwise, then kept (13)', () => {
       const { session } = setUp();
       expect(session.discordStyle()).toBe('f');
+      session.setDiscordStyle('D');
+      session.setText('1700000000');
+      expect(session.discordStyle()).toBe('D');
+      session.setNow();
+      expect(session.discordStyle()).toBe('D');
+      session.setText('<t:1765497600>');
+      expect(session.discordStyle()).toBe('D');
       session.setText('<t:1765497600:R>');
       expect(session.discordStyle()).toBe('R');
-      session.setDiscordStyle('D');
-      expect(session.discordStyle()).toBe('D');
       session.setText('1700000000');
-      expect(session.discordStyle()).toBe('f');
+      expect(session.discordStyle()).toBe('R');
+    });
+  });
+
+  describe('errors while typing (11)', () => {
+    it('keeps the last results until the error is shown', () => {
+      const { session } = setUp();
+      session.setText('03/04/2026');
+      session.setText('03/04/2026 1');
+      const state = session.getState();
+      expect(state.outcome.status).toBe('error');
+      expect(state.errorShown).toBe(false);
+      expect(state.lastReading?.instant.toString()).toBe('2026-04-02T22:00:00Z');
+      session.showError();
+      expect(session.getState().errorShown).toBe(true);
+      session.setText('03/04/2026 14:30');
+      expect(session.getState()).toMatchObject({ errorShown: false });
+      expect(session.getState().lastReading?.instant.toString()).toBe('2026-04-03T12:30:00Z');
+    });
+
+    it('shows an error at once when it does not come from typing', () => {
+      const { session } = setUp();
+      session.setText('bonjour');
+      session.setUnit('ms');
+      expect(session.getState().errorShown).toBe(true);
     });
   });
 
@@ -191,9 +220,27 @@ describe('DateConverterSession', () => {
 
     it('starts from the kept list, without what is not a zone', () => {
       const store = memoryZoneStore();
-      store.set(['Asia/Tokyo', 'Nowhere/Land', 'Asia/Tokyo']);
+      store.set(['Asia/Tokyo', 'Nowhere/Land', 'asia/tokyo', '+05:00', 'Asia/Calcutta']);
       const { session } = setUp({ store });
-      expect(session.getState().zones).toEqual(['Asia/Tokyo']);
+      expect(session.getState().zones).toEqual(['Asia/Tokyo', 'Asia/Kolkata']);
+    });
+
+    it('refuses an offset and a renamed double (10)', () => {
+      const { session } = setUp();
+      expect(session.addZone('+05:00')).toBe('unknown');
+      expect(session.addZone('Asia/Calcutta')).toBe('added');
+      expect(session.getState().zones).toContain('Asia/Kolkata');
+      expect(session.addZone('asia/kolkata')).toBe('already');
+    });
+
+    it('names the device zone by its current name', () => {
+      const session = new DateConverterSession(Temporal, memoryZoneStore(), {
+        locale: 'fr',
+        usRegion: false,
+        clock: { instant: () => NOW, zone: () => 'Europe/Kiev' },
+      });
+      expect(session.getState().deviceZone).toBe('Europe/Kyiv');
+      expect(session.getState().zones).toEqual(['Europe/Kyiv', 'UTC']);
     });
   });
 });
@@ -217,9 +264,8 @@ describe('zone storage', () => {
 
   it('drops anything that is not a zone name', () => {
     expect(zoneListCodec.parse({})).toBeNull();
-    expect(zoneListCodec.parse(['Asia/Tokyo', 3, '<img src=x>', 'Etc/GMT+5'])).toEqual([
-      'Asia/Tokyo',
-      'Etc/GMT+5',
-    ]);
+    expect(
+      zoneListCodec.parse(['Asia/Tokyo', 3, '<img src=x>', 'Etc/GMT+5', '+05:00', '-0300']),
+    ).toEqual(['Asia/Tokyo', 'Etc/GMT+5']);
   });
 });

@@ -1,11 +1,13 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { DATE_LIMITS } from '../../engines/dates/DateLimits';
 import type { DateLocale, ReadingNote, UnitChoice } from '../../engines/dates/Reading';
 import { DateFormats } from '../../engines/dates/output/DateFormats';
+import { ZoneNames } from '../../engines/dates/zones/ZoneNames';
 import { Icon } from '../../ui/icons';
 import type { DateConverterSession, DateState } from './DateConverterSession';
 import { EXAMPLES } from './locale';
+import { ERROR_DELAY_MS, shownReading } from './shownReading';
 import { dayMonthName, errorText, noteText, readAsText } from './messages';
 import type { DateTexts } from './texts';
 
@@ -23,6 +25,7 @@ interface EntryCardProps {
   readonly state: DateState;
   readonly t: DateTexts;
   readonly narrow: boolean;
+  readonly fieldRef: React.RefObject<HTMLInputElement | null>;
 }
 
 /** The value the calendar opens on: the date read, when `datetime-local` can hold it. */
@@ -37,13 +40,31 @@ function pickerValue(state: DateState): string {
  * The field, its unit, « Maintenant » and the calendar, then « Lu comme » with the
  * reading zone, and the notes or the error (spec § 3).
  */
-export function EntryCard({ session, state, t, narrow }: EntryCardProps): React.JSX.Element {
+export function EntryCard({
+  session,
+  state,
+  t,
+  narrow,
+  fieldRef,
+}: EntryCardProps): React.JSX.Element {
   const id = useId();
   const fieldId = `${id}-field`;
   const errorId = `${id}-error`;
   const notesId = `${id}-notes`;
   const picker = useRef<HTMLInputElement>(null);
   const { outcome, locale } = state;
+  const waiting = outcome.status === 'error' && !state.errorShown;
+  const error = outcome.status === 'error' && state.errorShown ? outcome.error : undefined;
+
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => {
+      session.showError();
+    }, ERROR_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [waiting, state.text, session]);
 
   function openPicker(): void {
     const input = picker.current;
@@ -113,12 +134,12 @@ export function EntryCard({ session, state, t, narrow }: EntryCardProps): React.
     </div>
   );
 
-  const reading = outcome.status === 'ok' ? outcome.reading : undefined;
+  const reading = shownReading(state);
   const readAs = reading === undefined ? undefined : readAsText(reading, state.zone, t, locale);
   const source = reading?.source;
   const alternative = source?.kind === 'date' ? source.order?.alternative : undefined;
   const notes = reading?.notes ?? [];
-  const describedBy = [outcome.status === 'error' ? errorId : '', notes.length > 0 ? notesId : '']
+  const describedBy = [error !== undefined ? errorId : '', notes.length > 0 ? notesId : '']
     .filter((part) => part !== '')
     .join(' ');
 
@@ -130,16 +151,20 @@ export function EntryCard({ session, state, t, narrow }: EntryCardProps): React.
       <div className="dates-row">
         <input
           id={fieldId}
+          ref={fieldRef}
           className="dates-field"
           value={state.text}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
           maxLength={DATE_LIMITS.maxInputLength * 2}
-          aria-invalid={outcome.status === 'error' ? true : undefined}
+          aria-invalid={error !== undefined ? true : undefined}
           aria-describedby={describedBy === '' ? undefined : describedBy}
           onChange={(event) => {
             session.setText(event.target.value);
+          }}
+          onBlur={() => {
+            session.showError();
           }}
         />
         {narrow ? null : calendar}
@@ -163,7 +188,7 @@ export function EntryCard({ session, state, t, narrow }: EntryCardProps): React.
         {readAs?.announce ?? ''}
       </p>
       {readAs === undefined ? null : (
-        <div className="dates-read">
+        <div className={waiting ? 'dates-read is-stale' : 'dates-read'}>
           <span className="dates-read-k">{t.readAs}</span>
           <b>{readAs.main}</b>
           {readAs.details.map((detail) => (
@@ -195,12 +220,12 @@ export function EntryCard({ session, state, t, narrow }: EntryCardProps): React.
           ))}
         </div>
       )}
-      {outcome.status === 'error' ? (
+      {error !== undefined ? (
         <div className="dates-note is-error" id={errorId} role="alert">
           <Icon name="info" size={18} />
           <div>
-            {errorText(outcome.error, t, locale)}
-            {outcome.error.code === 'unrecognised' ? (
+            {errorText(error, t, locale)}
+            {error.code === 'unrecognised' ? (
               <>
                 {' '}
                 {t.errors.examples}
@@ -212,6 +237,8 @@ export function EntryCard({ session, state, t, narrow }: EntryCardProps): React.
                     className="dates-ex"
                     onClick={() => {
                       session.setText(example);
+                      // The button goes with the error: the focus goes back to the field (14).
+                      fieldRef.current?.focus();
                     }}
                   >
                     {example}
@@ -248,7 +275,9 @@ function ZoneSelect({
         >
           {session.readingZones().map((zone) => (
             <option key={zone} value={zone}>
-              {zone === state.deviceZone ? t.device(zone) : zone}
+              {zone === state.deviceZone
+                ? t.device(ZoneNames.cityOf(zone, state.locale))
+                : ZoneNames.cityOf(zone, state.locale)}
             </option>
           ))}
         </select>
