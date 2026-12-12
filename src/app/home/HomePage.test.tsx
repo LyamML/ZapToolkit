@@ -213,10 +213,20 @@ describe('HomePage', () => {
       renderHome();
       const quick = screen.getByRole('region', { name: 'Quick access' });
 
-      expect(within(quick).getByText('CSV workshop').parentElement).toHaveTextContent(
-        'CSV workshopcoming soon',
+      expect(within(quick).getByText('Date converter').parentElement).toHaveTextContent(
+        'Date convertercoming soon',
       );
-      expect(within(quick).queryByRole('link', { name: /CSV workshop/ })).not.toBeInTheDocument();
+      expect(within(quick).queryByRole('link', { name: /Date converter/ })).not.toBeInTheDocument();
+    });
+
+    it('leads to the CSV workshop, now built', () => {
+      renderHome();
+      const quick = screen.getByRole('region', { name: 'Quick access' });
+
+      expect(within(quick).getByRole('link', { name: /CSV workshop/ })).toHaveAttribute(
+        'href',
+        '/data/csv',
+      );
     });
 
     it('leads to the JSON workshop, now built', () => {

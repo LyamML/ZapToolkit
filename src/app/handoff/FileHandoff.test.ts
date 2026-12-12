@@ -39,8 +39,15 @@ describe('toolPathFor', () => {
     expect(toolPathFor([file('a.CSV'), file('b.yml'), file('c.toml'), file('d.xml')])).toBe(
       '/data/convert',
     );
-    expect(toolPathFor([file('a.tsv', 'text/tab-separated-values')])).toBe('/data/convert');
+    expect(toolPathFor([file('b.yml')])).toBe('/data/convert');
     expect(toolPathFor([file('a.csv'), file('b.json')])).toBeUndefined();
+  });
+
+  it('sends tables to the CSV workshop', () => {
+    expect(toolPathFor([file('a.CSV')])).toBe('/data/csv');
+    expect(toolPathFor([file('a.tsv', 'text/tab-separated-values'), file('b.csv')])).toBe(
+      '/data/csv',
+    );
   });
 
   it('sends JSON files to the JSON workshop (D-053 § 6)', () => {

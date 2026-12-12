@@ -1,4 +1,5 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
+import { csvWorkshop } from './csv-workshop/definition';
 import { dataFormats } from './data-formats/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
@@ -18,4 +19,5 @@ export const toolRegistry = new ToolRegistry([
   jsonWorkshop,
   typeConverter,
   dataFormats,
+  csvWorkshop,
 ]);

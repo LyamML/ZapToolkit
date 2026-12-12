@@ -410,7 +410,8 @@ export const catalog = new Catalog([
           fr: 'Nettoyer, trier, filtrer un tableau, en tirer un graphique.',
         }, // provisional
         'grid',
-        'csv-analyzer csv-cleaner csv-chart csv-duplicates csv-missing csv-split-column csv-merge-columns csv-sort-filter csv-validator csv-formatter',
+        'csv-analyzer csv-cleaner csv-chart csv-duplicates csv-missing csv-split-column csv-merge-columns csv-sort-filter csv-validator',
+        '/data/csv',
       ),
       tool(
         'data-formats',
@@ -420,7 +421,7 @@ export const catalog = new Catalog([
           fr: 'CSV, TSV, JSON, YAML, XML et TOML, de l’un à l’autre.',
         }, // provisional
         'swap',
-        'data-formats csv-to-json json-to-csv yaml-to-json json-to-yaml yaml-json csv-to-tsv tsv-to-csv csv-delimiter-converter xml-to-json json-to-xml xml-json toml-to-json json-to-toml toml-json json-to-jsonl jsonl-to-json convert-csv convert-yaml convert-xml convert-toml excel-csv',
+        'data-formats csv-to-json json-to-csv yaml-to-json json-to-yaml yaml-json csv-to-tsv tsv-to-csv csv-delimiter-converter xml-to-json json-to-xml xml-json toml-to-json json-to-toml toml-json json-to-jsonl jsonl-to-json convert-csv convert-yaml convert-xml convert-toml excel-csv csv-formatter',
         '/data/convert',
       ),
       tool(

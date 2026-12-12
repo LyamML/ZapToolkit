@@ -13,11 +13,15 @@ export class TextHandoff {
     private readonly storage: () => HandoffStorage | undefined,
   ) {}
 
-  offer(text: string): void {
+  /** Whether the text was kept: a storage full or refused keeps nothing. */
+  offer(text: string): boolean {
     try {
-      this.storage()?.setItem(this.key, text);
+      const storage = this.storage();
+      storage?.setItem(this.key, text);
+      return storage !== undefined;
     } catch {
-      // Storage full or refused: the converter opens on its example.
+      // Storage full or refused: the other tool opens on its example.
+      return false;
     }
   }
 
@@ -54,3 +58,9 @@ export const dataHandoff = new TextHandoff('zap.data.source', sessionStorageOf);
 
 /** The JSON the data formats tool hands to the workshop ("Open in the JSON workshop"). */
 export const workshopHandoff = new TextHandoff('zap.workshop.source', sessionStorageOf);
+
+/** The CSV the data formats tool hands to the CSV workshop (« Ouvrir dans l'Atelier CSV »). */
+export const csvWorkshopHandoff = new TextHandoff('zap.csv.source', sessionStorageOf);
+
+/** The CSV the CSV workshop hands to the data formats tool (« Autre format… », spec § 2.7). */
+export const csvToDataHandoff = new TextHandoff('zap.data.csv', sessionStorageOf);
