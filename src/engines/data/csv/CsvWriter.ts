@@ -48,11 +48,16 @@ export class CsvWriter implements FormatWriter<DelimitedWriteOptions> {
         text = guarded;
       }
     }
-    const needsQuotes =
-      options.quote === 'always' ||
-      text.includes(options.delimiter) ||
-      /["\r\n]/.test(text) ||
-      text !== text.trim();
-    return needsQuotes ? `"${text.replaceAll('"', '""')}"` : text;
+    return quoteField(text, options.delimiter, options.quote === 'always');
   }
+}
+
+/**
+ * A cell as a field of a delimited text: quoted, its quotes doubled, when it holds the
+ * delimiter, a quote, a line break or spaces at an edge (or always, when asked).
+ */
+export function quoteField(text: string, delimiter: string, always = false): string {
+  const needsQuotes =
+    always || text.includes(delimiter) || /["\r\n]/.test(text) || text !== text.trim();
+  return needsQuotes ? `"${text.replaceAll('"', '""')}"` : text;
 }
