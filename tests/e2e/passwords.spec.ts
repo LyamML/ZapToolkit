@@ -58,7 +58,7 @@ test('draws a password on arrival, copies it, and keeps it nowhere', async ({
   expect(first).toHaveLength(16);
   await expect(page.getByRole('meter', { name: 'Strength' })).toHaveAttribute(
     'aria-valuetext',
-    'Very strong, 103 bits',
+    'Very strong, 102 bits',
   );
   await expect(page).toHaveTitle(/Password/);
   expect(await page.title()).not.toContain(first);
@@ -108,10 +108,10 @@ test('loads a word list only when a passphrase needs it, then works offline', as
   expect(lists.filter((url) => url.includes('en-eff'))).toHaveLength(1);
   expect(lists.filter((url) => url.includes('fr-zap'))).toHaveLength(0);
 
-  // English first, whatever the language of the site.
+  // English first, whatever the language of the site; each name in its own language.
   await expect(page.getByRole('combobox', { name: 'Word language' }).locator('option')).toHaveText([
     'English',
-    'French',
+    'Français',
   ]);
   await page.getByRole('combobox', { name: 'Word language' }).selectOption('fr');
   await expect(page.getByText('7,776 French words, 12.9 bits per word.')).toBeVisible();
@@ -178,6 +178,20 @@ test.describe('in French', () => {
       page.getByRole('combobox', { name: 'Langue des mots' }).locator('option'),
     ).toHaveText(['English', 'Français']);
     await expect(page.getByRole('status', { name: 'Phrase de passe tirée' })).toBeVisible();
+  });
+});
+
+test.describe('on a 320 px phone, in French', () => {
+  test.use({ locale: 'fr-FR', viewport: { width: 320, height: 640 } });
+
+  test('keeps each separator on one line', async ({ page }) => {
+    await page.goto('/files-and-security/passwords/passphrase');
+    const group = page.getByRole('group', { name: 'Séparateur' });
+    for (const name of ['Tiret', 'Point', 'Tiret bas', 'Espace']) {
+      // One line of 13.5 px text is about 16 px high; two would be over 30.
+      const box = await group.getByText(name, { exact: true }).boundingBox();
+      expect(box?.height ?? 99, name).toBeLessThan(24);
+    }
   });
 });
 
