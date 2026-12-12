@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 
 import type { Separator } from '../../engines/random/PassphrasePolicy';
 import type { PasswordsMode } from './PasswordsSession';
-import { passwordParts, phraseWords, pinGroups, type ValuePart } from './valueParts';
+import { MASK, passwordParts, phraseWords, pinGroups, type ValuePart } from './valueParts';
 
 interface ValueTextProps {
   readonly value: string;
@@ -25,7 +25,7 @@ function Part({ part }: { readonly part: ValuePart }): React.JSX.Element {
  */
 export function ValueText({ value, mode, separator, masked }: ValueTextProps): React.JSX.Element {
   if (masked) {
-    return <>{'•'.repeat(Math.min(value.length, 32))}</>;
+    return <>{MASK}</>;
   }
   if (mode === 'pin') {
     return (

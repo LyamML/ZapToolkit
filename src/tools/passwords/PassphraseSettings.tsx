@@ -91,7 +91,7 @@ export function PassphraseSettings({
                   }}
                 />
                 {separator !== ' ' && <code aria-hidden="true">{separator}</code>}
-                {t.separators[separator]}
+                <span>{t.separators[separator]}</span>
               </label>
             ))}
           </div>

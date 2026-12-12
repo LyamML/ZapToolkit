@@ -29,7 +29,8 @@ export function StrengthLine({ strength }: StrengthLineProps): React.JSX.Element
       </div>
     );
   }
-  const bits = Math.round(strength.bits);
+  // Rounded down: the shown bits never reach a step the value is below.
+  const bits = Math.floor(strength.bits);
   const bitsText = t.bits(bits.toLocaleString(locale));
   const levelText = t.levels[strength.level];
   return (

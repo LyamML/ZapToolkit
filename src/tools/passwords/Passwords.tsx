@@ -35,6 +35,19 @@ const MODES: readonly PasswordsMode[] = ['password', 'passphrase', 'pin'];
 const COPIED_MS = 2000;
 
 /**
+ * A message for the live region. The same text twice is not read again by screen readers:
+ * a repeated message gets a no-break space at its end, or loses it, so each one is read.
+ */
+function nextStatus(previous: string, message: string): string {
+  return previous === message ? `${message}\u00a0` : message;
+}
+
+/** Whether a modal window covers the page: its shortcuts are not the tool's then. */
+function modalOpen(): boolean {
+  return document.querySelector('dialog[open], [aria-modal="true"]') !== null;
+}
+
+/**
  * The password tool: a password, a passphrase or a PIN drawn at random (spec § 2), one
  * page for three addresses (D-025). Nothing is kept once the page closes.
  */
@@ -49,6 +62,10 @@ export function Passwords({ alias, session, clipboard }: PasswordsProps): React.
   const [copied, setCopied] = useState<'main' | number | null>(null);
   const [fallback, setFallback] = useState<string | null>(null);
   const copiedTimer = useRef<number | undefined>(undefined);
+  const newButton = useRef<HTMLButtonElement>(null);
+  const fallbackBox = useRef<HTMLDivElement>(null);
+  /** Set when a draw removes the copy field that had the focus: New takes it (no lost focus). */
+  const refocusNew = useRef(false);
   const announcedDraw = useRef(state.draw);
   const { mode, result } = state;
   const separator = state.passphrase.separator;
@@ -74,17 +91,32 @@ export function Passwords({ alias, session, clipboard }: PasswordsProps): React.
     const strength =
       mode === 'pin'
         ? ''
-        : `${t.levels[result.level]}, ${t.bits(Math.round(result.bits).toLocaleString(locale))}`;
-    setStatus(t.announce(mode, result.values.length, strength));
+        : `${t.levels[result.level]}, ${t.bits(Math.floor(result.bits).toLocaleString(locale))}`;
+    const message = t.announce(mode, result.values.length, strength);
+    setStatus((previous) => nextStatus(previous, message));
     setCopied(null);
     setFallback(null);
   }, [state.draw, result, mode, t, locale]);
 
+  useEffect(() => {
+    if (refocusNew.current && fallback === null) {
+      refocusNew.current = false;
+      newButton.current?.focus();
+    }
+  });
+
+  /** Draws again; if the copy field had the focus, it goes to New once the field is gone. */
+  function drawAgain(): void {
+    refocusNew.current = fallbackBox.current?.contains(document.activeElement) ?? false;
+    session.regenerate();
+  }
+
   // Ctrl Enter draws again from anywhere on the page (A7); no single key, to keep typing.
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !modalOpen()) {
         event.preventDefault();
+        refocusNew.current = fallbackBox.current?.contains(document.activeElement) ?? false;
         session.regenerate();
       }
     }
@@ -111,7 +143,7 @@ export function Passwords({ alias, session, clipboard }: PasswordsProps): React.
     const done = (): void => {
       setFallback(null);
       setCopied(which);
-      setStatus(announcement);
+      setStatus((previous) => nextStatus(previous, announcement));
       window.clearTimeout(copiedTimer.current);
       copiedTimer.current = window.setTimeout(() => {
         setCopied(null);
@@ -127,9 +159,7 @@ export function Passwords({ alias, session, clipboard }: PasswordsProps): React.
   }
 
   const actions = {
-    onNew: () => {
-      session.regenerate();
-    },
+    onNew: drawAgain,
     onCopy: () => {
       const first = values[0];
       if (first !== undefined) copy(first, 'main', t.copiedStatus);
@@ -185,9 +215,12 @@ export function Passwords({ alias, session, clipboard }: PasswordsProps): React.
               masked={state.masked}
               copied={copied === 'main'}
               withActions={!narrow}
+              newRef={newButton}
               {...actions}
             />
-            {fallback !== null && <CopyFallback text={fallback} />}
+            {fallback !== null && (
+              <CopyFallback text={fallback} masked={state.masked} ref={fallbackBox} />
+            )}
 
             {mode === 'password' && (
               <PasswordSettings
@@ -254,6 +287,7 @@ export function Passwords({ alias, session, clipboard }: PasswordsProps): React.
               canCopy={values.length > 0}
               copied={copied === 'main'}
               onNew={actions.onNew}
+              newRef={newButton}
               onCopy={actions.onCopy}
             />
           </div>

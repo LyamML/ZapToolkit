@@ -1,6 +1,9 @@
 import { kindOf } from '../../engines/random/CharacterSet';
 import type { Separator } from '../../engines/random/PassphrasePolicy';
 
+/** What a hidden value shows: always as many dots, so the length does not show either. */
+export const MASK = '•'.repeat(12);
+
 /** A run of a value drawn on screen: plain, a digit, a symbol or a separator (spec § 3). */
 export interface ValuePart {
   readonly text: string;

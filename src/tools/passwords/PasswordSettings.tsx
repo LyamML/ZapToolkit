@@ -45,8 +45,10 @@ export function PasswordSettings({
   const excludeErrors = emptyKinds
     .filter((kind) => !(kind === 'symbol' && symbolsError !== undefined))
     .map((kind) => t.kindEmpty[kind]);
-  // A setting at fault is never folded away.
-  const open = moreOpen || emptyKinds.length > 0;
+  // A setting at fault is never folded away: the button says why it does not fold.
+  const forcedOpen = emptyKinds.length > 0;
+  const open = moreOpen || forcedOpen;
+  const faultId = symbolsError === undefined ? `${id}-exclude-hint` : `${id}-symbols-hint`;
   const lastKind = options.kinds.length === 1 ? options.kinds[0] : undefined;
 
   function toggleKind(kind: CharKind, on: boolean): void {
@@ -100,11 +102,10 @@ export function PasswordSettings({
               {t.avoidAmbiguous} <small>I l 1 O 0</small>
             </label>
           </div>
-          {lastKind !== undefined && (
-            <p className="pw-hint" id={`${id}-last`}>
-              {t.lastKind}
-            </p>
-          )}
+          {/* Always there, so the line is read out when it appears (review 14). */}
+          <p className="pw-hint" id={`${id}-last`} role="status">
+            {lastKind === undefined ? '' : t.lastKind}
+          </p>
         </fieldset>
         <NumberField
           label={t.count}
@@ -121,6 +122,8 @@ export function PasswordSettings({
           className="pw-more"
           aria-expanded={open}
           aria-controls={`${id}-more`}
+          disabled={forcedOpen}
+          aria-describedby={forcedOpen ? faultId : undefined}
           onClick={() => {
             setMoreOpen(!moreOpen);
           }}

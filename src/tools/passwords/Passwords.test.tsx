@@ -79,8 +79,23 @@ describe('Passwords', () => {
     const { session } = setup();
     expect(shownValue('Password drawn')).toBe(firstValue(session));
     const meter = screen.getByRole('meter', { name: 'Strength' });
-    expect(meter).toHaveAttribute('aria-valuetext', 'Very strong, 103 bits');
+    expect(meter).toHaveAttribute('aria-valuetext', 'Very strong, 102 bits');
     expect(screen.getByText('Very strong')).toBeInTheDocument();
+  });
+
+  it('never rounds the bits up past the step they are judged on (review)', async () => {
+    const { user } = setup();
+    for (const name of ['Uppercase', 'Digits', 'Symbols']) {
+      await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${name}`, 'u') }));
+    }
+    fireEvent.change(screen.getByRole('slider', { name: 'Length' }), { target: { value: '18' } });
+    // 18 lowercase letters: 84.6 bits, below the step of 85.
+    expect(screen.getByRole('meter', { name: 'Strength' })).toHaveAttribute(
+      'aria-valuetext',
+      'Fair, 84 bits',
+    );
+    expect(screen.getByText('84 bits')).toBeInTheDocument();
+    expect(status()).toHaveTextContent('New password. Fair, 84 bits.');
   });
 
   it('opens on the mode its address names', () => {
@@ -97,7 +112,7 @@ describe('Passwords', () => {
     await user.click(screen.getByRole('button', { name: 'New' }));
     const after = firstValue(session);
     expect(after).not.toBe(before);
-    expect(status()).toHaveTextContent('New password. Very strong, 103 bits.');
+    expect(status()).toHaveTextContent('New password. Very strong, 102 bits.');
     expect(status().textContent).not.toContain(after);
 
     await user.keyboard('{Control>}{Enter}{/Control}');
@@ -142,7 +157,7 @@ describe('Passwords', () => {
   it('hides and shows the value (A5)', async () => {
     const { user, session } = setup();
     await user.click(screen.getByRole('button', { name: 'Hide' }));
-    expect(screen.getByRole('status', { name: 'Hidden value' }).textContent).toBe('•'.repeat(16));
+    expect(screen.getByRole('status', { name: 'Hidden value' }).textContent).toBe('•'.repeat(12));
     expect(screen.queryByText(firstValue(session))).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show' }));
     expect(shownValue('Password drawn')).toBe(firstValue(session));
@@ -332,6 +347,116 @@ describe('Passwords', () => {
       fireEvent.change(screen.getByRole('slider', { name: 'Digits' }), { target: { value: '12' } });
       expect(shownValue('PIN drawn')).toBe(firstValue(session));
       expect(document.querySelectorAll('.pw-gap')).toHaveLength(2);
+    });
+  });
+
+  describe('review fixes', () => {
+    it('shows a fixed number of dots, whatever the length (5)', async () => {
+      const { user } = setup();
+      await user.click(screen.getByRole('button', { name: 'Hide' }));
+      const short = screen.getByRole('status', { name: 'Hidden value' }).textContent;
+      fireEvent.change(screen.getByRole('slider', { name: 'Length' }), {
+        target: { value: '60' },
+      });
+      expect(screen.getByRole('status', { name: 'Hidden value' }).textContent).toBe(short);
+    });
+
+    it('hides the value in the copy-by-hand field too (4)', async () => {
+      const { user, session } = setup({ clipboard: null });
+      await user.click(screen.getByRole('button', { name: 'Hide' }));
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Value to copy' });
+      expect(field).not.toHaveValue(firstValue(session));
+      expect(field.value).toMatch(/^•+$/u);
+      await user.click(screen.getByRole('button', { name: 'Show' }));
+      expect(screen.getByRole('textbox', { name: 'Value to copy' })).toHaveValue(
+        firstValue(session),
+      );
+    });
+
+    it('hides all the values of Copy all in the field too (4)', async () => {
+      const { user } = setup({ clipboard: null });
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'How many' }), {
+        target: { value: '3' },
+      });
+      await user.click(screen.getByRole('button', { name: 'Hide' }));
+      await user.click(screen.getByRole('button', { name: 'Copy all (3)' }));
+      expect(
+        screen.getByRole<HTMLInputElement>('textbox', { name: 'Value to copy' }).value,
+      ).toMatch(/^•+$/u);
+    });
+
+    it('announces a second identical draw and a second copy (6)', async () => {
+      const { user } = setup();
+      await user.click(screen.getByRole('button', { name: 'New' }));
+      const first = status().textContent;
+      await user.click(screen.getByRole('button', { name: 'New' }));
+      expect(status().textContent).not.toBe(first);
+      expect(status().textContent.trim()).toBe(first.trim());
+
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      const copied = status().textContent;
+      await user.click(screen.getByRole('button', { name: 'Copied' }));
+      expect(status().textContent).not.toBe(copied);
+      expect(status().textContent.trim()).toBe(copied.trim());
+    });
+
+    it('keeps the focus on the page after Ctrl Enter from the copy field (7)', async () => {
+      const { user } = setup({ clipboard: null });
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(screen.getByRole('textbox', { name: 'Value to copy' })).toHaveFocus();
+      await user.keyboard('{Control>}{Enter}{/Control}');
+      expect(screen.queryByRole('textbox', { name: 'Value to copy' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'New' })).toHaveFocus();
+    });
+
+    it('does not draw behind a modal window (8)', async () => {
+      const { user, session } = setup();
+      const before = firstValue(session);
+      const dialog = document.createElement('dialog');
+      document.body.append(dialog);
+      dialog.setAttribute('open', '');
+      dialog.setAttribute('aria-modal', 'true');
+      try {
+        await user.keyboard('{Control>}{Enter}{/Control}');
+        expect(firstValue(session)).toBe(before);
+      } finally {
+        dialog.remove();
+      }
+    });
+
+    it('says why More settings cannot fold while a setting in it is wrong (9)', async () => {
+      const { user } = setup();
+      const more = screen.getByRole('button', { name: 'More settings' });
+      await user.click(more);
+      await user.clear(screen.getByRole('textbox', { name: 'Symbols used' }));
+      expect(more).toBeDisabled();
+      expect(more).toHaveAccessibleDescription('No symbol left. Add some or uncheck Symbols.');
+      await user.type(screen.getByRole('textbox', { name: 'Symbols used' }), '!');
+      expect(more).toBeEnabled();
+      await user.click(more);
+      expect(more).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('reads out the hints that change (14)', async () => {
+      const { user } = setup();
+      for (const name of ['Uppercase', 'Digits', 'Symbols']) {
+        await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${name}`, 'u') }));
+      }
+      expect(screen.getByText('At least one kind of character is needed.')).toHaveAttribute(
+        'role',
+        'status',
+      );
+      const field = screen.getByRole('spinbutton', { name: 'Length' });
+      fireEvent.change(field, { target: { value: '500' } });
+      fireEvent.blur(field);
+      expect(screen.getByText('Between 4 and 128.')).toHaveAttribute('role', 'status');
+    });
+
+    it('names the value once, not its card too (16)', () => {
+      setup();
+      expect(screen.getAllByRole('status', { name: 'Password drawn' })).toHaveLength(1);
+      expect(screen.queryByRole('region', { name: 'Password drawn' })).not.toBeInTheDocument();
     });
   });
 

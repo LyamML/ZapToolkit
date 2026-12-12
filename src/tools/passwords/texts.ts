@@ -4,6 +4,11 @@ import type { Separator } from '../../engines/random/PassphrasePolicy';
 import type { StrengthLevel } from '../../engines/random/StrengthLevel';
 import type { PasswordsMode } from './PasswordsSession';
 
+/** The title of the list after the first value; the mode only matters in French. */
+type BatchTitle = (count: number, mode: PasswordsMode) => string;
+
+const nextTitle: BatchTitle = (count) => `The next ${String(count)}`;
+
 /** The interface texts of the password tool (D-042), English first. */
 export const texts = defineMessages({
   en: {
@@ -90,7 +95,7 @@ export const texts = defineMessages({
     range: (min: number, max: number) => `Between ${String(min)} and ${String(max)}.`,
     words: 'Words',
     language: 'Word language',
-    languages: { en: 'English', fr: 'French' },
+    languages: { en: 'English', fr: 'Français' },
     listInfo: (size: string, bitsPerWord: string, language: 'en' | 'fr') =>
       `${size} ${language === 'fr' ? 'French' : 'English'} words, ${bitsPerWord} bits per word.`,
     separator: 'Separator',
@@ -109,7 +114,7 @@ export const texts = defineMessages({
       examples.length === 1
         ? `No ${examples[0] ?? ''}.`
         : `No ${examples.slice(0, -1).join(', ')} or ${examples.at(-1) ?? ''}.`,
-    batchTitle: (count: number) => `The next ${String(count)}`,
+    batchTitle: nextTitle,
     copyAll: (count: number) => `Copy all (${String(count)})`,
     copyNth: (n: number) => `Copy number ${String(n)}`,
     copiedNth: (n: number) => `Number ${String(n)} copied.`,
@@ -158,9 +163,9 @@ export const texts = defineMessages({
     },
     bits: (bits: string) => `${bits} bits`,
     strength: 'Force',
-    bitsInfo: 'Que veulent dire les bits ?',
+    bitsInfo: 'Que veulent dire les bits\u00a0?',
     bitsMeaning:
-      'Chaque bit double le nombre d’essais qu’il faut pour trouver la valeur. Paliers du guide de l’ANSSI : 65, 85 et 100 bits.',
+      'Chaque bit double le nombre d’essais qu’il faut pour trouver la valeur. Paliers du guide de l’ANSSI\u00a0: 65, 85 et 100 bits.',
     pinCount: (count: string) => `${count} codes possibles`,
     pinNote: 'Un code PIN tient parce que l’appareil limite les essais.',
     announce: (mode: PasswordsMode, count: number, strength: string) => {
@@ -229,7 +234,9 @@ export const texts = defineMessages({
       examples.length === 1
         ? `Pas de ${examples[0] ?? ''}.`
         : `Pas de ${examples.slice(0, -1).join(', ')} ni ${examples.at(-1) ?? ''}.`,
-    batchTitle: (count: number) => `Les ${String(count)} suivants`,
+    // « une phrase » is feminine: « les 7 suivantes ».
+    batchTitle: (count: number, mode: PasswordsMode) =>
+      `Les ${String(count)} ${mode === 'passphrase' ? 'suivantes' : 'suivants'}`,
     copyAll: (count: number) => `Tout copier (${String(count)})`,
     copyNth: (n: number) => `Copier le ${String(n)}`,
     copiedNth: (n: number) => `Le ${String(n)} est copié.`,
@@ -237,14 +244,14 @@ export const texts = defineMessages({
     help: {
       steps: [
         'Choisis un mot de passe, une phrase de passe ou un code PIN.',
-        'Règle la longueur et les caractères : chaque changement en tire un nouveau.',
+        'Règle la longueur et les caractères\u00a0: chaque changement en tire un nouveau.',
         'Copie-le, ou tires-en un autre.',
       ],
       tips: [
         'Chaque bit double le nombre d’essais qu’il faut pour trouver la valeur.',
         'Une phrase de passe de 7 mots est à peu près aussi forte qu’un mot de passe de 14 caractères, et plus facile à retenir.',
-        'Le presse-papiers peut garder une copie : historique de Windows, certains claviers de téléphone.',
-        'Listes de mots : EFF (CC BY 4.0), et liste française de Zap tirée de Lexique 3.83 (CC BY-SA 4.0).',
+        'Le presse-papiers peut garder une copie\u00a0: historique de Windows, certains claviers de téléphone.',
+        'Listes de mots\u00a0: EFF (CC BY 4.0), et liste française de Zap tirée de Lexique 3.83 (CC BY-SA 4.0).',
       ],
     },
   },

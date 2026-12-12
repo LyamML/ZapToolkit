@@ -8,6 +8,7 @@ import type { PasswordsMode, PasswordsResult } from './PasswordsSession';
 import { StrengthLine } from './StrengthLine';
 import { texts } from './texts';
 import { ValueText } from './ValueText';
+import { MASK } from './valueParts';
 
 export interface ResultActions {
   readonly onNew: () => void;
@@ -24,6 +25,7 @@ interface ResultCardProps extends ResultActions {
   readonly copied: boolean;
   /** False on a phone: New and Copy move to the bar at the bottom (spec § 3). */
   readonly withActions: boolean;
+  readonly newRef?: React.Ref<HTMLButtonElement>;
 }
 
 /** New and Copy, in the card on a computer, in the bottom bar on a phone. */
@@ -32,16 +34,19 @@ export function MainActions({
   copied,
   onNew,
   onCopy,
+  newRef,
 }: {
   readonly canCopy: boolean;
   readonly copied: boolean;
   readonly onNew: () => void;
   readonly onCopy: () => void;
+  readonly newRef?: React.Ref<HTMLButtonElement> | undefined;
 }): React.JSX.Element {
   const t = useMessages(texts);
   return (
     <>
       <button
+        ref={newRef}
         type="button"
         className="btn btn-ghost"
         aria-keyshortcuts="Control+Enter"
@@ -66,6 +71,7 @@ export function ResultCard({
   masked,
   copied,
   withActions,
+  newRef,
   onNew,
   onCopy,
   onRetry,
@@ -114,7 +120,7 @@ export function ResultCard({
   }
 
   return (
-    <section className="pw-card pw-result" aria-label={t.value[mode]}>
+    <div className="pw-card pw-result">
       <div className="pw-result-top">
         {value}
         <div className="pw-result-actions">
@@ -129,7 +135,13 @@ export function ResultCard({
             </button>
           )}
           {withActions && (
-            <MainActions canCopy={ready} copied={copied} onNew={onNew} onCopy={onCopy} />
+            <MainActions
+              canCopy={ready}
+              copied={copied}
+              onNew={onNew}
+              onCopy={onCopy}
+              newRef={newRef}
+            />
           )}
         </div>
       </div>
@@ -145,22 +157,37 @@ export function ResultCard({
           {...(ready ? { strength: { bits: result.bits, level: result.level } } : {})}
         />
       )}
-    </section>
+    </div>
   );
 }
 
 /** When the clipboard refuses (E2): the value, selected, to copy by hand. */
-export function CopyFallback({ text }: { readonly text: string }): React.JSX.Element {
+export function CopyFallback({
+  text,
+  masked,
+  ref,
+}: {
+  readonly text: string;
+  /** Hidden like the card: dots until Show (A5). */
+  readonly masked: boolean;
+  readonly ref?: React.Ref<HTMLDivElement>;
+}): React.JSX.Element {
   const t = useMessages(texts);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
-  }, [text]);
+  }, [text, masked]);
   return (
-    <div className="pw-copy-fallback">
+    <div className="pw-copy-fallback" ref={ref}>
       <p role="alert">{t.copyFailed}</p>
-      <input ref={field} className="pw-input" readOnly value={text} aria-label={t.copyField} />
+      <input
+        ref={field}
+        className="pw-input"
+        readOnly
+        value={masked ? MASK : text}
+        aria-label={t.copyField}
+      />
     </div>
   );
 }

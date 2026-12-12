@@ -32,7 +32,7 @@ export function BatchList({
   return (
     <section className="pw-card pw-batch" aria-labelledby="pw-batch-title">
       <div className="pw-batch-head">
-        <h2 id="pw-batch-title">{t.batchTitle(others.length)}</h2>
+        <h2 id="pw-batch-title">{t.batchTitle(others.length, mode)}</h2>
         <button type="button" className="btn btn-ghost" onClick={onCopyAll}>
           <Icon name={copied === 0 ? 'check' : 'copy'} size={17} />
           {copied === 0 ? t.copied : t.copyAll(values.length)}

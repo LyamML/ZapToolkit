@@ -66,7 +66,7 @@ export function NumberField({
           max={max}
           step={1}
           value={draft ?? String(value)}
-          aria-describedby={shownHint === undefined ? undefined : `${id}-hint`}
+          aria-describedby={`${id}-hint`}
           onChange={(event) => {
             type(event.target.value);
           }}
@@ -103,11 +103,10 @@ export function NumberField({
           </div>
         </>
       )}
-      {shownHint !== undefined && (
-        <p className="pw-hint" id={`${id}-hint`}>
-          {shownHint}
-        </p>
-      )}
+      {/* Always there, so a hint that changes ("Between 4 and 128.") is read out. */}
+      <p className="pw-hint" id={`${id}-hint`} role="status">
+        {shownHint}
+      </p>
     </div>
   );
 }
