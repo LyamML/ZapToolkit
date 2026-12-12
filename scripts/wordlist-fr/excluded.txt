@@ -1,0 +1,85 @@
+# Words left out of the French list after reading the 8 600 most frequent candidates.
+# Words are separated by spaces or new lines; "#" starts a comment. Reasons are grouped, not given word by word.
+
+# Vulgar, sexual or bodily
+putain merde gueule pute salaud connerie salope connard couille bite garce chiotte gonzesse
+salopard nichon sperme chiant foutu foutre emmerde pisse merdique merdier connasse couillon
+ducon tapin branleur vagin zizi branlette derche baiseur anus suceur chieur fion string
+bandant burne pine nibard chiasse mollard salingue chagatte chibre biroute roupettes foufoune
+levrette fellation clitoris vulve sodomie sodomite enculeur enculerie enculade scrotum phallus
+phallique pubien pubis libido orgasme orgie porno sexe sexuel sexy baiser capote queue fesse
+sein mamelle mamelon gland braguette pipi caca crotte crottin bouse fiente urine urinoir vomi
+glaviot morve morveux lubrique lascif impudique stupre nympho nymphomane harem tapette
+spermato couillu bandaison playmate frottis feignasse cucul cul gogues tinette
+pelotage turlutte bobinard bousbir lupanar racolage racoleur aguicheur aguichant suggestif
+salace grivois paillard partouze frigide
+
+# Insults, contempt for people, slurs
+idiot abruti andouille imbecile cretin debile ivrogne poivrot pochard ordure racaille crapule
+vermine mufle plouc prolo larbin bonniche binoclard nabot enflure saligaud salopiot catin
+gigolo maquereau souteneur proxo travesti travelo inverti lope tantouse giton gouine lesbien
+homo pervers vicieux voyeur satyre eunuque nigaud niais naze nullard neuneu gaga gnangnan
+greluche donzelle laideron feignant flemmard cornard cocu sagouin goinfre malotru pignouf
+cagot chieur crevard crevure gougnafier roulure mochard mocheté connerie conneau corniaud
+bougre bourrique mauviette froussard pleutre couard nunuche chipie harpie megere teigneux
+macho machiste misogyne misogynie sexiste sexisme raciste racisme racial ethnique
+boche bicot bougnoule crouillat youpin rital polack espingo chleuh fritz ricain yankee
+angliche gringo toubab fatma moricaud roumi gadjo bougnat macaque negre mongol esquimau
+tzigane manouche gitan reubeu keuf flic poulaga collabo fellaga harki aryen juiverie
+
+# Violence, death, crime, drugs, illness
+mort cadavre cercueil suicide meurtre meurtrier massacre attentat agonie agonisant cancer
+tueur tueuse tuerie assassin victime crime criminel otage homicide violeur lynchage pogrom
+pendaison carnage nazi gestapo fasciste fascisme stalag goulag zyklon apartheid inceste
+parricide excision torture supplice drogue came coke dope dealer junkie overdose shit
+cannabis haschich opium morphine ecstasy toxico piquouse cocaine heroine taffe fumerie
+tumeur sida syphilis chancre cirrhose biopsie prostate ovaire anorexie embolie infarctus
+asphyxie lobotomie lymphome leucose gonocoque chlamydia thrombose fibrome mycose cystite
+vergeture kyste goitre pustule purulent purulence ovulation menstruel avorteur abortif
+mammectomie autiste lupus paludisme malaria typhus variole polio phtisie phtisique laxatif
+sadique sadisme masochiste charogne
+
+# Religion, politics, peoples, places (sensitive or proper-noun like)
+dieu christ messie juif arabe musulman islam coran synagogue rabbin imam mollah ayatollah
+muezzin minaret ramadan hadj kipa kasher shabbat yeshiva kibboutz sioniste intifada djihad
+taliban mufti druze hindou sikh bouddha buddha catho papiste pape bible hostie baptiste
+anglican mormon quaker huguenot cathare nestorien satanique satanisme diacre derviche
+crucifix circoncis apostat yiddish marxiste marxisme bolchevik stalinien soviet gaulliste
+gaullisme gauchiste facho nihiliste reich panzer stuka komsomol komintern politburo
+skinhead hooligan tchetnik
+allemand anglais russe italien espagnol chinois japonais polonais turc grec africain indien
+suisse belge mexicain portugais breton irlandais gaulois basque normand corse limousin
+danois hongrois marocain sicilien canadien libanais roumain serbe antillais alsacien
+savoyard tunisien flamand cubain chilien prussien siamois syrien asiatique afghan albanais
+croate perse celte celtique catalan ottoman lituanien texan nippon philippin lorrain irakien
+caucasien ukrainien afro iranien gallois gascon calabrais landais saoudien dalmate navarrais
+sioux carliste bressan kabyle ouighour spartiate teuton bosniaque viennois berlinois
+auvergnat andalou bavarois bulgare lapon tyrolien moscovite saxon castillan londonien
+lyonnais berrichon toscan islandais colombien finnois picard malgache baltique uruguayen
+apache iroquois congolais togolais libyen kurde soudanais bolivien tahitien occitan nubien
+hittite cypriote ardennais genevois meusien nantais oranais poitevin siennois chtimi
+vaudois bernois bithynien ionien phrygien troyen zouave saharien british french black
+cajun algonquin californien
+
+# First names, brands, abbreviations, odd English, unclear words
+thomas virginie pascal louis jacques jules richard claude isabelle julien sylvie gretchen
+joseph sophie fanny alexandra sibylle wallace augustin toussaint xavier clarisse renaud
+berthe charlotte victoria williams diane bonnard gaspard benjamin hercule narcisse figaro
+pierrot margot mlle hippo drifter zingaro aubain pradelle lutz daya liston zanzi signor
+amigo varenne collignon balzacien craonnais sulpicien uniprix prisunic monoprix butagaz
+cinzano kodak lego velcro tampax kleenex frisbee scrabble monopoly carambar pataugas
+viandox ripolin formica walkman pernod rimmel delco
+about must live water light people house home girl lady team mister gold master spider
+living loser looser stone clean speed nice cold drink down quite open line single smart
+stick drop green soft self city spring kick funky insane nope fifty boots dixie york
+
+# Second reading: words that came in once the ones above were left out
+baise branle bouseux bougresse clito coranique islamique deal emmerdeur flicaille flicard
+glande glandu gonze hadji homophobe hongroise japon lopette lynch merdeux mongolien mortuaire
+nazisme papesse pisseur pisseux pustuleux rabbi reichstag salopette saloperie satan signorina
+skin springer teutonne turco vaginal vomissure zizique chili charlot golden goldo funk softball
+waterman anda cati chilienne glandeur
+
+# Third reading: a search of the list for vulgar roots
+emmerdant nique chierie baisable pissat pissou sexologie putassier branlant picsou laird
+kommando

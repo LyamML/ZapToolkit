@@ -1,0 +1,168 @@
+/**
+ * Builds Zap's French word list for passphrases from Lexique 3.83 (CC BY-SA 4.0).
+ *
+ * Usage (Node 22.18 or later, no network, no dependency):
+ *   node scripts/wordlist-fr/build.ts path/to/Lexique383.tsv
+ *
+ * Lexique383.tsv comes from https://www.lexique.org/databases/Lexique383/Lexique383.zip.
+ * The script writes `src/engines/random/wordlists/fr-zap.ts`. It never runs during the build:
+ * the generated file is committed, and its tests check what this script promises.
+ *
+ * The rules are listed in README.md, next to this file.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LIST_SIZE = 7776;
+const WORD_SHAPE = /^[a-z]{4,9}$/;
+const KEPT_CATEGORIES = new Set(['NOM', 'ADJ']);
+
+interface Lemma {
+  readonly word: string;
+  readonly frequency: number;
+  readonly phonemes: string;
+  readonly category: string;
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+/** The lemmas of Lexique: rows whose spelling is their own lemma, one entry per spelling. */
+function readLemmas(path: string): Lemma[] {
+  const [header = '', ...rows] = readFileSync(path, 'utf8').split('\n');
+  const columns = header.split('\t');
+  const column = (name: string): number => {
+    const index = columns.indexOf(name);
+    if (index < 0) {
+      throw new Error(`Column ${name} missing: is this Lexique383.tsv?`);
+    }
+    return index;
+  };
+  const ortho = column('ortho');
+  const lemme = column('lemme');
+  const phon = column('phon');
+  const cgram = column('cgram');
+  const films = column('freqlemfilms2');
+  const books = column('freqlemlivres');
+
+  const byWord = new Map<string, Lemma>();
+  for (const row of rows) {
+    const cells = row.split('\t');
+    const word = cells[ortho] ?? '';
+    if (word === '' || word !== cells[lemme] || /[\s'-]/.test(word)) {
+      continue;
+    }
+    const lemma: Lemma = {
+      word,
+      frequency: Number(cells[films]) + Number(cells[books]),
+      phonemes: cells[phon] ?? '',
+      category: cells[cgram] ?? '',
+    };
+    const known = byWord.get(word);
+    // A spelling can be a noun and an adjective: it is kept if either is, at its best frequency.
+    if (
+      known === undefined ||
+      (KEPT_CATEGORIES.has(lemma.category) && !KEPT_CATEGORIES.has(known.category)) ||
+      (KEPT_CATEGORIES.has(lemma.category) === KEPT_CATEGORIES.has(known.category) &&
+        lemma.frequency > known.frequency)
+    ) {
+      byWord.set(word, lemma);
+    }
+  }
+  return [...byWord.values()];
+}
+
+/** For each pronunciation, the most frequent lemma (any category, accents included). */
+function mostFrequentByPronunciation(lemmas: readonly Lemma[]): Map<string, Lemma> {
+  const best = new Map<string, Lemma>();
+  for (const lemma of lemmas) {
+    const known = best.get(lemma.phonemes);
+    if (known === undefined || lemma.frequency > known.frequency) {
+      best.set(lemma.phonemes, lemma);
+    }
+  }
+  return best;
+}
+
+function readExcluded(): Set<string> {
+  const text = readFileSync(join(here, 'excluded.txt'), 'utf8');
+  return new Set(
+    text
+      .split('\n')
+      .flatMap((line) => line.replace(/#.*/, '').trim().split(/\s+/))
+      .filter((word) => word !== ''),
+  );
+}
+
+/** Most frequent first; a word is dropped when a kept word is its prefix, or the reverse. */
+function prefixFree(sorted: readonly Lemma[], size: number): string[] {
+  const kept = new Set<string>();
+  for (const { word } of sorted) {
+    if (kept.size === size) {
+      break;
+    }
+    let clash = false;
+    for (let end = 4; end < word.length && !clash; end++) {
+      clash = kept.has(word.slice(0, end));
+    }
+    for (const other of kept) {
+      if (clash) break;
+      clash = other.length > word.length && other.startsWith(word);
+    }
+    if (!clash) {
+      kept.add(word);
+    }
+  }
+  return [...kept];
+}
+
+function build(tsvPath: string): string[] {
+  const lemmas = readLemmas(tsvPath);
+  const byPronunciation = mostFrequentByPronunciation(lemmas);
+  const excluded = readExcluded();
+  const candidates = lemmas
+    .filter(
+      (lemma) =>
+        KEPT_CATEGORIES.has(lemma.category) &&
+        WORD_SHAPE.test(lemma.word) &&
+        // "oe" stands for the ligature œ in Lexique (coeur, oeil): a deformed spelling.
+        !lemma.word.includes('oe') &&
+        byPronunciation.get(lemma.phonemes) === lemma &&
+        !excluded.has(lemma.word),
+    )
+    .sort((a, b) => b.frequency - a.frequency || (a.word < b.word ? -1 : 1));
+  const words = prefixFree(candidates, LIST_SIZE);
+  if (words.length !== LIST_SIZE) {
+    throw new Error(`Only ${String(words.length)} words left, ${String(LIST_SIZE)} needed`);
+  }
+  return words.sort();
+}
+
+function moduleText(words: readonly string[]): string {
+  const lines: string[] = [];
+  for (let i = 0; i < words.length; i += 12) {
+    lines.push(`  '${words.slice(i, i + 12).join(' ')}',`);
+  }
+  return `// Generated by scripts/wordlist-fr/build.ts from Lexique 3.83. Do not edit by hand.
+// Zap French passphrase word list, CC BY-SA 4.0: see LICENSE-wordlists.md in this folder.
+
+import { WordList } from '../WordList';
+
+const WORDS = [
+${lines.join('\n')}
+]
+  .join(' ')
+  .split(' ');
+
+/** ${String(words.length)} French nouns and adjectives, 4 to 9 letters, no accents, no prefixes. */
+export const FR_ZAP = new WordList('fr', WORDS);
+`;
+}
+
+const tsvPath = process.argv.at(2);
+if (tsvPath === undefined) {
+  throw new Error('Usage: node scripts/wordlist-fr/build.ts path/to/Lexique383.tsv');
+}
+const words = build(tsvPath);
+writeFileSync(join(here, '../../src/engines/random/wordlists/fr-zap.ts'), moduleText(words));
+console.log(`${String(words.length)} words written.`);

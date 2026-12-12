@@ -16,6 +16,7 @@
     "playwright.config.ts",
     "eslint.config.js",
     "commitlint.config.js",
-    "tests"
+    "tests",
+    "scripts"
   ]
 }

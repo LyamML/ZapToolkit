@@ -52,4 +52,4 @@ docker run --rm -p 8080:80 zap
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE), sauf les listes de mots des phrases de passe, qui gardent la licence de leur source (CC BY 4.0 et CC BY-SA 4.0) : voir [`src/engines/random/wordlists/LICENSE-wordlists.md`](src/engines/random/wordlists/LICENSE-wordlists.md).
