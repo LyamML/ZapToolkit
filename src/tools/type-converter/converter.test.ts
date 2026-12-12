@@ -75,16 +75,31 @@ describe('failureText', () => {
       'This JSON Schema cannot be read.',
     );
     expect(failureText({ code: 'invalid-schema', name: 'strng' }, fr, 'fr', 'JSON Schema')).toBe(
-      'Type inconnu dans ce JSON Schema\u00a0: strng.',
+      'Type inconnu dans ce schéma JSON\u00a0: strng.',
     );
     expect(failureText({ code: 'too-complex' }, fr, 'fr', 'JSON Schema')).toBe(
-      'Ce JSON Schema se déplie en types trop grands pour être écrits.',
+      'Ce schéma JSON se déplie en types trop grands pour être écrits.',
     );
+    expect(failureText({ code: 'invalid-schema' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce schéma JSON est illisible.',
+    );
+    expect(failureText({ code: 'no-declaration' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Aucun type trouvé dans ce schéma JSON.',
+    );
+    expect(failureText({ code: 'reader-unavailable' }, fr, 'fr', 'JSON Schema')).toBe(
+      'Le lecteur de schéma JSON n’a pas pu se charger.',
+    );
+    expect(failureText({ code: 'too-many-classes', count: 501 }, fr, 'fr', 'JSON Schema')).toBe(
+      'Ce schéma JSON donnerait plus de 500 classes.',
+    );
+    expect(
+      fr.status.read('JSON Schema', { class: 1, record: 0, interface: 0, type: 0, enum: 0 }),
+    ).toBe('Schéma JSON lu · 1 classe');
     expect(failureText({ code: 'no-declaration' }, en, 'en', 'JSON Schema')).toBe(
       'No type found in this JSON Schema.',
     );
     expect(failureText({ code: 'too-deep' }, fr, 'fr', 'JSON Schema')).toBe(
-      'Ce JSON Schema est imbriqué sur plus de 64 niveaux.',
+      'Ce schéma JSON est imbriqué sur plus de 64 niveaux.',
     );
   });
 

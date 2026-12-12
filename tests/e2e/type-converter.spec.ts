@@ -409,5 +409,41 @@ test('on a phone, a JSON Schema fits the screen (lot 3, mobile)', async ({ page,
   }
   await page.getByRole('button', { name: 'Options' }).click();
   await expect(page.getByRole('heading', { name: 'Options' })).toBeVisible();
-  await expect(page.getByLabel('Main type name')).toHaveCount(0);
+  await expect(page.getByLabel('Main type name')).toHaveAccessibleDescription(
+    'Used when the schema has no title.',
+  );
+});
+
+test('at 320 px, the name of the source stays whole beside its check mark (lot 3, mobile)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Phone layout only');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/developer/convert/json-schema-to-java');
+  await expect(page.getByText(/^JSON Schema read/)).toBeVisible();
+  // Room left in the list once its paddings are off, for the text "JSON Schema".
+  const room = await page
+    .locator('.conv-pick select')
+    .first()
+    .evaluate((select) => {
+      const view = globalThis as unknown as {
+        getComputedStyle(element: unknown): Record<string, string>;
+        document: {
+          createElement(tag: 'canvas'): {
+            getContext(kind: '2d'): { font: string; measureText(text: string): { width: number } };
+          };
+        };
+      };
+      const style = view.getComputedStyle(select);
+      const context = view.document.createElement('canvas').getContext('2d');
+      context.font = `${style['fontWeight'] ?? ''} ${style['fontSize'] ?? ''} ${style['fontFamily'] ?? ''}`;
+      const free =
+        (select as unknown as { clientWidth: number }).clientWidth -
+        parseFloat(style['paddingLeft'] ?? '0') -
+        parseFloat(style['paddingRight'] ?? '0');
+      return free - context.measureText('JSON Schema').width;
+    });
+  expect(room).toBeGreaterThanOrEqual(0);
+  await expect(page.locator('.conv-detected')).toBeVisible();
 });

@@ -67,6 +67,11 @@ export interface ConverterState {
   readonly detected: DetectedSource;
   /** "From" chosen by hand: it holds, without detection, until the text is emptied. */
   readonly sourceChosen: boolean;
+  /**
+   * The language a file's extension or an example gave (D-060 § 3): it holds, without
+   * detection, until the text is edited. A `.json` gives none: it may be data or a schema.
+   */
+  readonly sourceGiven: boolean;
   /** The target shown: the one preferred, or the source's own when it cannot have it. */
   readonly target: TargetLanguage;
   /**
@@ -206,6 +211,8 @@ export class TypeConverterSession implements Store<ConverterState> {
   private ticket = 0;
   private disposed = false;
   private started = false;
+  /** The last text detected as a schema that gave no type: read as a JSON. */
+  private notSchema: string | undefined;
 
   constructor(
     private readonly worker: CodegenRequester,
@@ -218,6 +225,7 @@ export class TypeConverterSession implements Store<ConverterState> {
       source,
       detected,
       sourceChosen: false,
+      sourceGiven: false,
       target: targetFor(source ?? 'json', start.target),
       preferred: start.target,
       options: ALL_DEFAULTS,
@@ -254,7 +262,7 @@ export class TypeConverterSession implements Store<ConverterState> {
   /** Typing: detected and converted after a pause. */
   setText(text: string): void {
     if (text === this.state.text) return;
-    this.update({ text, notice: undefined, pending: true });
+    this.update({ text, notice: undefined, sourceGiven: false, pending: true });
     this.convertLater();
   }
 
@@ -266,13 +274,14 @@ export class TypeConverterSession implements Store<ConverterState> {
   replaceText(text: string, source?: SourceLanguage): void {
     this.update(
       source === undefined
-        ? { text, notice: undefined, sourceChosen: false }
+        ? { text, notice: undefined, sourceChosen: false, sourceGiven: false }
         : {
             text,
             notice: undefined,
             source,
             detected: { kind: 'source', language: source },
             sourceChosen: false,
+            sourceGiven: source !== 'json',
             target: targetFor(source, this.state.preferred),
           },
     );
@@ -284,6 +293,7 @@ export class TypeConverterSession implements Store<ConverterState> {
     this.update({
       source,
       sourceChosen: true,
+      sourceGiven: false,
       target: targetFor(source, this.state.preferred),
       beforeSwap: undefined,
     });
@@ -311,6 +321,7 @@ export class TypeConverterSession implements Store<ConverterState> {
       source: plan.source,
       detected: { kind: 'source', language: plan.source },
       sourceChosen: false,
+      sourceGiven: false,
       target: plan.target,
       preferred: plan.target,
       notice: undefined,
@@ -371,12 +382,12 @@ export class TypeConverterSession implements Store<ConverterState> {
 
   /** Looks at the text again, unless "From" was chosen; an empty text forgets the choice. */
   private detect(): void {
-    const { text, sourceChosen, preferred } = this.state;
+    const { text, sourceChosen, sourceGiven, preferred } = this.state;
     if (text.trim() === '') {
-      this.update({ sourceChosen: false, detected: { kind: 'empty' } });
+      this.update({ sourceChosen: false, sourceGiven: false, detected: { kind: 'empty' } });
       return;
     }
-    if (sourceChosen) return;
+    if (sourceChosen || sourceGiven) return;
     const detected = this.detected(text);
     const source = sourceOf(detected);
     const back = this.state.beforeSwap;
@@ -400,6 +411,8 @@ export class TypeConverterSession implements Store<ConverterState> {
    * two: the keys of its root tell which.
    */
   private detected(text: string): DetectedSource {
+    // A text with `$schema` that held no type: data that names its schema (tsconfig.json).
+    if (text === this.notSchema) return { kind: 'source', language: 'json' };
     const current = this.state.source;
     if ((current === 'json' || current === 'json-schema') && looksLikeJson(text)) {
       const found = detectSource(text);
@@ -466,6 +479,7 @@ export class TypeConverterSession implements Store<ConverterState> {
           const failure: ConverterFailure =
             error instanceof CodegenWorkerError ? error.failure : { code: 'worker-failed' };
           if (failure.code === 'superseded') return;
+          if (this.readAsJson(failure)) return;
           const stale = this.state.output !== undefined;
           if (failure.code === 'invalid-json') {
             this.update({ issue: failure.issue, failure: undefined, stale, pending: false });
@@ -474,6 +488,19 @@ export class TypeConverterSession implements Store<ConverterState> {
           }
         },
       );
+  }
+
+  /**
+   * A schema the detection found (not one chosen, nor given by a file) that gives no type is
+   * a data file naming its schema (`tsconfig.json`, `biome.json`): converted as a JSON.
+   */
+  private readAsJson(failure: ConverterFailure): boolean {
+    const { source, sourceChosen, sourceGiven, text } = this.state;
+    if (failure.code !== 'no-declaration' || source !== 'json-schema') return false;
+    if (sourceChosen || sourceGiven) return false;
+    this.notSchema = text;
+    this.convert();
+    return true;
   }
 
   private current(ticket: number): boolean {

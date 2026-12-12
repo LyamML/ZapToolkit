@@ -400,7 +400,8 @@ export function TypeConverter({ alias, session }: TypeConverterProps): React.JSX
       ? t.swapName
       : reverse === undefined
         ? t.swapUnavailable(targetName)
-        : t.swap(targetName, sourceName);
+        : // The target ⇄ gives, by its name in "To": "Java to Example JSON".
+          t.swap(targetName, t.languages[reverse.target]);
 
   function swap(): void {
     if (plan === undefined) return;

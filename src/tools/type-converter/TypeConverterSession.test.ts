@@ -549,3 +549,56 @@ describe('TypeConverterSession, from a JSON Schema (lot 3)', () => {
     });
   });
 });
+
+describe('TypeConverterSession, from a JSON Schema: review fixes', () => {
+  const BARE_SCHEMA = '{"properties": {"a": {"type": "string"}}}';
+
+  it('keeps the language of an opened .schema.json until the text changes', async () => {
+    const session = start();
+    await done(session);
+    session.replaceText(BARE_SCHEMA, 'json-schema');
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json-schema', sourceChosen: false });
+    expect(firstFile(session)).toContain('private String a;');
+    session.setTarget('typescript');
+    await done(session);
+    expect(session.getState().source).toBe('json-schema');
+    session.setText(`${BARE_SCHEMA} `);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState().source).toBe('json');
+  });
+
+  it('reads a data file that names its $schema as a JSON (tsconfig.json)', async () => {
+    const tsconfig =
+      '{"$schema": "https://json.schemastore.org/tsconfig", "compilerOptions": {"strict": true}}';
+    const session = start();
+    await done(session);
+    session.setText(tsconfig);
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(session.getState()).toMatchObject({ source: 'json', failure: undefined });
+    expect(firstFile(session)).toContain('class CompilerOptions');
+  });
+
+  it('keeps a schema chosen by hand, even one without types', async () => {
+    const session = start('{"$schema": "x", "description": "nothing"}');
+    await done(session);
+    session.setSource('json-schema');
+    await done(session);
+    expect(session.getState()).toMatchObject({
+      source: 'json-schema',
+      failure: { code: 'no-declaration' },
+    });
+  });
+
+  it('names the root of a schema without title after the main type name', async () => {
+    const session = start(BARE_SCHEMA);
+    session.replaceText(BARE_SCHEMA, 'json-schema');
+    await done(session);
+    session.setRootName('Invoice');
+    await vi.advanceTimersByTimeAsync(TYPING_PAUSE_MS);
+    await done(session);
+    expect(firstFile(session)).toContain('public class Invoice');
+  });
+});

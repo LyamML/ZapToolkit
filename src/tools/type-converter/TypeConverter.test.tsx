@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import userEvent from '@testing-library/user-event';
 
@@ -471,7 +471,7 @@ describe('TypeConverter, from code (lot 2)', () => {
     await screen.findByText(/^Valid JSON/);
 
     const swapButton = screen.getByRole('button', { name: 'Swap' });
-    expect(swapButton).toHaveAttribute('title', 'Java to JSON');
+    expect(swapButton).toHaveAttribute('title', 'Java to Example JSON');
     await user.click(swapButton);
     expect(source().value).toContain('public class Root');
     expect(fromList()).toHaveValue('java');
@@ -604,8 +604,10 @@ describe('TypeConverter, from a JSON Schema (lot 3)', () => {
     expect(code('Generated Java')).toContain('public class Order');
     expect(code('Generated Java')).toContain('public enum Status');
     expect(document.querySelector('.conv-loss')).toBeNull();
-    // The schema names its types and its keys.
-    expect(screen.queryByLabelText('Main type name')).not.toBeInTheDocument();
+    // The schema names its keys; its title, when it has one, names its main type.
+    expect(screen.getByLabelText('Main type name')).toHaveAccessibleDescription(
+      'Used when the schema has no title.',
+    );
     expect(screen.queryByText('Reading the JSON')).not.toBeInTheDocument();
     expect(screen.queryByText('Field names')).not.toBeInTheDocument();
     const values = [...toList().options].map((option) => option.value);
@@ -671,9 +673,45 @@ describe('TypeConverter, from a JSON Schema (lot 3)', () => {
     expect(await screen.findByText(/^JSON Schema read · 1 class/)).toBeInTheDocument();
   });
 
+  it('tells a reference to a missing definition, in both languages', async () => {
+    const text = JSON.stringify({
+      type: 'object',
+      properties: { a: { $ref: '#/$defs/Nope' } },
+    });
+    setUp({ text });
+    await screen.findByText(/^JSON Schema read/);
+    expect(document.querySelector('.conv-loss')).toHaveTextContent(
+      'Reference not found: #/$defs/Nope.',
+    );
+    cleanup();
+    setUp({ locale: 'fr', text });
+    await screen.findByText(/^Schéma JSON lu/);
+    expect(document.querySelector('.conv-loss')?.textContent).toBe(
+      'Référence introuvable\u00a0: #/$defs/Nope.',
+    );
+  });
+
+  it('says the example values come from the schema first', async () => {
+    const { user } = setUp({ slug: 'json-schema-to-java' });
+    await screen.findByText(/^JSON Schema read/);
+    await user.selectOptions(toList(), 'json-example');
+    expect(
+      await screen.findByText(/^Those the schema gives first \(examples, default, const\)/),
+    ).toBeInTheDocument();
+  });
+
+  it('names the swap after the target it gives', async () => {
+    setUp({ locale: 'fr', text: '{"a": 1}' });
+    await screen.findByText(/^JSON valide/);
+    expect(screen.getByRole('button', { name: 'Inverser' })).toHaveAttribute(
+      'title',
+      'Java vers JSON d’exemple',
+    );
+  });
+
   it('speaks French', async () => {
     setUp({ locale: 'fr', slug: 'json-schema-to-java' });
-    expect(await screen.findByText('JSON Schema lu · 2 classes, 1 enum')).toBeInTheDocument();
+    expect(await screen.findByText('Schéma JSON lu · 2 classes, 1 enum')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Inverser' })).toHaveAttribute(
       'title',
       'Java vers JSON Schema',

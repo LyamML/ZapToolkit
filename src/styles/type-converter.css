@@ -212,22 +212,28 @@
 }
 
 /*
- * A narrow phone (320 px, or a zoom of 200 %): "detected" becomes a check mark, its name
- * kept by the list's label, and "To" gets the room its longer names need.
+ * A narrow phone (320 px, or a zoom of 200 %): "detected" becomes a check mark in place of
+ * the list's arrow, its name kept by the list's label, so that "JSON Schema" stays whole;
+ * the list showing the longer name gets the room it needs.
  */
 @media (max-width: 419px) {
-  /* The list showing the longer name gets more of the row: "TypeScript", "JSON d’exemple". */
+  /* The list showing the longer name gets more of the row: "JSON Schema", "JSON d’exemple". */
   .conv-bar.is-wide-from > .conv-pick:first-child,
   .conv-bar.is-wide-to > .conv-pick + .conv-swap + .conv-pick {
-    flex: 1.4;
+    flex: 1.6;
   }
 
   .conv-pick .json-select.has-pill select {
-    padding-right: 52px;
+    padding-right: 36px;
+  }
+
+  /* The arrow gives way to the check mark: "To" keeps its own. */
+  .conv-pick .json-select.has-pill > svg {
+    display: none;
   }
 
   .conv-detected {
-    right: 30px;
+    right: 10px;
     padding: 2px 3px;
   }
 

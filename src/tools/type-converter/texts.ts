@@ -12,6 +12,20 @@ const LANGUAGES = {
   zod: 'Zod',
 } as const satisfies Record<Exclude<TargetLanguage, 'json-example'>, string>;
 
+/**
+ * A language named inside a French sentence: « schéma JSON », as the catalogue says; the
+ * lists « De » / « Vers » and the pane's header keep the name of the language.
+ */
+function inSentence(language: string): string {
+  return language === 'JSON Schema' ? 'schéma JSON' : language;
+}
+
+/** The same at the start of a sentence. */
+function atStart(language: string): string {
+  const phrase = inSentence(language);
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+}
+
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -145,9 +159,12 @@ export const texts = defineMessages({
       tab: 'Tab',
       values: 'Values',
       valuesIntro: 'Guessed from the name and the type of each field, always the same: ',
+      valuesIntroSchema:
+        'Those the schema gives first (examples, default, const), else guessed from the name and the type of each field: ',
       enumValue: 'enumeration → first value.',
     },
     rootName: 'Main type name',
+    rootNameSchema: 'Used when the schema has no title.',
     writeWith: 'Write with',
     none: 'None',
     package: 'Package',
@@ -252,7 +269,7 @@ export const texts = defineMessages({
         }`,
       invalid: 'JSON invalide',
       read: (language: string, counts: KindCounts) =>
-        `${language} lu · ${countList(counts, {
+        `${atStart(language)} lu · ${countList(counts, {
           class: ['classe', 'classes'],
           record: ['record', 'records'],
           interface: ['interface', 'interfaces'],
@@ -266,10 +283,14 @@ export const texts = defineMessages({
     goTo: 'Aller à l’erreur',
     failures: {
       tooLarge: (size: string) => `Ce texte pèse ${size}\u00a0: Zap s’arrête à 2\u00a0Mo.`,
-      tooDeep: (language: string) => `Ce ${language} est imbriqué sur plus de 64 niveaux.`,
-      tooManyClasses: (language: string) => `Ce ${language} donnerait plus de 500 classes.`,
-      tooManyFields: (language: string) => `Ce ${language} donnerait plus de 2\u00a0000 champs.`,
-      outputTooLarge: (language: string) => `Ce ${language} donnerait plus de 5\u00a0Mo de code.`,
+      tooDeep: (language: string) =>
+        `Ce ${inSentence(language)} est imbriqué sur plus de 64 niveaux.`,
+      tooManyClasses: (language: string) =>
+        `Ce ${inSentence(language)} donnerait plus de 500 classes.`,
+      tooManyFields: (language: string) =>
+        `Ce ${inSentence(language)} donnerait plus de 2\u00a0000 champs.`,
+      outputTooLarge: (language: string) =>
+        `Ce ${inSentence(language)} donnerait plus de 5\u00a0Mo de code.`,
       timeout: 'La conversion a pris trop de temps.',
       notText: 'Ce fichier n’est pas un texte.',
       firstOnly: 'Seul le premier fichier est ouvert\u00a0: les autres sont ignorés.',
@@ -277,15 +298,18 @@ export const texts = defineMessages({
       workerFailed: 'Le traitement s’est arrêté sur une erreur inattendue.',
       noDeclaration: (language: string) =>
         language === 'TypeScript' || language === 'JSON Schema'
-          ? `Aucun type trouvé dans ce ${language}.`
+          ? `Aucun type trouvé dans ce ${inSentence(language)}.`
           : `Aucune classe trouvée dans ce ${language}.`,
-      readerUnavailable: (language: string) => `Le lecteur ${language} n’a pas pu se charger.`,
+      readerUnavailable: (language: string) =>
+        language === 'JSON Schema'
+          ? 'Le lecteur de schéma JSON n’a pas pu se charger.'
+          : `Le lecteur ${language} n’a pas pu se charger.`,
       invalidSource: 'Cette déclaration est illisible.',
       invalidSchema: (type?: string) =>
         type === undefined
-          ? 'Ce JSON Schema est illisible.'
-          : `Type inconnu dans ce JSON Schema\u00a0: ${type}.`,
-      tooComplex: 'Ce JSON Schema se déplie en types trop grands pour être écrits.',
+          ? 'Ce schéma JSON est illisible.'
+          : `Type inconnu dans ce schéma JSON\u00a0: ${type}.`,
+      tooComplex: 'Ce schéma JSON se déplie en types trop grands pour être écrits.',
     },
     losses: {
       notCarried: 'Non repris\u00a0: ',
@@ -327,9 +351,12 @@ export const texts = defineMessages({
       tab: 'Tab',
       values: 'Valeurs',
       valuesIntro: 'Devinées d’après le nom et le type de chaque champ, toujours les mêmes\u00a0: ',
+      valuesIntroSchema:
+        'Celles du schéma d’abord (examples, default, const), sinon devinées d’après le nom et le type de chaque champ\u00a0: ',
       enumValue: 'énumération → première valeur.',
     },
     rootName: 'Nom du type principal',
+    rootNameSchema: 'Sert quand le schéma n’a pas de title.',
     writeWith: 'Écrire avec',
     none: 'Aucune',
     package: 'Paquet',
