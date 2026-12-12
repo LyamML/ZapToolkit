@@ -52,6 +52,27 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, currentPath);
 }
 
+/** The path last set by `replacePath`, until the page reads it with `isQuietChange`. */
+let quietPath: string | undefined;
+
+/**
+ * Changes the address in place, without a new history entry nor moving focus or scroll:
+ * for a tool whose address names its mode (D-025), when the user switches mode.
+ */
+export function replacePath(path: string): void {
+  window.history.replaceState(null, '', path);
+  shownPath = window.location.pathname;
+  quietPath = shownPath;
+  window.dispatchEvent(new Event(NAVIGATE_EVENT));
+}
+
+/** True once for the path `replacePath` set: the page keeps its focus. */
+export function isQuietChange(pathname: string): boolean {
+  const quiet = quietPath === pathname;
+  quietPath = undefined;
+  return quiet;
+}
+
 /** Goes to a page of the site; with a `#part`, scrolls to that part once it is shown. */
 export function navigate(path: string): void {
   if (leaveGuard !== undefined && !leaveGuard()) {
