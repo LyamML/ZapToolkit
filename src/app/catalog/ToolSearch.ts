@@ -7,6 +7,13 @@ export interface SearchPage {
   readonly slug: string;
   readonly path: string;
   readonly title: LocalText;
+  /** Other words that name this page (« kelvin » for the temperatures). */
+  readonly keywords?: readonly string[] | undefined;
+}
+
+/** What a page is found by: its titles in every language, its slug and its keywords. */
+function pageText(page: SearchPage): string {
+  return [allLanguages(page.title), page.slug, ...(page.keywords ?? [])].join(' ');
 }
 
 /**
@@ -56,14 +63,14 @@ export class ToolSearch {
               allLanguages(category.name),
               allLanguages(tool.name),
               ...tool.aliases,
-              ...pages.map((page) => allLanguages(page.title)),
+              ...pages.map(pageText),
             ].join(' '),
           ),
           pages: pages
             .filter((page) => page.path !== tool.path)
             .map((page) => ({
               path: page.path,
-              text: fold(`${allLanguages(page.title)} ${page.slug}`),
+              text: fold(pageText(page)),
             })),
         };
       }),
