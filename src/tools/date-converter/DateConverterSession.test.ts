@@ -1,0 +1,225 @@
+import { DateConverterSession, type Clock, type ZoneListStore } from './DateConverterSession';
+import { memoryZoneStore, zoneListCodec, zoneStore, ZONES_KEY } from './zoneStore';
+
+const NOW = Temporal.Instant.from('2026-12-11T13:32:08Z');
+
+function fixedClock(at = NOW): Clock & { at: Temporal.Instant } {
+  const clock = {
+    at,
+    instant: () => clock.at,
+    zone: () => 'Europe/Paris',
+  };
+  return clock;
+}
+
+function setUp(options: { store?: ZoneListStore; locale?: 'en' | 'fr'; usRegion?: boolean } = {}): {
+  session: DateConverterSession;
+  clock: ReturnType<typeof fixedClock>;
+  store: ZoneListStore;
+} {
+  const clock = fixedClock();
+  const store = options.store ?? memoryZoneStore();
+  const session = new DateConverterSession(Temporal, store, {
+    locale: options.locale ?? 'fr',
+    usRegion: options.usRegion ?? false,
+    clock,
+  });
+  return { session, clock, store };
+}
+
+function reading(session: DateConverterSession) {
+  const { outcome } = session.getState();
+  if (outcome.status !== 'ok') throw new Error(`Not read: ${outcome.status}`);
+  return outcome.reading;
+}
+
+describe('DateConverterSession', () => {
+  it('opens on now, in whole seconds, already read (nominal, step 1)', () => {
+    const { session } = setUp();
+    const state = session.getState();
+    expect(state.text).toBe('1796995928');
+    expect(state.zone).toBe('Europe/Paris');
+    expect(state.zones).toEqual(['Europe/Paris', 'UTC']);
+    expect(reading(session).source).toMatchObject({ kind: 'timestamp', unit: 's' });
+  });
+
+  it('tells its listeners of each change, until they leave', () => {
+    const { session } = setUp();
+    const listener = vi.fn();
+    const leave = session.subscribe(listener);
+    session.setText('1700000000');
+    expect(listener).toHaveBeenCalledTimes(1);
+    leave();
+    session.setText('1700000001');
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('forces a unit, and comes back to Auto when the field is emptied (A4)', () => {
+    const { session } = setUp();
+    session.setText('1700000000');
+    session.setUnit('ms');
+    expect(reading(session).instant.toString()).toBe('1970-01-20T16:13:20Z');
+    session.setText('');
+    expect(session.getState().unit).toBe('auto');
+    expect(session.getState().outcome.status).toBe('empty');
+  });
+
+  it('swaps day and month, and forgets it with an emptied field (A3)', () => {
+    const { session } = setUp();
+    session.setText('03/04/2026');
+    expect(reading(session).instant.toString()).toBe('2026-04-02T22:00:00Z');
+    session.swapOrder();
+    expect(reading(session).instant.toString()).toBe('2026-03-03T23:00:00Z');
+    session.swapOrder();
+    expect(reading(session).instant.toString()).toBe('2026-04-02T22:00:00Z');
+    session.swapOrder();
+    session.setText('');
+    expect(session.getState().order).toBeUndefined();
+  });
+
+  it('does not swap a text with no order to swap', () => {
+    const { session } = setUp();
+    const listener = vi.fn();
+    session.subscribe(listener);
+    session.swapOrder();
+    session.setText('2026-04-03');
+    listener.mockClear();
+    session.swapOrder();
+    session.setText('nonsense');
+    listener.mockClear();
+    session.swapOrder();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('reads a repeated hour as the second one on demand (A7)', () => {
+    const { session } = setUp();
+    session.setText('2026-10-25 02:30');
+    expect(reading(session).instant.toString()).toBe('2026-10-25T00:30:00Z');
+    session.setDisambiguation('later');
+    expect(reading(session).instant.toString()).toBe('2026-10-25T01:30:00Z');
+  });
+
+  it('reads in another zone', () => {
+    const { session } = setUp();
+    session.setText('2026-12-11 09:00');
+    session.setZone('UTC');
+    expect(reading(session).instant.toString()).toBe('2026-12-11T09:00:00Z');
+  });
+
+  it('« Maintenant » writes now again, Auto back (A1)', () => {
+    const { session, clock } = setUp();
+    session.setText('03/04/2026');
+    session.setUnit('ms');
+    clock.at = NOW.add({ seconds: 5 });
+    session.setNow();
+    expect(session.getState()).toMatchObject({ text: '1796995933', unit: 'auto' });
+  });
+
+  it('keeps « dans 2 semaines » where it was, while the relative line moves (spec 2.4)', () => {
+    const { session, clock } = setUp();
+    session.setText('dans 2 semaines');
+    const first = reading(session).instant;
+    clock.at = NOW.add({ minutes: 1 });
+    session.refresh();
+    expect(reading(session).instant.equals(first)).toBe(true);
+    expect(session.getState().tick.equals(clock.at)).toBe(true);
+  });
+
+  it('follows the page language', () => {
+    const { session } = setUp({ locale: 'en', usRegion: true });
+    session.setText('03/04/2026');
+    expect(reading(session).instant.toString()).toBe('2026-03-03T23:00:00Z');
+    session.setLocale('fr', false);
+    expect(reading(session).instant.toString()).toBe('2026-04-02T22:00:00Z');
+    const listener = vi.fn();
+    session.subscribe(listener);
+    session.setLocale('fr', false);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  describe('Discord style', () => {
+    it('is f unless a tag or the user says otherwise', () => {
+      const { session } = setUp();
+      expect(session.discordStyle()).toBe('f');
+      session.setText('<t:1765497600:R>');
+      expect(session.discordStyle()).toBe('R');
+      session.setDiscordStyle('D');
+      expect(session.discordStyle()).toBe('D');
+      session.setText('1700000000');
+      expect(session.discordStyle()).toBe('f');
+    });
+  });
+
+  describe('time zones', () => {
+    it('adds a zone, refuses a double, an unknown one and a ninth', () => {
+      const { session, store } = setUp();
+      expect(session.addZone('Asia/Tokyo')).toBe('added');
+      expect(store.get()).toEqual(['Europe/Paris', 'UTC', 'Asia/Tokyo']);
+      expect(session.addZone('Asia/Tokyo')).toBe('already');
+      expect(session.addZone('Mars/Olympus')).toBe('unknown');
+      for (const zone of [
+        'America/New_York',
+        'Asia/Kolkata',
+        'Australia/Sydney',
+        'Europe/London',
+      ]) {
+        session.addZone(zone);
+      }
+      expect(session.addZone('America/Sao_Paulo')).toBe('added');
+      expect(session.addZone('Africa/Cairo')).toBe('full');
+      expect(session.getState().zones).toHaveLength(8);
+    });
+
+    it('offers the device, UTC and the list as reading zones, once each', () => {
+      const { session } = setUp();
+      session.addZone('Asia/Tokyo');
+      expect(session.readingZones()).toEqual(['Europe/Paris', 'UTC', 'Asia/Tokyo']);
+    });
+
+    it('reads in the device zone again when the reading zone is removed', () => {
+      const { session } = setUp();
+      session.addZone('Asia/Tokyo');
+      session.setZone('Asia/Tokyo');
+      session.removeZone('UTC');
+      expect(session.getState().zone).toBe('Asia/Tokyo');
+      session.removeZone('Asia/Tokyo');
+      expect(session.getState().zone).toBe('Europe/Paris');
+      session.setZone('UTC');
+      session.removeZone('Europe/Paris');
+      expect(session.getState().zone).toBe('UTC');
+    });
+
+    it('starts from the kept list, without what is not a zone', () => {
+      const store = memoryZoneStore();
+      store.set(['Asia/Tokyo', 'Nowhere/Land', 'Asia/Tokyo']);
+      const { session } = setUp({ store });
+      expect(session.getState().zones).toEqual(['Asia/Tokyo']);
+    });
+  });
+});
+
+describe('zone storage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('keeps zone names only, under a key that « Effacer les données locales » clears', () => {
+    const store = zoneStore(localStorage);
+    expect(store.get()).toBeNull();
+    store.set(['Europe/Paris', 'Asia/Tokyo']);
+    expect(ZONES_KEY.startsWith('zap.tool.')).toBe(true);
+    expect(JSON.parse(localStorage.getItem(ZONES_KEY) ?? '')).toEqual([
+      'Europe/Paris',
+      'Asia/Tokyo',
+    ]);
+    expect(zoneStore(localStorage).get()).toEqual(['Europe/Paris', 'Asia/Tokyo']);
+  });
+
+  it('drops anything that is not a zone name', () => {
+    expect(zoneListCodec.parse({})).toBeNull();
+    expect(zoneListCodec.parse(['Asia/Tokyo', 3, '<img src=x>', 'Etc/GMT+5'])).toEqual([
+      'Asia/Tokyo',
+      'Etc/GMT+5',
+    ]);
+  });
+});
