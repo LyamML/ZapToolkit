@@ -18,6 +18,9 @@ describe('NumberReader', () => {
     ['1,234.5', 1234.5],
     ['1\u2019234.5', 1234.5],
     ["1'234.5", 1234.5],
+    ['1\u2007234,5', 1234.5],
+    ['1 234 567,5', 1234567.5],
+    ['1 234.567,5', 1234567.5],
     ['1.234.567', 1234567],
     ['1,234,567', 1234567],
     ['\u221240', -40],
@@ -63,6 +66,17 @@ describe('NumberReader', () => {
     '1 ×',
     '<img src=x onerror=alert(1)>',
     '2+3',
+    '1 5',
+    '12 34 5',
+    "1'5",
+    '1\u20075',
+    '1 2345',
+    '0,000.5',
+    '0.000,5',
+    '0 500',
+    '1,5 3',
+    '1e5 0',
+    '1_000',
   ])('refuses %j as not a number', (text) => {
     expect(valueOf(text)).toBe('not-a-number');
   });
@@ -75,6 +89,13 @@ describe('NumberReader', () => {
   it('says when a number is too large to be read', () => {
     expect(valueOf('1e400')).toBe('too-large');
     expect(valueOf('-1e400')).toBe('too-large');
+  });
+
+  it('says when a number is too small to be read, and still reads a true zero', () => {
+    expect(valueOf('1e-400')).toBe('too-small');
+    expect(valueOf('-0,5e-400')).toBe('too-small');
+    expect(valueOf('0e-400')).toBe(0);
+    expect(valueOf('0,000')).toBe(0);
   });
 
   it('refuses a text longer than the field (E2)', () => {

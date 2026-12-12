@@ -4,7 +4,7 @@ import { useLocale } from '../../app/i18n/LocaleContext';
 import { useMessages } from '../../app/i18n/translations';
 import { NumberDisplay } from '../../engines/units/NumberDisplay';
 import { MAX_INPUT_LENGTH } from '../../engines/units/NumberReader';
-import type { Unit } from '../../engines/units/Unit';
+import { AffineUnit, type Unit } from '../../engines/units/Unit';
 import { UnitCatalog } from '../../engines/units/UnitCatalog';
 import type { Formula } from '../../engines/units/UnitConverter';
 import { Icon } from '../../ui/icons';
@@ -68,7 +68,7 @@ function fieldError(
   const unit = side === 'from' ? view.fromUnit : view.toUnit;
   return t.errors['below-absolute-zero'](
     `${inline(display.display(error.value ?? 0))}\u00a0${symbol}`,
-    `${inline(display.display(unit.fromBase(0)))}\u00a0${symbol}`,
+    `${inline(display.display(unit instanceof AffineUnit ? unit.absoluteZero : 0))}\u00a0${symbol}`,
   );
 }
 

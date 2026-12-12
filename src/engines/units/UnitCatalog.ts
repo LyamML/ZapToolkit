@@ -63,13 +63,13 @@ const LENGTH: UnitCategory = {
     {
       name: t('Metric', 'Métrique'),
       units: [
-        lin('nm', t('Nanometre', 'Nanomètre'), 'nm', 1e-9),
-        lin('um', t('Micrometre', 'Micromètre'), 'µm', 1e-6),
-        lin('mm', t('Millimetre', 'Millimètre'), 'mm', 1e-3),
-        lin('cm', t('Centimetre', 'Centimètre'), 'cm', 1e-2),
-        lin('dm', t('Decimetre', 'Décimètre'), 'dm', 1e-1),
-        lin('m', t('Metre', 'Mètre'), 'm', 1),
-        lin('km', t('Kilometre', 'Kilomètre'), 'km', 1e3),
+        lin('nm', t('Nanometer', 'Nanomètre'), 'nm', 1e-9),
+        lin('um', t('Micrometer', 'Micromètre'), 'µm', 1e-6),
+        lin('mm', t('Millimeter', 'Millimètre'), 'mm', 1e-3),
+        lin('cm', t('Centimeter', 'Centimètre'), 'cm', 1e-2),
+        lin('dm', t('Decimeter', 'Décimètre'), 'dm', 1e-1),
+        lin('m', t('Meter', 'Mètre'), 'm', 1),
+        lin('km', t('Kilometer', 'Kilomètre'), 'km', 1e3),
       ],
     },
     {
@@ -85,7 +85,7 @@ const LENGTH: UnitCategory = {
       name: t('Other', 'Autres'),
       units: [
         new LinearUnit('nmi', t('Nautical mile', 'Mille marin'), t('nmi', 'M'), NAUTICAL_MILE),
-        lin('pt', t('Point (typography)', 'Point typographique'), 'pt', INCH / 72),
+        lin('pt', t('PostScript point (1/72 in)', 'Point PostScript (1/72 in)'), 'pt', INCH / 72),
         lin('px', t('CSS pixel (96 dpi)', 'Pixel CSS (96 ppp)'), 'px', INCH / 96),
       ],
     },
@@ -100,12 +100,12 @@ const AREA: UnitCategory = {
     {
       name: t('Metric', 'Métrique'),
       units: [
-        lin('mm2', t('Square millimetre', 'Millimètre carré'), 'mm²', 1e-6),
-        lin('cm2', t('Square centimetre', 'Centimètre carré'), 'cm²', 1e-4),
-        lin('m2', t('Square metre', 'Mètre carré'), 'm²', 1),
+        lin('mm2', t('Square millimeter', 'Millimètre carré'), 'mm²', 1e-6),
+        lin('cm2', t('Square centimeter', 'Centimètre carré'), 'cm²', 1e-4),
+        lin('m2', t('Square meter', 'Mètre carré'), 'm²', 1),
         lin('a', t('Are', 'Are'), 'a', 100),
         lin('ha', t('Hectare', 'Hectare'), 'ha', 1e4),
-        lin('km2', t('Square kilometre', 'Kilomètre carré'), 'km²', 1e6),
+        lin('km2', t('Square kilometer', 'Kilomètre carré'), 'km²', 1e6),
       ],
     },
     {
@@ -129,12 +129,12 @@ const VOLUME: UnitCategory = {
     {
       name: t('Metric', 'Métrique'),
       units: [
-        lin('ml', t('Millilitre', 'Millilitre'), 'mL', 1e-3),
-        lin('cl', t('Centilitre', 'Centilitre'), 'cL', 1e-2),
-        lin('dl', t('Decilitre', 'Décilitre'), 'dL', 1e-1),
-        lin('l', t('Litre', 'Litre'), 'L', 1),
-        lin('dm3', t('Cubic decimetre', 'Décimètre cube'), 'dm³', 1), // 1 L = 1 dm³ (12th CGPM).
-        lin('m3', t('Cubic metre', 'Mètre cube'), 'm³', 1e3),
+        lin('ml', t('Milliliter', 'Millilitre'), 'mL', 1e-3),
+        lin('cl', t('Centiliter', 'Centilitre'), 'cL', 1e-2),
+        lin('dl', t('Deciliter', 'Décilitre'), 'dL', 1e-1),
+        lin('l', t('Liter', 'Litre'), 'L', 1),
+        lin('dm3', t('Cubic decimeter', 'Décimètre cube'), 'dm³', 1), // 1 L = 1 dm³ (12th CGPM).
+        lin('m3', t('Cubic meter', 'Mètre cube'), 'm³', 1e3),
       ],
     },
     {
@@ -187,7 +187,7 @@ const MASS: UnitCategory = {
         lin('g', t('Gram', 'Gramme'), 'g', 1e-3),
         lin('kg', t('Kilogram', 'Kilogramme'), 'kg', 1),
         lin('q', t('Quintal', 'Quintal'), 'q', 100),
-        lin('t', t('Tonne', 'Tonne'), 't', 1e3),
+        lin('t', t('Metric ton', 'Tonne'), 't', 1e3),
       ],
     },
     {
@@ -249,8 +249,8 @@ const SPEED: UnitCategory = {
   groups: [
     {
       units: [
-        lin('ms', t('Metre per second', 'Mètre par seconde'), 'm/s', 1),
-        lin('kmh', t('Kilometre per hour', 'Kilomètre par heure'), 'km/h', 1000 / 3600),
+        lin('ms', t('Meter per second', 'Mètre par seconde'), 'm/s', 1),
+        lin('kmh', t('Kilometer per hour', 'Kilomètre par heure'), 'km/h', 1000 / 3600),
         lin('mph', t('Mile per hour', 'Mile par heure'), 'mph', MILE / 3600),
         new LinearUnit('kn', t('Knot', 'Nœud'), t('kn', 'nd'), NAUTICAL_MILE / 3600),
         lin('fts', t('Foot per second', 'Pied par seconde'), 'ft/s', FOOT),
@@ -339,11 +339,11 @@ const PRESSURE: UnitCategory = {
         // Pound-force per square inch: lb × g₀ ÷ in².
         lin(
           'psi',
-          t('Pound per square inch', 'Livre par pouce carré'),
+          t('Pound-force per square inch', 'Livre-force par pouce carré'),
           'psi',
           (POUND * STANDARD_GRAVITY) / (INCH * INCH),
         ),
-        lin('mmhg', t('Millimetre of mercury', 'Millimètre de mercure'), 'mmHg', 133.322387415), // NIST SP 811, B.8.
+        lin('mmhg', t('Millimeter of mercury', 'Millimètre de mercure'), 'mmHg', 133.322387415), // NIST SP 811, B.8.
       ],
     },
   ],
@@ -358,7 +358,7 @@ const ENERGY: UnitCategory = {
       units: [
         lin('j', t('Joule', 'Joule'), 'J', 1),
         lin('kj', t('Kilojoule', 'Kilojoule'), 'kJ', 1e3),
-        lin('cal', t('Calorie', 'Calorie'), 'cal', 4.184), // Thermochemical calorie.
+        lin('cal', t('Calorie (thermochemical)', 'Calorie (thermochimique)'), 'cal', 4.184), // Thermochemical calorie.
         lin('kcal', t('Kilocalorie', 'Kilocalorie'), 'kcal', 4184),
         lin('wh', t('Watt-hour', 'Wattheure'), 'Wh', 3600),
         lin('kwh', t('Kilowatt-hour', 'Kilowattheure'), 'kWh', 3.6e6),
@@ -396,14 +396,14 @@ const FUEL: UnitCategory = {
       units: [
         new LinearUnit(
           'kml',
-          t('Kilometre per litre', 'Kilomètre par litre'),
+          t('Kilometer per liter', 'Kilomètre par litre'),
           t('km/L', 'km/L'),
           1,
           true,
         ),
         new ReciprocalUnit(
           'l100km',
-          t('Litres per 100 km', 'Litre aux 100 km'),
+          t('Liters per 100 km', 'Litre aux 100 km'),
           t('L/100 km', 'L/100 km'),
           100,
         ),

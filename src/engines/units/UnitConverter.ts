@@ -6,6 +6,7 @@ import {
   type Unit,
   type UnitError,
 } from './Unit';
+import { SIGNIFICANT_DIGITS, toSignificant } from './precision';
 
 export type ConversionError = UnitError | 'too-large' | 'too-small';
 
@@ -29,20 +30,15 @@ export type Formula =
   | { readonly kind: 'scale-shift'; readonly ratio: Ratio; readonly offset: number }
   | { readonly kind: 'inverse'; readonly numerator: number };
 
-/** The significant digits kept (spec 2.5): a constant is rounded to them, float noise goes. */
-const DIGITS = 12;
-
-function round(value: number): number {
-  const rounded = Number(value.toPrecision(DIGITS));
-  return rounded === 0 ? 0 : rounded;
-}
+/** How many units in the last place a cancelling sum may keep as noise (spec 2.5). */
+const NOISE_ULPS = 4;
 
 /** How many significant digits a constant takes once written: 32 → 2, 17.7777… → 12. */
 function digitsOf(value: number): number {
   if (value === 0) return 0;
   const mantissa =
     Math.abs(value)
-      .toExponential(DIGITS - 1)
+      .toExponential(SIGNIFICANT_DIGITS - 1)
       .split('e')[0] ?? '';
   let digits = mantissa.replace('.', '');
   while (digits.endsWith('0')) digits = digits.slice(0, -1);
@@ -62,9 +58,10 @@ function ratioOf(num: number, den: number): Ratio {
 function affineFormula(from: AffineUnit, to: AffineUnit): Formula {
   const ratio = ratioOf(from.scale.num * to.scale.den, from.scale.den * to.scale.num);
   const factor = ratio.num / ratio.den;
-  if (ratio.num === ratio.den) return { kind: 'shift', offset: round(from.offset - to.offset) };
-  const before = round(from.offset - to.offset / factor);
-  const after = round(from.offset * factor - to.offset);
+  if (ratio.num === ratio.den)
+    return { kind: 'shift', offset: toSignificant(from.offset - to.offset) };
+  const before = toSignificant(from.offset - to.offset / factor);
+  const after = toSignificant(from.offset * factor - to.offset);
   const simpler =
     digitsOf(before) !== digitsOf(after)
       ? digitsOf(before) < digitsOf(after)
@@ -74,6 +71,7 @@ function affineFormula(from: AffineUnit, to: AffineUnit): Formula {
     : { kind: 'scale-shift', ratio, offset: after };
 }
 
+/** The value the formula gives: the only way the tool computes a conversion. */
 function apply(formula: Formula, value: number): number {
   switch (formula.kind) {
     case 'scale':
@@ -81,21 +79,29 @@ function apply(formula: Formula, value: number): number {
     case 'inverse':
       return formula.numerator / value;
     case 'shift':
-      return snap(value + formula.offset, value, formula.offset);
-    case 'shift-scale': {
-      const shifted = snap(value + formula.offset, value, formula.offset);
-      return (shifted * formula.ratio.num) / formula.ratio.den;
-    }
-    case 'scale-shift': {
-      const scaled = (value * formula.ratio.num) / formula.ratio.den;
-      return snap(scaled + formula.offset, scaled, formula.offset);
-    }
+      return add(value, formula.offset);
+    case 'shift-scale':
+      return times(add(value, formula.offset), formula.ratio);
+    case 'scale-shift':
+      return add(times(value, formula.ratio), formula.offset);
   }
 }
 
-/** A sum that cancels out is 0, not the float noise left over (32 °F is 0 °C). */
-function snap(sum: number, a: number, b: number): number {
-  return Math.abs(sum) <= (Math.abs(a) + Math.abs(b)) * 1e-13 ? 0 : sum;
+/** `value × num ⁄ den`, dividing first when multiplying first would overflow. */
+function times(value: number, ratio: Ratio): number {
+  const product = value * ratio.num;
+  return Number.isFinite(product) ? product / ratio.den : (value / ratio.den) * ratio.num;
+}
+
+/**
+ * A sum, where only the rounding noise of a sum that cancels out becomes 0 (32 °F is 0 °C):
+ * a few units in the last place of the larger term, no more. A sum that is not finite stays.
+ */
+function add(a: number, b: number): number {
+  const sum = a + b;
+  if (!Number.isFinite(sum)) return sum;
+  const noise = NOISE_ULPS * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b));
+  return Math.abs(sum) <= noise ? 0 : sum;
 }
 
 /** Converts a value between two units of the same category (spec 2, 6). */

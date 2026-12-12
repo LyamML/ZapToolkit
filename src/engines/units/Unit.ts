@@ -14,8 +14,9 @@ export interface Ratio {
 }
 
 /**
- * A unit of a category: how a value in this unit is written in the base unit of its
- * category, and back. Subclasses say how (spec 6).
+ * A unit of a category and how it relates to the base unit of its category; the subclasses
+ * say how (spec 6). `UnitConverter` turns two of them into the formula it computes with,
+ * the one the page shows.
  */
 export abstract class Unit {
   constructor(
@@ -23,12 +24,6 @@ export abstract class Unit {
     readonly name: UnitText,
     readonly symbol: UnitText,
   ) {}
-
-  /** The value in the base unit of the category. */
-  abstract toBase(value: number): number;
-
-  /** The value in this unit, from the base unit of the category. */
-  abstract fromBase(base: number): number;
 
   /** Why the value cannot be expressed in this unit, or nothing if it can. */
   abstract check(value: number): UnitError | undefined;
@@ -53,14 +48,6 @@ export class LinearUnit extends Unit {
     if (!(factor > 0) || !Number.isFinite(factor)) throw new RangeError(`Bad factor for ${id}`);
   }
 
-  toBase(value: number): number {
-    return value * this.factor;
-  }
-
-  fromBase(base: number): number {
-    return base / this.factor;
-  }
-
   check(value: number): UnitError | undefined {
     return this.positiveOnly && !(value > 0) ? 'not-positive' : undefined;
   }
@@ -81,16 +68,15 @@ export class AffineUnit extends Unit {
     super(id, name, symbol);
   }
 
-  toBase(value: number): number {
-    return ((value + this.offset) * this.scale.num) / this.scale.den;
-  }
-
-  fromBase(base: number): number {
-    return (base * this.scale.den) / this.scale.num - this.offset;
+  /** The absolute zero in this unit: −273.15 °C, −459.67 °F. */
+  get absoluteZero(): number {
+    return this.offset === 0 ? 0 : -this.offset;
   }
 
   check(value: number): UnitError | undefined {
-    return this.toBase(value) < 0 ? 'below-absolute-zero' : undefined;
+    // The scale is positive: below the absolute zero is below `−offset`, with no product
+    // that could overflow.
+    return value + this.offset < 0 ? 'below-absolute-zero' : undefined;
   }
 }
 
@@ -103,14 +89,6 @@ export class ReciprocalUnit extends Unit {
     readonly numerator: number,
   ) {
     super(id, name, symbol);
-  }
-
-  toBase(value: number): number {
-    return this.numerator / value;
-  }
-
-  fromBase(base: number): number {
-    return this.numerator / base;
   }
 
   check(value: number): UnitError | undefined {

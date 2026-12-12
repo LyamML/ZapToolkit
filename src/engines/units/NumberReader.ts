@@ -8,7 +8,7 @@ export interface Notation {
   readonly ambiguous: boolean;
 }
 
-export type ReadError = 'empty' | 'not-a-number' | 'too-large';
+export type ReadError = 'empty' | 'not-a-number' | 'too-large' | 'too-small';
 
 export type ReadResult =
   | { readonly ok: true; readonly value: number; readonly notation: Notation }
@@ -17,8 +17,13 @@ export type ReadResult =
 /** The longest text read (spec 2.3, E2): the field stops there. */
 export const MAX_INPUT_LENGTH = 64;
 
-/** Spaces of every kind and apostrophes group thousands; they are skipped. */
-const SKIPPED = new Set([' ', '\t', '\u00a0', '\u2009', '\u202f', "'", '’']);
+/**
+ * Spaces of every kind and apostrophes: between two digits they group thousands, like a
+ * repeated `,` or `.`; anywhere else they are skipped.
+ */
+const SPACES = new Set([' ', '\t', '\u00a0', '\u2007', '\u2009', '\u202f', "'", '\u2019']);
+/** Stands for a space between two digits once the text is compacted; never typed itself. */
+const SPACE_GROUP = '_';
 const SIGNS = new Set(['+', '-', '\u2212']);
 const TIMES = new Set(['×', 'x', 'X', '*']);
 const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -29,6 +34,11 @@ const NOT_A_NUMBER: ReadResult = { ok: false, error: 'not-a-number' };
 
 function isDigit(char: string | undefined): boolean {
   return char !== undefined && char >= '0' && char <= '9';
+}
+
+/** A character of the digits of a number: a digit, a decimal or a thousands separator. */
+function isBodyChar(char: string): boolean {
+  return isDigit(char) || char === ',' || char === '.' || char === SPACE_GROUP;
 }
 
 function allDigits(text: string): boolean {
@@ -42,21 +52,20 @@ function count(text: string, char: string): number {
   return found;
 }
 
-/** The text without its spaces, and whether a space sat between two digits. */
-function compact(text: string): { readonly text: string; readonly spaced: boolean } {
+/** The text without its spaces; a run of spaces between two digits becomes `SPACE_GROUP`. */
+function compact(text: string): string {
   let kept = '';
-  let spaced = false;
   let pending = false;
   for (const char of text) {
-    if (SKIPPED.has(char)) {
+    if (SPACES.has(char)) {
       pending = pending || isDigit(kept.at(-1));
       continue;
     }
-    if (pending && isDigit(char)) spaced = true;
+    if (pending && isDigit(char)) kept += SPACE_GROUP;
     pending = false;
     kept += char;
   }
-  return { text: kept, spaced };
+  return kept;
 }
 
 /**
@@ -93,11 +102,6 @@ function signedDigits(text: string): string | undefined {
   return (sign === '+' ? '' : sign === '' ? '' : '-') + digits;
 }
 
-/**
- * Reads a number typed in either language (spec 2.3): a single `,` or `.` is the decimal
- * sign, the same sign repeated groups thousands, and when both appear the last one is the
- * decimal sign. Written by hand, in one pass and without regular expressions (no ReDoS).
- */
 /** The digits before and after the decimal sign, thousands separators checked and removed. */
 function splitDigits(body: string):
   | {
@@ -123,26 +127,60 @@ function splitDigits(body: string):
   const cut = decimal === undefined ? body.length : body.indexOf(decimal);
   let whole = body.slice(0, cut);
   const fraction = decimal === undefined ? '' : body.slice(cut + 1);
-  if (group !== undefined) {
-    const groups = whole.split(group);
-    if (groups[0] === '' || groups.slice(1).some((part) => part.length !== 3)) return undefined;
+  const grouped = group !== undefined || whole.includes(SPACE_GROUP);
+  if (grouped) {
+    const groups = splitGroups(whole, group);
+    // Every group after the first has 3 digits, and a first group of 0 groups nothing.
+    const [first = ''] = groups;
+    if (
+      first === '' ||
+      first.startsWith('0') ||
+      groups.slice(1).some((part) => part.length !== 3)
+    ) {
+      return undefined;
+    }
     whole = groups.join('');
   }
   if (!allDigits(whole) || !allDigits(fraction) || whole + fraction === '') return undefined;
-  return { whole, fraction, decimal, grouped: group !== undefined };
+  return { whole, fraction, decimal, grouped };
+}
+
+/** The groups of digits between thousands separators: spaces, and `group` if any. */
+function splitGroups(whole: string, group: ',' | '.' | undefined): string[] {
+  const groups: string[] = [];
+  let current = '';
+  for (const char of whole) {
+    if (char === SPACE_GROUP || char === group) {
+      groups.push(current);
+      current = '';
+    } else current += char;
+  }
+  groups.push(current);
+  return groups;
+}
+
+function hasNonZeroDigit(text: string): boolean {
+  for (const char of text) if (char >= '1' && char <= '9') return true;
+  return false;
 }
 
 export const NumberReader = {
+  /**
+   * Reads a number typed in either language (spec 2.3): a single `,` or `.` is the decimal
+   * sign, the same sign repeated, or a space, groups thousands by 3, and when both `,` and
+   * `.` appear the last one is the decimal sign. Written by hand, in one pass and without
+   * regular expressions (no ReDoS).
+   */
   read(raw: string): ReadResult {
-    if (raw.length > MAX_INPUT_LENGTH) return NOT_A_NUMBER;
-    const { text, spaced } = compact(raw);
+    if (raw.length > MAX_INPUT_LENGTH || raw.includes(SPACE_GROUP)) return NOT_A_NUMBER;
+    const text = compact(raw);
     if (text === '') return { ok: false, error: 'empty' };
 
     let at = 0;
     const negative = text.charAt(0) === '-' || text.charAt(0) === '\u2212';
     if (SIGNS.has(text.charAt(0))) at = 1;
     let body = '';
-    while (at < text.length && (isDigit(text[at]) || text[at] === ',' || text[at] === '.')) {
+    while (at < text.length && isBodyChar(text.charAt(at))) {
       body += text.charAt(at);
       at += 1;
     }
@@ -157,6 +195,7 @@ export const NumberReader = {
       `${negative ? '-' : ''}${whole === '' ? '0' : whole}.${fraction === '' ? '0' : fraction}e${exponent === '' ? '0' : exponent}`,
     );
     if (!Number.isFinite(value)) return { ok: false, error: 'too-large' };
+    if (value === 0 && hasNonZeroDigit(whole + fraction)) return { ok: false, error: 'too-small' };
     const ambiguous =
       decimal !== undefined &&
       !grouped &&
@@ -168,7 +207,7 @@ export const NumberReader = {
     return {
       ok: true,
       value: value === 0 ? 0 : value,
-      notation: { grouped: grouped || spaced, decimal, ambiguous },
+      notation: { grouped, decimal, ambiguous },
     };
   },
 };

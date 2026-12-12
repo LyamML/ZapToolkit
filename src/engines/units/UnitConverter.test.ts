@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { LinearUnit, ReciprocalUnit, type Unit } from './Unit';
+import { LinearUnit, type Unit } from './Unit';
 import { UnitCatalog, type CategoryId } from './UnitCatalog';
-import { UnitConverter, type Conversion } from './UnitConverter';
+import { UnitConverter, type Conversion, type Formula } from './UnitConverter';
 
 function unit(category: CategoryId, id: string): Unit {
   const found = UnitCatalog.unit(category, id);
@@ -17,6 +17,10 @@ function convert(value: number, category: CategoryId, from: string, to: string):
 function valueOf(conversion: Conversion): number {
   if (!conversion.ok) throw new Error(conversion.error);
   return conversion.value;
+}
+
+function hasOffset(formula: Formula): boolean {
+  return 'offset' in formula && formula.offset !== 0;
 }
 
 /** Equal once written with 12 significant digits (spec 4, precision). */
@@ -60,17 +64,15 @@ describe('UnitConverter', () => {
   });
 
   it('gives back the value it started from, for every pair of every category (round trip)', () => {
+    // Spec 4: measured on the exact value (double precision), not on the value shown.
     for (const category of UnitCatalog.categories) {
       const units = UnitCatalog.unitsOf(category.id);
-      // A temperature near the absolute zero loses its last digits to the offset in doubles
-      // (1e-5 K is 273.14999 °C): it is checked from 0.1 up.
-      const values =
-        category.id === 'temperature'
-          ? [1, 0.1, 123456.789, 1e20]
-          : [1, 0.1, 123456.789, 1e-5, 1e20];
       for (const from of units) {
         for (const to of units) {
-          for (const value of values) {
+          for (const value of [1, 0.1, 123456.789, 1e-5, 1e20]) {
+            // 1e-5 K is 273.14999 °C: a double keeps only about nine digits of the 1e-5 once
+            // the offset is added, so a pair with an offset is checked from 0.1 up.
+            if (value === 1e-5 && hasOffset(UnitConverter.formula(from, to))) continue;
             const there = UnitConverter.convert(value, from, to);
             if (!there.ok) throw new Error(`${from.id} → ${to.id}: ${there.error}`);
             same12(valueOf(UnitConverter.convert(there.value, to, from)), value);
@@ -78,6 +80,22 @@ describe('UnitConverter', () => {
         }
       }
     }
+  });
+
+  it('converts huge temperatures without overflowing on the way, and never into a false 0', () => {
+    expect(convert(1e308, 'temperature', 'c', 'f')).toEqual({ ok: false, error: 'too-large' });
+    same12(valueOf(convert(5e307, 'temperature', 'c', 'f')), 9e307);
+    same12(valueOf(convert(1e308, 'temperature', 'r', 'c')), (1e308 / 9) * 5);
+    same12(valueOf(convert(1.5e308, 'temperature', 'f', 'c')), (1.5e308 / 9) * 5);
+    same12(valueOf(convert(1.5e308, 'temperature', 'f', 'k')), (1.5e308 / 9) * 5);
+  });
+
+  it('keeps a true result near the absolute zero, and only drops the rounding noise', () => {
+    const kelvin = valueOf(convert(-273.149999999999, 'temperature', 'c', 'k'));
+    expect(kelvin).toBeGreaterThan(0.9e-12);
+    expect(kelvin).toBeLessThan(1.1e-12);
+    expect(valueOf(convert(491.67, 'temperature', 'r', 'c'))).toBe(0);
+    expect(valueOf(convert(273.15, 'temperature', 'k', 'c'))).toBe(0);
   });
 
   it('refuses a temperature below the absolute zero (E3)', () => {
@@ -155,6 +173,5 @@ describe('UnitConverter', () => {
     const name = { en: 'x', fr: 'x' };
     expect(() => new LinearUnit('x', name, name, 0)).toThrow(RangeError);
     expect(() => new LinearUnit('x', name, name, Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(new ReciprocalUnit('y', name, name, 100).fromBase(4)).toBe(25);
   });
 });

@@ -1,3 +1,5 @@
+import { SIGNIFICANT_DIGITS, toSignificant } from './precision';
+
 /** The languages numbers are written in (D-042). */
 export type NumberLocale = 'en' | 'fr';
 
@@ -6,8 +8,6 @@ export type DisplayedNumber =
   | { readonly kind: 'plain'; readonly text: string }
   | { readonly kind: 'scientific'; readonly mantissa: string; readonly exponent: number };
 
-/** Significant digits shown (spec 2.5). */
-const DIGITS = 12;
 /** From here, or below the small limit, a number is written as a power of ten (spec A7). */
 const LARGE = 1e15;
 const SMALL = 1e-6;
@@ -33,41 +33,47 @@ export class NumberDisplay {
   private readonly bare: Intl.NumberFormat;
 
   constructor(private readonly locale: NumberLocale) {
-    this.shown = new Intl.NumberFormat(TAGS[locale], { maximumSignificantDigits: DIGITS });
+    this.shown = new Intl.NumberFormat(TAGS[locale], {
+      maximumSignificantDigits: SIGNIFICANT_DIGITS,
+    });
     this.bare = new Intl.NumberFormat(TAGS[locale], {
-      maximumSignificantDigits: DIGITS,
+      maximumSignificantDigits: SIGNIFICANT_DIGITS,
       useGrouping: false,
     });
   }
 
   display(value: number): DisplayedNumber {
-    const rounded = Number(value.toPrecision(DIGITS));
+    const rounded = toSignificant(value);
     if (!NumberDisplay.isScientific(rounded)) {
       return { kind: 'plain', text: NumberDisplay.minus(this.shown.format(rounded), MINUS) };
     }
-    const [mantissa = '', exponent = '0'] = rounded.toExponential(DIGITS - 1).split('e');
-    return {
-      kind: 'scientific',
-      mantissa: this.mantissa(mantissa, MINUS),
-      exponent: Number(exponent),
-    };
+    const { mantissa, exponent } = NumberDisplay.powerOfTen(rounded);
+    return { kind: 'scientific', mantissa: this.mantissa(mantissa, MINUS), exponent };
   }
 
   /** The text of a field: `1609,344`, or `6,21371192237 × 10²⁶` (the reader reads it back). */
   field(value: number): string {
     const shown = this.display(value);
     if (shown.kind === 'scientific') return `${shown.mantissa} × 10${superscript(shown.exponent)}`;
-    return NumberDisplay.minus(this.bare.format(Number(value.toPrecision(DIGITS))), MINUS);
+    return NumberDisplay.minus(this.bare.format(toSignificant(value)), MINUS);
   }
 
   /** What « Copier » puts in the clipboard: `1609,344`, `6,21371192237E26`. */
   copy(value: number): string {
-    const rounded = Number(value.toPrecision(DIGITS));
+    const rounded = toSignificant(value);
     if (!NumberDisplay.isScientific(rounded)) {
       return NumberDisplay.minus(this.bare.format(rounded), '-');
     }
-    const [mantissa = '', exponent = '0'] = rounded.toExponential(DIGITS - 1).split('e');
-    return `${this.mantissa(mantissa, '-')}E${String(Number(exponent))}`;
+    const { mantissa, exponent } = NumberDisplay.powerOfTen(rounded);
+    return `${this.mantissa(mantissa, '-')}E${String(exponent)}`;
+  }
+
+  /** `6.21371192237e+26` → mantissa `6.21371192237000`, exponent 26. */
+  private static powerOfTen(rounded: number): { mantissa: string; exponent: number } {
+    const [mantissa = '', exponent = '0'] = rounded
+      .toExponential(SIGNIFICANT_DIGITS - 1)
+      .split('e');
+    return { mantissa, exponent: Number(exponent) };
   }
 
   private static isScientific(value: number): boolean {

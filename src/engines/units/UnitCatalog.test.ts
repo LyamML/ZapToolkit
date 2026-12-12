@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { UnitCatalog, type CategoryId } from './UnitCatalog';
+import { UnitConverter } from './UnitConverter';
 
 /** One unit's worth in the base unit of its category, as published (spec 7). */
 const REFERENCE: readonly (readonly [CategoryId, string, number])[] = [
@@ -128,6 +129,31 @@ const TEMPERATURES: readonly (readonly [string, number])[] = [
   ['r', 0.555555555555556],
 ];
 
+/** The base unit of each category: its values are given in it. */
+const BASE: Readonly<Record<CategoryId, string>> = {
+  length: 'm',
+  area: 'm2',
+  volume: 'l',
+  mass: 'kg',
+  temperature: 'k',
+  speed: 'ms',
+  time: 's',
+  data: 'byte',
+  pressure: 'pa',
+  energy: 'j',
+  angle: 'rad',
+  fuel: 'kml',
+};
+
+/** One of a unit, converted the way the page does it, into the base unit of its category. */
+function inBase(category: CategoryId, id: string): number {
+  const unit = UnitCatalog.unit(category, id);
+  const base = UnitCatalog.unit(category, BASE[category]);
+  if (unit === undefined || base === undefined) return Number.NaN;
+  const conversion = UnitConverter.convert(1, unit, base);
+  return conversion.ok ? conversion.value : Number.NaN;
+}
+
 function close(actual: number, expected: number): void {
   expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(1e-12);
 }
@@ -138,14 +164,14 @@ describe('UnitCatalog', () => {
     (category, id, base) => {
       const unit = UnitCatalog.unit(category, id);
       expect(unit).toBeDefined();
-      close(unit?.toBase(1) ?? Number.NaN, base);
+      close(inBase(category, id), base);
     },
   );
 
   it.each(TEMPERATURES)(
     'temperature: 1 %s is worth its published value in kelvin',
     (id, kelvin) => {
-      close(UnitCatalog.unit('temperature', id)?.toBase(1) ?? Number.NaN, kelvin);
+      close(inBase('temperature', id), kelvin);
     },
   );
 
@@ -184,6 +210,30 @@ describe('UnitCatalog', () => {
     expect(kilobyte?.symbol).toEqual({ en: 'kB', fr: 'Ko' });
     expect(UnitCatalog.unit('data', 'kib')?.symbol).toEqual({ en: 'KiB', fr: 'Kio' });
     expect(String(kilobyte)).toBe('kB');
+  });
+
+  it('writes its English names the American way, as the rest of the site does', () => {
+    const names = UnitCatalog.categories.flatMap((category) =>
+      UnitCatalog.unitsOf(category.id).map((unit) => unit.name.en),
+    );
+    expect(names.filter((name) => /metre|litre/i.test(name))).toEqual([]);
+    expect(UnitCatalog.unit('length', 'm')?.name.en).toBe('Meter');
+    expect(UnitCatalog.unit('volume', 'l')?.name.en).toBe('Liter');
+  });
+
+  it('names the units whose name could mislead precisely', () => {
+    expect(UnitCatalog.unit('energy', 'cal')?.name).toEqual({
+      en: 'Calorie (thermochemical)',
+      fr: 'Calorie (thermochimique)',
+    });
+    expect(UnitCatalog.unit('pressure', 'psi')?.name).toEqual({
+      en: 'Pound-force per square inch',
+      fr: 'Livre-force par pouce carré',
+    });
+    expect(UnitCatalog.unit('length', 'pt')?.name).toEqual({
+      en: 'PostScript point (1/72 in)',
+      fr: 'Point PostScript (1/72 in)',
+    });
   });
 
   it('knows its categories, and nothing else', () => {
