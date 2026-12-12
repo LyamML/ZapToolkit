@@ -158,6 +158,19 @@ input[type='file']:focus-visible + .button,
   color: var(--zap-muted);
 }
 
+/* A tool that threw while drawing: its place, the rest of the page kept. */
+.tool-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2rem clamp(1rem, 4vw, 3rem);
+}
+
+.tool-error p {
+  margin: 0;
+}
+
 /* Tool page: the compact dark band on top of every tool (D-045, D-046), on one line:
    icon, name, what the tool does, favourite. The breadcrumb is in the top bar. */
 .tool-band {
