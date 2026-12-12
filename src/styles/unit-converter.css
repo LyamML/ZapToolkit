@@ -21,7 +21,71 @@
   display: none;
 }
 
-/* Category bar: twelve tiles on one line; narrower than its tiles, it scrolls sideways. */
+/*
+ * Category bar: twelve tiles on one line; narrower than its tiles, it scrolls sideways, fades
+ * on the side where tiles hide and shows a round button there (mock-up #s6).
+ */
+.unit-bar-frame {
+  position: relative;
+}
+
+.unit-bar.is-more-after {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent);
+}
+
+.unit-bar.is-more-before {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 72px), transparent);
+}
+
+.unit-bar.is-more-before.is-more-after {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 72px,
+    #000 calc(100% - 72px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 72px,
+    #000 calc(100% - 72px),
+    transparent
+  );
+}
+
+.unit-bar-more {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 50%;
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-lift);
+  color: var(--zap-ink);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.unit-bar-more.is-before {
+  left: 6px;
+}
+
+.unit-bar-more.is-after {
+  right: 6px;
+}
+
+.unit-bar-more:hover {
+  background: var(--zap-bg);
+}
+
 .unit-bar {
   display: flex;
   gap: 2px;
@@ -291,7 +355,7 @@
   background: var(--zap-bg);
 }
 
-.unit-row[aria-current='true'] {
+.unit-row.is-current {
   background: var(--zap-tint);
   box-shadow: inset 4px 0 0 var(--zap-ink);
 }
@@ -363,15 +427,33 @@
   color: var(--zap-ink);
 }
 
+/* « Copié » in the button for 2 s (spec 2.1, point 6): the button widens to hold it. */
+.unit-field .icon-button:has(.unit-copied),
+.unit-row .icon-button:has(.unit-copied) {
+  gap: 4px;
+  width: auto;
+  padding: 0 10px;
+}
+
+.unit-field.has-copy:has(.unit-copied) .unit-input {
+  padding-right: 112px;
+}
+
+.unit-copied {
+  font: 600 13px/1 var(--zap-font-body);
+}
+
 .unit-row .icon-button:disabled {
   color: var(--zap-muted);
   cursor: default;
   opacity: 0.5;
 }
 
-/* Menu of the categories (phone): a button, a grid of the twelve under it. */
+/* Menu of the categories (phone): a button, a grid of the twelve under it. Bounded, so
+   that it keeps the proportions of a phone in a window just under 900 px. */
 .unit-menu {
   position: relative;
+  max-width: 480px;
 }
 
 .unit-menu-button {

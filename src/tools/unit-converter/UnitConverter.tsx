@@ -25,8 +25,11 @@ import {
 } from './converterModel';
 import { UNIT_CONVERTER_ID } from './definition';
 import { texts, type UnitTexts } from './texts';
+import { CopyLabel } from './CopyLabel';
+import { inline, spoken } from './inlineNumber';
 import { UnitList } from './UnitList';
-import { inline } from './inlineNumber';
+import { inSentence } from './unitName';
+import { useComputerLayout } from './useComputerLayout';
 
 /** How long « Copié » stays (spec 2.1, point 6). */
 const COPIED_MS = 2_000;
@@ -99,7 +102,17 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
     [],
   );
 
+  const computer = useComputerLayout();
   const view = viewOf(state, display);
+
+  /** Every change of the page; a failed copy is no longer news once something changed. */
+  function update(change: (now: ConverterState) => ConverterState): void {
+    if (copyFailed) {
+      setCopyFailed(false);
+      setStatus('');
+    }
+    setState(change);
+  }
   const category = UnitCatalog.category(state.category);
   const symbolOf = (unit: Unit): string => unit.symbol[locale];
   const nameOf = (unit: Unit): string => unit.name[locale];
@@ -153,7 +166,7 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
           <select
             value={unit.id}
             onChange={(event) => {
-              setState((now) => chooseUnit(now, which, event.target.value));
+              update((now) => chooseUnit(now, which, event.target.value));
             }}
           >
             {category.groups.map((group, index) => {
@@ -185,26 +198,30 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
             maxLength={MAX_INPUT_LENGTH}
             placeholder="—"
             value={text}
-            aria-label={t.fieldName(sideName, nameOf(unit))}
+            aria-label={t.fieldName(inSentence(nameOf(unit)))}
             aria-invalid={error === undefined ? undefined : true}
             aria-describedby={error === undefined && reading === undefined ? undefined : hintId}
             onChange={(event) => {
               const next = event.target.value;
-              setState((now) => typed(now, which, next));
+              update((now) => typed(now, which, next));
             }}
           />
           {which === 'to' ? (
             <button
               type="button"
               className="icon-button"
-              aria-label={value === undefined ? t.copy : t.copyValue(display.copy(value))}
+              aria-label={
+                value === undefined
+                  ? t.copy
+                  : t.copyValue(spoken(display.display(value), symbolOf(unit), t))
+              }
               title={t.copy}
               disabled={value === undefined}
               onClick={() => {
                 if (value !== undefined) copy('to', value);
               }}
             >
-              <Icon name={copied === 'to' ? 'check' : 'copy'} size={18} />
+              <CopyLabel copied={copied === 'to'} t={t} />
             </button>
           ) : null}
         </div>
@@ -246,14 +263,15 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
           buttonLabel={t.categoryChosen(category.name[locale])}
           panelId={panelId}
           onSelect={(next) => {
-            setState(stateFor(next));
+            update(() => stateFor(next));
           }}
         />
+        {/* A tab panel only where the tabs show: on a phone the menu stands alone. */}
         <div
           className="unit-panel"
-          role="tabpanel"
+          role={computer ? 'tabpanel' : undefined}
           id={panelId}
-          aria-labelledby={categoryTabId(state.category)}
+          aria-labelledby={computer ? categoryTabId(state.category) : undefined}
         >
           <div className="unit-card">
             {side('from')}
@@ -263,7 +281,7 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
               aria-label={t.swap(toSymbol, fromSymbol)}
               title={t.swap(toSymbol, fromSymbol)}
               onClick={() => {
-                setState((now) => swap(now, display));
+                update((now) => swap(now, display));
               }}
             >
               <Icon name="swap" size={20} />
@@ -289,7 +307,7 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
             copied={copied}
             t={t}
             onPick={(unit) => {
-              setState((now) => chooseUnit(now, 'to', unit));
+              update((now) => chooseUnit(now, 'to', unit));
             }}
             onCopy={copy}
           />
@@ -302,7 +320,7 @@ export function UnitConverter({ initial }: UnitConverterProps): React.JSX.Elemen
               type="button"
               className="btn btn-small"
               onClick={() => {
-                setState(stateFor('temperature', { from: 'f', to: 'c', value: 72 }));
+                update(() => stateFor('temperature', { from: 'f', to: 'c', value: 72 }));
               }}
             >
               {t.help.example}

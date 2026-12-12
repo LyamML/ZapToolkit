@@ -20,8 +20,20 @@ function renderAt(path: string, locale: Locale = 'fr') {
   );
 }
 
-const fromField = (): HTMLInputElement => screen.getByRole('textbox', { name: /^De/ });
-const toField = (): HTMLInputElement => screen.getByRole('textbox', { name: /^Vers/ });
+/** « De » comes first, « Vers » second; each is named after its unit (« Valeur en mile »). */
+const field = (index: number): HTMLInputElement => {
+  const found = screen.getAllByRole<HTMLInputElement>('textbox')[index];
+  if (found === undefined) throw new Error('No field');
+  return found;
+};
+const fromField = (): HTMLInputElement => field(0);
+/** The Copy button of « Vers »: the first of its name, before the line of the list. */
+const fieldCopy = (): HTMLElement => {
+  const [button] = screen.getAllByRole('button', { name: 'Copier 1,609344\u00a0km' });
+  if (button === undefined) throw new Error('No Copy button');
+  return button;
+};
+const toField = (): HTMLInputElement => field(1);
 
 describe('UnitConverter', () => {
   it('opens on 1 mi in km, with its formula and every unit (nominal)', async () => {
@@ -49,7 +61,7 @@ describe('UnitConverter', () => {
   it('shows the value read when the number has a thousands separator (2.3)', async () => {
     const user = userEvent.setup();
     renderAt('/math/units');
-    await user.clear(await screen.findByRole('textbox', { name: /^De/ }));
+    await user.clear(await screen.findByRole('textbox', { name: 'Valeur en mile' }));
     await user.type(fromField(), '1.234,5');
     expect(screen.getByText(/^Lu/).textContent).toBe('Lu\u00a0: 1\u202f234,5');
   });
@@ -88,26 +100,36 @@ describe('UnitConverter', () => {
     const user = userEvent.setup();
     renderAt('/math/units');
     const list = await screen.findByRole('region', { name: '1 mi dans toutes les unités' });
-    await user.click(within(list).getByRole('button', { name: /^Pied/ }));
+    const kilometer = within(list).getByRole('button', {
+      name: 'Convertir en kilomètre\u00a0: 1,609344\u00a0km',
+    });
+    expect(kilometer).toHaveAttribute('aria-current', 'true');
+    await user.click(within(list).getByRole('button', { name: /^Convertir en pied\u00a0: 5/ }));
     expect(screen.getByRole('combobox', { name: 'Unité d’arrivée' })).toHaveValue('ft');
     expect(toField()).toHaveValue('5280');
+    expect(toField()).toHaveAccessibleName('Valeur en pied');
+    expect(kilometer).not.toHaveAttribute('aria-current');
   });
 
   it('copies a value without grouping, and says so for 2 seconds (2.5, A6)', async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     renderAt('/math/units');
-    await user.click(await screen.findByRole('button', { name: 'Copier 160934,4 cm' }));
+    const row = await screen.findByRole('button', { name: 'Copier 160\u202f934,4\u00a0cm' });
+    await user.click(row);
     expect(writeText).toHaveBeenCalledWith('160934,4');
     expect(screen.getByRole('status')).toHaveTextContent('Copié');
-    await user.click(screen.getByRole('button', { name: 'Copier 1,609344' }));
+    expect(row).toHaveTextContent('Copié');
+    await user.click(fieldCopy());
     expect(writeText).toHaveBeenLastCalledWith('1,609344');
+    expect(row).not.toHaveTextContent('Copié');
   });
 
   it('clears « Copié » after 2 seconds', async () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     renderAt('/math/units');
-    const button = await screen.findByRole('button', { name: 'Copier 1,609344' });
+    await screen.findAllByRole('button', { name: 'Copier 1,609344\u00a0km' });
+    const button = fieldCopy();
     vi.useFakeTimers();
     try {
       await act(async () => {
@@ -128,17 +150,22 @@ describe('UnitConverter', () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
     renderAt('/math/units');
-    await user.click(await screen.findByRole('button', { name: 'Copier 1,609344' }));
+    await screen.findAllByRole('button', { name: 'Copier 1,609344\u00a0km' });
+    await user.click(fieldCopy());
     const messages = await screen.findAllByText(
       'Copie impossible. Sélectionne le nombre et copie-le à la main.',
     );
     expect(messages[0]).toBeVisible();
+    await user.type(fromField(), '2');
+    expect(
+      screen.queryAllByText('Copie impossible. Sélectionne le nombre et copie-le à la main.'),
+    ).toEqual([]);
   });
 
   it('marks a text that is not a number (E1)', async () => {
     const user = userEvent.setup();
     renderAt('/math/units');
-    await user.clear(await screen.findByRole('textbox', { name: /^De/ }));
+    await user.clear(await screen.findByRole('textbox', { name: 'Valeur en mile' }));
     await user.type(fromField(), 'abc');
     expect(fromField()).toHaveAttribute('aria-invalid', 'true');
     expect(fromField()).toHaveAccessibleDescription('Ce n’est pas un nombre.');
@@ -165,13 +192,52 @@ describe('UnitConverter', () => {
       'm',
     );
     await user.selectOptions(screen.getByRole('combobox', { name: 'Unit to convert to' }), 'mi');
-    const from = screen.getByRole('textbox', { name: /^From/ });
+    const from = screen.getByRole('textbox', { name: 'Value in meter' });
     await user.clear(from);
     await user.type(from, '1e30');
-    expect(screen.getByRole('textbox', { name: /^To/ })).toHaveValue('6.21371192237 × 10²⁶');
+    expect(screen.getByRole('textbox', { name: 'Value in mile' })).toHaveValue(
+      '6.21371192237 × 10²⁶',
+    );
     expect(
       screen.getAllByText('6.21371192237 times ten to the power of 26')[0],
     ).toBeInTheDocument();
+  });
+
+  it('says « too large » on « Vers », not on the number typed (E4)', async () => {
+    const user = userEvent.setup();
+    renderAt('/math/units');
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: 'Unité de départ' }),
+      'km',
+    );
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unité d’arrivée' }), 'nm');
+    await user.clear(fromField());
+    await user.type(fromField(), '1e300');
+    expect(fromField()).not.toHaveAttribute('aria-invalid');
+    expect(fromField()).toHaveValue('1e300');
+    expect(toField()).toHaveAttribute('aria-invalid', 'true');
+    expect(toField()).toHaveAccessibleDescription('Trop grand pour être converti.');
+    const list = screen.getByRole('region', { name: /dans toutes les unités$/ });
+    const row = within(list).getByRole('button', { name: /^Convertir en nanomètre/ });
+    expect(row).toHaveTextContent(/converti\.$/);
+  });
+
+  it('has a tab panel only where the tabs show (computer, not phone)', async () => {
+    const matchMedia = vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      renderAt('/math/units');
+      await screen.findByRole('heading', { name: 'Convertisseur d’unités' });
+      expect(screen.queryByRole('tabpanel')).toBeNull();
+      expect(matchMedia).toHaveBeenCalledWith('(min-width: 900px)');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('loads the temperature example from the help', async () => {

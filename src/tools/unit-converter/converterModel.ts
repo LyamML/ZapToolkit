@@ -39,7 +39,10 @@ export interface ConverterView {
   /** The values behind the fields, when there is one. */
   readonly fromValue: number | undefined;
   readonly toValue: number | undefined;
-  /** What went wrong with the field typed last, if anything. */
+  /**
+   * What went wrong, on the field it concerns: the field typed, or the other one when the
+   * result is too large or too small to write there (E4, E5).
+   */
   readonly error:
     { readonly side: Side; readonly kind: FieldError; readonly value?: number } | undefined;
   /** How the typed number was written, to show it back when there is a doubt. */
@@ -73,16 +76,31 @@ export function chooseUnit(state: ConverterState, side: Side, id: string): Conve
   return side === 'from' ? { ...state, from: id } : { ...state, to: id };
 }
 
-/** ⇄: the units swap, the number of « De » stays (spec A3). */
+/**
+ * ⇄: the units swap, the number of « De » stays (spec A3). When « De » has no number because
+ * « Vers » cannot be read, the text of « Vers » moves with its unit rather than being lost.
+ */
 export function swap(state: ConverterState, display: NumberDisplay): ConverterState {
   const view = viewOf(state, display);
+  const keepTyped = state.edited === 'to' && view.fromValue === undefined;
   return {
     ...state,
     from: state.to,
     to: state.from,
     edited: 'from',
-    text: view.fromText,
+    text: keepTyped ? state.text : view.fromText,
   };
+}
+
+/** A sign alone (`-`), the start of a number being typed: no error yet. */
+function isSignAlone(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed === '-' || trimmed === '+' || trimmed === '\u2212';
+}
+
+/** A result too large or too small to write: shown on the field it goes to (E4, E5). */
+function isSizeError(error: FieldError): error is 'too-large' | 'too-small' {
+  return error === 'too-large' || error === 'too-small';
 }
 
 /** Everything the page shows, worked out from the state (spec 2). */
@@ -91,7 +109,7 @@ export function viewOf(state: ConverterState, display: NumberDisplay): Converter
   const toUnit = unitOf(state, state.to);
   const typedUnit = state.edited === 'from' ? fromUnit : toUnit;
   const otherUnit = state.edited === 'from' ? toUnit : fromUnit;
-  const read = NumberReader.read(state.text);
+  const read = NumberReader.read(isSignAlone(state.text) ? '' : state.text);
 
   let error: ConverterView['error'];
   let typedValue: number | undefined;
@@ -99,7 +117,9 @@ export function viewOf(state: ConverterState, display: NumberDisplay): Converter
   if (read.ok) {
     typedValue = read.value;
     const conversion = UnitConverter.convert(read.value, typedUnit, otherUnit);
+    const other: Side = state.edited === 'from' ? 'to' : 'from';
     if (conversion.ok) otherValue = conversion.value;
+    else if (isSizeError(conversion.error)) error = { side: other, kind: conversion.error };
     else error = { side: state.edited, kind: conversion.error, value: read.value };
   } else if (read.error !== 'empty') {
     error = { side: state.edited, kind: read.error };
@@ -108,7 +128,7 @@ export function viewOf(state: ConverterState, display: NumberDisplay): Converter
   const usable = error === undefined && typedValue !== undefined;
   // A result too large or too small for « Vers » leaves « De » usable: the list still shows
   // the units it fits in (E4, E5).
-  const sizeOnly = error?.kind === 'too-large' || error?.kind === 'too-small';
+  const sizeOnly = error !== undefined && error.side !== state.edited;
   const fromValue =
     state.edited === 'from'
       ? usable || sizeOnly

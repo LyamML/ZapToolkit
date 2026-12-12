@@ -1,10 +1,12 @@
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { NumberDisplay } from '../../engines/units/NumberDisplay';
 import type { UnitCategory } from '../../engines/units/UnitCatalog';
-import { Icon } from '../../ui/icons';
 import type { ConverterView, RowValue } from './converterModel';
-import type { UnitTexts } from './texts';
+import { CopyLabel } from './CopyLabel';
+import { spoken } from './inlineNumber';
 import { NumberText } from './numberText';
+import type { UnitTexts } from './texts';
+import { inSentence } from './unitName';
 
 interface UnitListProps {
   readonly title: string;
@@ -66,15 +68,19 @@ export function UnitList({
                 const current = unit.id === view.toUnit.id;
                 const symbol = unit.symbol[locale];
                 const copyKey = `row-${unit.id}`;
+                const amount =
+                  value?.kind === 'value'
+                    ? spoken(display.display(value.value), symbol, t)
+                    : value?.kind === 'error'
+                      ? t.errors[value.error]
+                      : undefined;
                 return (
-                  <li
-                    key={unit.id}
-                    className="unit-row"
-                    aria-current={current ? 'true' : undefined}
-                  >
+                  <li key={unit.id} className={`unit-row${current ? ' is-current' : ''}`}>
                     <button
                       type="button"
                       className="unit-row-pick"
+                      aria-current={current ? 'true' : undefined}
+                      aria-label={t.pick(inSentence(unit.name[locale]), amount)}
                       onClick={() => {
                         onPick(unit.id);
                       }}
@@ -82,7 +88,10 @@ export function UnitList({
                       <span className="unit-row-name">{unit.name[locale]}</span>
                       <span className="unit-row-amount">
                         {valueText(value)}
-                        <span className="unit-row-symbol">{symbol}</span>
+                        {/* A message stands alone: no symbol after « Trop grand… ». */}
+                        {value?.kind === 'error' ? null : (
+                          <span className="unit-row-symbol">{symbol}</span>
+                        )}
                       </span>
                     </button>
                     <button
@@ -91,7 +100,7 @@ export function UnitList({
                       title={t.copy}
                       aria-label={
                         value?.kind === 'value'
-                          ? t.copyValue(`${display.copy(value.value)} ${symbol}`)
+                          ? t.copyValue(spoken(display.display(value.value), symbol, t))
                           : t.copy
                       }
                       disabled={value?.kind !== 'value'}
@@ -99,7 +108,7 @@ export function UnitList({
                         if (value?.kind === 'value') onCopy(copyKey, value.value);
                       }}
                     >
-                      <Icon name={copied === copyKey ? 'check' : 'copy'} size={18} />
+                      <CopyLabel copied={copied === copyKey} t={t} />
                     </button>
                   </li>
                 );

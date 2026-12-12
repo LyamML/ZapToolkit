@@ -68,7 +68,9 @@ describe('converterModel', () => {
       text: '1e300',
     } as const;
     const view = viewOf(state, fr);
-    expect(view.error).toMatchObject({ kind: 'too-large' });
+    // On the field the result goes to; the text typed stays as it is (E4).
+    expect(view.error).toMatchObject({ side: 'to', kind: 'too-large' });
+    expect(view.fromText).toBe('1e300');
     expect(view.rows.find((row) => row.unit.id === 'nm')?.value).toEqual({
       kind: 'error',
       error: 'too-large',
@@ -89,6 +91,32 @@ describe('converterModel', () => {
       kind: 'error',
       error: 'too-small',
     });
+  });
+
+  it('puts a result too small for « De » on « De » when « Vers » is typed (E5)', () => {
+    const state = {
+      category: 'length',
+      from: 'km',
+      to: 'nm',
+      edited: 'to',
+      text: '1e-320',
+    } as const;
+    const view = viewOf(state, fr);
+    expect(view.error).toMatchObject({ side: 'from', kind: 'too-small' });
+    expect(view.toText).toBe('1e-320');
+  });
+
+  it('shows no error for a sign alone, while the number is being typed', () => {
+    for (const text of ['-', '\u2212', '+', ' - ']) {
+      const view = viewOf(typed(stateFor('length'), 'from', text), fr);
+      expect(view.error).toBeUndefined();
+      expect(view.toText).toBe('');
+    }
+  });
+
+  it('keeps a text that is not a number, typed in « Vers », through ⇄ (A3)', () => {
+    const state = swap(typed(stateFor('length'), 'to', 'abc'), fr);
+    expect(state).toMatchObject({ from: 'km', to: 'mi', edited: 'from', text: 'abc' });
   });
 
   it('refuses a fuel economy that is not above 0 (E6)', () => {
@@ -122,6 +150,13 @@ describe('converterModel', () => {
         edited: 'from',
         text: value,
       });
+    }
+  });
+
+  it('names every category page « … converter » in English, like the other tools', () => {
+    for (const alias of UNIT_ALIASES.slice(1)) {
+      expect(alias.title.en).toMatch(/ converter$/);
+      expect(alias.title.fr).toMatch(/^Convertir /);
     }
   });
 

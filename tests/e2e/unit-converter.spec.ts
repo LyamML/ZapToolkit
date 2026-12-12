@@ -42,8 +42,9 @@ type Browser = typeof globalThis & {
   readonly navigator: { readonly clipboard: { readText(): Promise<string> } };
 };
 
-const fromField = (page: Page) => page.getByRole('textbox', { name: /^From/ });
-const toField = (page: Page) => page.getByRole('textbox', { name: /^To/ });
+/** « From » comes first, « To » second; each is named after its unit (« Value in mile »). */
+const fromField = (page: Page) => page.getByRole('textbox', { name: /^Value in / }).first();
+const toField = (page: Page) => page.getByRole('textbox', { name: /^Value in / }).nth(1);
 
 test('converts as you type, without a request or a change of address (nominal, STRIDE)', async ({
   page,
@@ -124,6 +125,53 @@ test('puts the twelve categories on one line on a computer, at 1280 and 1180 px 
   }
 });
 
+test('between 900 and 1 100 px, the bar fades where it scrolls and the name stays whole', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Computer layout');
+  for (const width of [960, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/math/units');
+    await expect(page.getByRole('tab', { name: 'Length' })).toBeVisible();
+    const bar = page.getByRole('tablist', { name: 'Category' });
+    const overflow = await bar.evaluate(
+      (element: Scroller) => element.scrollWidth - element.clientWidth,
+    );
+    if (overflow > 1) {
+      await expect(bar).toHaveClass(/is-more-after/);
+      const next = page.getByRole('button', { name: 'Next categories' });
+      await next.click();
+      await expect(bar).toHaveClass(/is-more-before/);
+      await expect(page.getByRole('button', { name: 'Previous categories' })).toBeVisible();
+    } else {
+      await expect(bar).not.toHaveClass(/is-more-after/);
+    }
+    const title = page.getByRole('heading', { level: 1, name: 'Unit converter' });
+    const cut = await title.evaluate(
+      (element: Scroller) => element.scrollWidth - element.clientWidth,
+    );
+    expect(cut).toBeLessThanOrEqual(1);
+  }
+});
+
+test('in French at 960 px, the name of the tool is whole in its band (D-057 § 4)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Computer layout');
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.goto('/math/units');
+  await page.getByRole('combobox', { name: /language|langue/i }).selectOption('fr');
+  const title = page.getByRole('heading', { level: 1, name: 'Convertisseur d’unités' });
+  await expect(title).toBeVisible();
+  const cut = await title.evaluate(
+    (element: Scroller) => element.scrollWidth - element.clientWidth,
+  );
+  expect(cut).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('button', { name: 'Ajouter aux favoris' })).toBeVisible();
+});
+
 test('on a phone, the categories are a menu above the bottom bar (D-069 § 1, mobile)', async ({
   page,
   isMobile,
@@ -191,8 +239,10 @@ test('copies a value of the list without grouping (A6)', async ({ page, context,
   test.skip(browserName !== 'chromium', 'Clipboard permission');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/math/units');
-  await page.getByRole('button', { name: 'Copy 160934.4 cm' }).click();
+  const copy = page.getByRole('button', { name: /^Copy 160,934\.4\scm$/ });
+  await copy.click();
   await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
+  await expect(copy).toHaveText('Copied');
   const copied = await page.evaluate(() => (globalThis as Browser).navigator.clipboard.readText());
   expect(copied).toBe('160934.4');
 });
