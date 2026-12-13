@@ -133,6 +133,8 @@ export interface OpenProgress {
  */
 export class CsvWorkshop {
   private open: OpenTable | undefined;
+  /** The table the last opening replaced, until the page says it is not wanted back. */
+  private previous: OpenTable | undefined;
 
   constructor(
     private readonly limits: CsvWorkshopLimits = CSV_WORKSHOP_LIMITS,
@@ -140,7 +142,8 @@ export class CsvWorkshop {
   ) {}
 
   /**
-   * Reads a file or a text into the table, which replaces any other.
+   * Reads a file or a text into the table, which replaces the other only once it is read: a
+   * refused file keeps the table open (E1 to E4), and `restorePrevious` brings it back.
    * @throws CsvWorkshopError `too-large`, `not-text`, `empty`, `too-many-cells`,
    *   `too-many-columns`, `line-too-long`.
    */
@@ -149,7 +152,6 @@ export class CsvWorkshop {
     settings: ReadSettings = DEFAULT_READ_SETTINGS,
     onProgress: (progress: OpenProgress) => void = () => undefined,
   ): TableSummary {
-    this.open = undefined;
     const decoded = this.decode(source, settings);
     const text = decoded.text;
     if (text.trim() === '') throw new CsvWorkshopError('empty');
@@ -200,6 +202,7 @@ export class CsvWorkshop {
       duplicates: duplicates.repeats,
       emptyCells: profiles.reduce((sum, profile) => sum + profile.empty, 0),
     };
+    this.previous = this.open;
     this.open = {
       source,
       text,
@@ -217,14 +220,25 @@ export class CsvWorkshop {
 
   /** Reads the same source again with other settings (A2, A3); a refusal keeps the table. */
   reread(settings: ReadSettings, onProgress?: (progress: OpenProgress) => void): TableSummary {
-    const previous = this.current();
-    try {
-      return this.openTable(previous.source, settings, onProgress);
-    } catch (error) {
-      // Refused with these settings (E3, E5): the table read before stays open.
-      this.open = previous;
-      throw error;
-    }
+    const summary = this.openTable(this.current().source, settings, onProgress);
+    this.previous = undefined;
+    return summary;
+  }
+
+  /**
+   * « Annuler » an opening: the table it replaced comes back, with its view. Once only.
+   * @returns whether there was one.
+   */
+  restorePrevious(): boolean {
+    if (this.previous === undefined) return false;
+    this.open = this.previous;
+    this.previous = undefined;
+    return true;
+  }
+
+  /** The page shows the new table: the one before is no longer kept in memory. */
+  forgetPrevious(): void {
+    this.previous = undefined;
   }
 
   /**
@@ -340,6 +354,7 @@ export class CsvWorkshop {
 
   close(): void {
     this.open = undefined;
+    this.previous = undefined;
   }
 
   private current(): OpenTable {

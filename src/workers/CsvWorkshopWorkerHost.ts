@@ -27,6 +27,8 @@ export class CsvWorkshopWorkerHost {
     progress: (progress: OpenProgress) => void,
   ): CsvResults[CsvRequest['type']] {
     const { workshop } = this;
+    // Any request but an opening or its « Annuler » means the page shows the new table.
+    if (request.type !== 'open' && request.type !== 'restore') workshop.forgetPrevious();
     switch (request.type) {
       case 'open':
         return workshop.openTable(request.source, request.settings, progress);
@@ -46,6 +48,8 @@ export class CsvWorkshopWorkerHost {
         return workshop.save(request.request);
       case 'save-file':
         return workshop.saveFile(request.request);
+      case 'restore':
+        return workshop.restorePrevious();
       case 'close':
         workshop.close();
         return null;

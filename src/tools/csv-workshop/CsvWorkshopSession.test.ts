@@ -81,6 +81,46 @@ describe('CsvWorkshopSession, opening', () => {
     expect(session.getState().phase).toBe('open');
   });
 
+  it('keeps the open table when another file is refused, and says why (E1, E4)', async () => {
+    const { session } = await opened();
+    await session.setSearch('lyon');
+    await session.openFiles([new File([new Uint8Array([0x61, 0, 0x62, 0])], 'photo.csv')]);
+    expect(session.getState()).toMatchObject({
+      phase: 'open',
+      summary: { name: EXAMPLE_NAME, rows: 32 },
+      query: { search: 'lyon' },
+      notice: { name: 'photo.csv', failure: { code: 'not-text' } },
+    });
+    expect(session.getState().window?.rows.length).toBeGreaterThan(0);
+    const big = new File(['x'], 'big.csv');
+    Object.defineProperty(big, 'size', { value: CSV_WORKSHOP_LIMITS.maxBytes + 1 });
+    await session.openFiles([big]);
+    expect(session.getState()).toMatchObject({
+      phase: 'open',
+      notice: { name: 'big.csv', failure: { code: 'too-large' } },
+    });
+  });
+
+  it('brings the open table back when the next opening is cancelled', async () => {
+    const { session, worker } = await opened();
+    await session.setSearch('lyon');
+    const count = session.getState().count;
+    const opening = session.openText(`a\n${'1\n'.repeat(70_000)}`, 'big.csv');
+    session.cancelOpening();
+    await opening;
+    expect(worker.disposed).toBe(0);
+    expect(worker.requests.map((request) => request.type)).toContain('restore');
+    expect(session.getState()).toMatchObject({
+      phase: 'open',
+      summary: { name: EXAMPLE_NAME },
+      query: { search: 'lyon' },
+      count,
+      notice: undefined,
+    });
+    await session.setSearch('');
+    expect(session.getState().count).toBe(32);
+  });
+
   it('goes back to the drop zone when the worker is lost (E7)', async () => {
     const { session } = await opened();
     const lost: CsvRequester = {

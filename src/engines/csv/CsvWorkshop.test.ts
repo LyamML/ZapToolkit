@@ -162,6 +162,25 @@ describe('CsvWorkshop, opening', () => {
     );
   });
 
+  it('keeps the table open when another file is refused', () => {
+    const workshop = opened('a\n1\n2\n');
+    expect(failure(() => workshop.openTable({ kind: 'text', text: '  ' }))).toBe('empty');
+    expect(workshop.window(0, 10).rows).toHaveLength(2);
+  });
+
+  it('goes back to the table before the last opening, once, when asked', () => {
+    const workshop = opened('a\n1\n2\n');
+    workshop.setView({ filters: [], search: '2' });
+    workshop.openTable({ kind: 'text', text: 'b\nx\n' });
+    expect(workshop.restorePrevious()).toBe(true);
+    expect(workshop.window(0, 10)).toMatchObject({ version: 1, rows: [{ row: 1 }] });
+    expect(workshop.restorePrevious()).toBe(false);
+    workshop.openTable({ kind: 'text', text: 'b\nx\n' });
+    workshop.forgetPrevious();
+    expect(workshop.restorePrevious()).toBe(false);
+    expect(workshop.window(0, 10).rows[0]?.cells).toEqual(['x']);
+  });
+
   it('answers nothing before a table is open', () => {
     expect(failure(() => new CsvWorkshop().window(0, 10))).toBe('no-table');
     const workshop = opened('a\n1\n');

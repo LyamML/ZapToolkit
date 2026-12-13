@@ -38,6 +38,7 @@ const LIMITS: Readonly<Record<CsvRequestType, number>> = {
   guarded: NO_LIMIT,
   save: NO_LIMIT,
   'save-file': NO_LIMIT,
+  restore: NO_LIMIT,
   close: NO_LIMIT,
 };
 

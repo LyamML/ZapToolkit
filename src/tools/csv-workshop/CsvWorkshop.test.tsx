@@ -119,6 +119,16 @@ describe('CsvWorkshop, empty screen', () => {
 });
 
 describe('CsvWorkshop, table', () => {
+  it('keeps the table when another file is refused, and says which file (E4)', async () => {
+    const { user, session } = setUp();
+    await openExample(user);
+    await act(() => session.openFiles([new File([new Uint8Array([0, 1, 0, 2])], 'photo.csv')]));
+    expect(screen.getByRole('grid', { name: 'Tableau' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /photo\.csv\s*Ce fichier n’est pas un texte\./,
+    );
+  });
+
   it('sums up the example and links each number to its place (spec 2.1, step 4)', async () => {
     const { user } = setUp();
     await openExample(user);

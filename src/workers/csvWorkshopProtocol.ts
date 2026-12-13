@@ -36,6 +36,8 @@ export type CsvRequestBody =
   | { readonly type: 'save'; readonly request: SaveRequest }
   /** A file to download: its bytes are moved to the page, not copied. */
   | { readonly type: 'save-file'; readonly request: SaveRequest }
+  /** « Annuler » an opening: the table it replaced comes back. */
+  | { readonly type: 'restore' }
   | { readonly type: 'close' };
 
 export type CsvRequestType = CsvRequestBody['type'];
@@ -52,6 +54,7 @@ export interface CsvResults {
   readonly guarded: number;
   readonly save: WrittenText;
   readonly 'save-file': WrittenBytes;
+  readonly restore: boolean;
   readonly close: null;
 }
 

@@ -100,6 +100,8 @@ export class CsvWorkshopSession implements Store<CsvState> {
   private cancelled = false;
   /** Each opening counts; an answer for an older one is dropped. */
   private openings = 0;
+  /** The screen of the table open when another opening started: a refusal or « Annuler » keeps it. */
+  private kept: CsvState | undefined;
   private disposed = false;
 
   constructor(
@@ -153,13 +155,27 @@ export class CsvWorkshopSession implements Store<CsvState> {
     await this.open(opening, { kind: 'text', text }, name, false, false);
   }
 
-  /** « Annuler » during an opening: the worker stops, the screen goes back to the drop zone. */
+  /**
+   * « Annuler » during an opening. With a table open before, it comes back as it was: the
+   * worker ends the reading, then gives the old table back. Otherwise the worker stops and the
+   * screen goes back to the drop zone.
+   */
   cancelOpening(): void {
     if (this.state.phase !== 'opening') return;
     this.cancelled = true;
     this.openings += 1;
-    this.worker.dispose();
-    this.reset();
+    const kept = this.kept;
+    this.kept = undefined;
+    if (kept === undefined) {
+      this.worker.dispose();
+      this.reset();
+      return;
+    }
+    this.set({ ...kept, notice: undefined });
+    void this.worker.request({ type: 'restore' }).catch((error: unknown) => {
+      this.cancelled = false;
+      this.lost(error);
+    });
   }
 
   /** Reads the same source with other settings (A2); a refusal keeps the table. */
@@ -293,6 +309,7 @@ export class CsvWorkshopSession implements Store<CsvState> {
   private startOpening(name: string): number {
     this.openings += 1;
     this.cancelled = false;
+    if (this.state.phase === 'open') this.kept = this.state;
     this.set({ phase: 'opening', opening: { name }, notice: undefined, firstOnly: false });
     return this.openings;
   }
@@ -308,6 +325,7 @@ export class CsvWorkshopSession implements Store<CsvState> {
     try {
       const summary = await this.worker.request({ type: 'open', source, settings });
       if (opening !== this.openings) return;
+      this.kept = undefined;
       this.wanted = undefined;
       this.set({ fromFile, firstOnly });
       // A pasted text has no name of its own: it keeps the one the page gave it.
@@ -334,9 +352,16 @@ export class CsvWorkshopSession implements Store<CsvState> {
     void this.fetchWindow();
   }
 
-  /** Back to the drop zone with the reason (E1 to E4, E7, E11). */
+  /**
+   * A file refused (E1 to E4, E11): the table open before stays, the notice says why;
+   * without one, back to the drop zone. A lost worker (E7) has lost the table too.
+   */
   private refuse(failure: CsvFailure, name?: string): void {
-    this.reset();
+    const open = this.state.phase === 'open' ? this.state : undefined;
+    const kept = failure.code === 'worker-failed' ? undefined : (this.kept ?? open);
+    this.kept = undefined;
+    if (kept === undefined) this.reset();
+    else this.set(kept);
     this.set({ notice: { failure, name } });
   }
 

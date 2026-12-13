@@ -591,7 +591,12 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
 
   const notices: React.JSX.Element[] = [];
   if (state.notice !== undefined) {
-    notices.push(<Banner key="failure">{failureText(state.notice.failure, t, locale)}</Banner>);
+    const { name } = state.notice;
+    notices.push(
+      <Banner key="failure" title={name}>
+        {failureText(state.notice.failure, t, locale)}
+      </Banner>,
+    );
   }
   if (localNotice !== undefined) notices.push(<Banner key="local">{localNotice}</Banner>);
   if (summary.fellBack) {
