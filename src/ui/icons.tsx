@@ -455,6 +455,17 @@ const ICONS = {
   ),
   // Image optimizer
   arrows: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
+  sort: <path d="M8 18V6M4.5 9.5 8 6l3.5 3.5M16 6v12M12.5 14.5 16 18l3.5-3.5" />,
+  'sort-up': <path d="M12 18V6M7.5 10.5 12 6l4.5 4.5" />,
+  'sort-down': <path d="M12 6v12M7.5 13.5 12 18l4.5-4.5" />,
+  filter: <path d="M4.5 5.5h15l-6 7.5v4.5l-3 1.5v-6z" />,
+  columns: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M9.2 5v14M14.8 5v14" />
+    </>
+  ),
+  'list-check': <path d="M4 7.5l1.5 1.5L8.5 6M4 15.5l1.5 1.5 3-3M11.5 7.5h8.5M11.5 15.5h8.5" />,
   chain: <path d="M9 7H7.5a4.5 4.5 0 0 0 0 9H9M15 7h1.5a4.5 4.5 0 0 1 0 9H15M8.5 11.5h7" />,
 } satisfies Record<string, ReactNode>;
 

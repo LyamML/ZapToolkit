@@ -32,7 +32,9 @@ export type DataNotice =
   /** Several files dropped: only the first is open (spec 2.8). */
   | { readonly code: 'first-only' }
   /** The file is not UTF-8: it was read as Windows-1252 (A5). */
-  | { readonly code: 'not-utf8' };
+  | { readonly code: 'not-utf8' }
+  /** A text too large for the session storage: the other tool cannot be given it. */
+  | { readonly code: 'too-big-to-pass' };
 
 /** The output on screen: the result of the last conversion that worked. */
 export interface DataOutput {

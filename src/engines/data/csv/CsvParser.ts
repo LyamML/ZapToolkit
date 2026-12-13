@@ -15,6 +15,8 @@ export interface ParseCsvOptions {
   readonly maxRecords?: number;
   /** A sample: a quote still open at the end drops its record instead of failing. */
   readonly partial?: boolean;
+  /** Text after a closing quote joins the cell (`"Dupont" Jean`) instead of failing. */
+  readonly tolerant?: boolean;
   readonly limits?: Pick<DataLimits, 'maxCells' | 'maxColumns' | 'maxLineLength'>;
 }
 
@@ -141,6 +143,7 @@ class CsvScanner {
       }
       break;
     }
+    if (this.options.tolerant === true) return cell + this.unquoted();
     this.afterQuote();
     return cell;
   }

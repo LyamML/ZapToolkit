@@ -22,10 +22,15 @@ interface Candidate extends DelimiterGuess {
  * first 20 lines of the first 64 KB, quotes understood; the one that gives the same number
  * of fields (more than one) on every line wins, the most fields first; otherwise the most
  * regular one; `,` when no candidate splits anything. Deterministic, so the page can say
- * « séparateur `;` détecté ».
+ * « séparateur `;` détecté ». Tolerant, text after a closing quote joins its cell, as the CSV
+ * workshop reads it; otherwise such a line rules the candidate out.
  */
-export function detectDelimiter(text: string): DelimiterGuess {
-  const candidates = DELIMITERS.map((delimiter) => score(sampleOf(text), delimiter)).filter(
+export function detectDelimiter(
+  text: string,
+  { tolerant = false }: { readonly tolerant?: boolean } = {},
+): DelimiterGuess {
+  const sample = sampleOf(text);
+  const candidates = DELIMITERS.map((delimiter) => score(sample, delimiter, tolerant)).filter(
     (candidate): candidate is Candidate => candidate !== undefined && candidate.fields > 1,
   );
   const best = candidates.reduce<Candidate | undefined>(
@@ -52,11 +57,16 @@ function sampleOf(text: string): string {
   return text.slice(0, lastBreak > 0 ? lastBreak : DATA_LIMITS.detectChars);
 }
 
-function score(sample: string, delimiter: string): Candidate | undefined {
+function score(sample: string, delimiter: string, tolerant: boolean): Candidate | undefined {
   let records;
   try {
     // A quote still open at the end of the sample drops its record.
-    records = parseCsv(sample, { delimiter, maxRecords: DATA_LIMITS.detectLines, partial: true });
+    records = parseCsv(sample, {
+      delimiter,
+      maxRecords: DATA_LIMITS.detectLines,
+      partial: true,
+      tolerant,
+    });
   } catch {
     return undefined; // Text after a closing quote: not this delimiter.
   }

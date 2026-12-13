@@ -178,19 +178,19 @@ test('takes the JSON of the workshop through "Other formats" (D-065 § 6)', asyn
   await expect(source(page)).not.toHaveValue('{"handed": true}');
 });
 
-test('opens a CSV dropped on the home page, without keeping it in the recent files', async ({
+test('opens a YAML dropped on the home page, without keeping it in the recent files', async ({
   page,
 }) => {
   await page.goto('/');
   await page.getByTestId('hero-file-input').setInputFiles({
-    name: 'clients.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from('id;nom\n1;Zoé\n', 'utf8'),
+    name: 'clients.yaml',
+    mimeType: 'application/yaml',
+    buffer: Buffer.from('- id: 1\n  nom: Zoé\n', 'utf8'),
   });
   await expect(page).toHaveURL(/\/data\/convert$/);
   await expect(source(page)).toHaveValue(/Zoé/);
   await page.goto('/recent');
-  await expect(page.getByText('clients.csv')).toHaveCount(0);
+  await expect(page.getByText('clients.yaml')).toHaveCount(0);
 });
 
 test('on a phone, the settings are a drawer and nothing runs past the edge (mock-up, mobile)', async ({

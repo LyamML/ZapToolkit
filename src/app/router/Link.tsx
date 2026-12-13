@@ -6,9 +6,9 @@ interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'
   readonly to: string;
   /**
    * Called only when the link navigates itself (plain click): not when the browser opens
-   * it in a new tab or window, where `onClick` still runs.
+   * it in a new tab or window, where `onClick` still runs. `false` stays on the page.
    */
-  readonly onNavigate?: () => void;
+  readonly onNavigate?: () => boolean | undefined;
 }
 
 /** A real link (open in a new tab works), handled without reloading on a plain click. */
@@ -20,7 +20,7 @@ export function Link({ to, onClick, onNavigate, children, ...rest }: LinkProps):
       return;
     }
     event.preventDefault();
-    onNavigate?.();
+    if (onNavigate?.() === false) return;
     navigate(to);
   }
 

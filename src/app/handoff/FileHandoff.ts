@@ -37,6 +37,13 @@ function looksLikeJson(file: File): boolean {
 
 const DATA_EXTENSION = /\.(csv|tsv|yaml|yml|xml|toml|jsonl|ndjson)$/i;
 
+const TABLE_EXTENSION = /\.(csv|tsv)$/i;
+
+/** A table, for the CSV workshop (spec § 1, question 4). */
+function looksLikeTable(file: File): boolean {
+  return TABLE_EXTENSION.test(file.name);
+}
+
 /** The formats of the data formats tool, but JSON, which has its own workshop. */
 function looksLikeData(file: File): boolean {
   return DATA_EXTENSION.test(file.name);
@@ -55,6 +62,9 @@ export function toolPathFor(files: readonly File[]): string | undefined {
   }
   if (files.every(looksLikeJson)) {
     return '/data/json';
+  }
+  if (files.every(looksLikeTable)) {
+    return '/data/csv';
   }
   if (files.every(looksLikeData)) {
     return '/data/convert';

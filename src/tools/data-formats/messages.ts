@@ -156,6 +156,8 @@ export function failureText(
       return t.failures.firstOnly;
     case 'not-utf8':
       return t.failures.notUtf8;
+    case 'too-big-to-pass':
+      return t.failures.tooBigToPass;
     case 'empty':
     case 'invalid-source':
     case 'superseded':

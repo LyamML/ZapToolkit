@@ -1,4 +1,5 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
+import { csvWorkshop } from './csv-workshop/definition';
 import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
 import { encoder } from './encoder/definition';
@@ -26,4 +27,5 @@ export const toolRegistry = new ToolRegistry([
   unitConverter,
   passwords,
   encoder,
+  csvWorkshop,
 ]);

@@ -116,6 +116,16 @@ export const DATA_ALIASES = [
     preset: 'csv:csv',
   },
   {
+    slug: 'csv-formatter',
+    path: '/data/convert/csv-format',
+    title: { en: 'CSV formatter', fr: 'Mettre en forme un CSV' },
+    description: {
+      en: 'Change the delimiter, the quotes and the line breaks of a CSV.',
+      fr: 'Change le séparateur, les guillemets et les fins de ligne d’un CSV.',
+    },
+    preset: 'csv:csv',
+  },
+  {
     slug: 'xml-to-json',
     path: '/data/convert/xml-to-json',
     title: { en: 'XML to JSON', fr: 'XML en JSON' },
