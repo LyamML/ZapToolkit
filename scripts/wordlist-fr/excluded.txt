@@ -1,0 +1,193 @@
+# Words left out of the French list after reading the 8 600 most frequent candidates.
+# Words are separated by spaces or new lines; "#" starts a comment. Reasons are grouped, not given word by word.
+
+# Vulgar, sexual or bodily
+putain merde gueule pute salaud connerie salope connard couille bite garce chiotte gonzesse
+salopard nichon sperme chiant foutu foutre emmerde pisse merdique merdier connasse couillon
+ducon tapin branleur vagin zizi branlette derche baiseur anus suceur chieur fion string
+bandant burne pine nibard chiasse mollard salingue chagatte chibre biroute roupettes foufoune
+levrette fellation clitoris vulve sodomie sodomite enculeur enculerie enculade scrotum phallus
+phallique pubien pubis libido orgasme orgie porno sexe sexuel sexy baiser capote queue fesse
+sein mamelle mamelon gland braguette pipi caca crotte crottin bouse fiente urine urinoir vomi
+glaviot morve morveux lubrique lascif impudique stupre nympho nymphomane harem tapette
+spermato couillu bandaison playmate frottis feignasse cucul cul gogues tinette
+pelotage turlutte bobinard bousbir lupanar racolage racoleur aguicheur aguichant suggestif
+salace grivois paillard partouze frigide
+
+# Insults, contempt for people, slurs
+idiot abruti andouille imbecile cretin debile ivrogne poivrot pochard ordure racaille crapule
+vermine mufle plouc prolo larbin bonniche binoclard nabot enflure saligaud salopiot catin
+gigolo maquereau souteneur proxo travesti travelo inverti lope tantouse giton gouine lesbien
+homo pervers vicieux voyeur satyre eunuque nigaud niais naze nullard neuneu gaga gnangnan
+greluche donzelle laideron feignant flemmard cornard cocu sagouin goinfre malotru pignouf
+cagot chieur crevard crevure gougnafier roulure mochard mocheté connerie conneau corniaud
+bougre bourrique mauviette froussard pleutre couard nunuche chipie harpie megere teigneux
+macho machiste misogyne misogynie sexiste sexisme raciste racisme racial ethnique
+boche bicot bougnoule crouillat youpin rital polack espingo chleuh fritz ricain yankee
+angliche gringo toubab fatma moricaud roumi gadjo bougnat macaque negre mongol esquimau
+tzigane manouche gitan reubeu keuf flic poulaga collabo fellaga harki aryen juiverie
+
+# Violence, death, crime, drugs, illness
+mort cadavre cercueil suicide meurtre meurtrier massacre attentat agonie agonisant cancer
+tueur tueuse tuerie assassin victime crime criminel otage homicide violeur lynchage pogrom
+pendaison carnage nazi gestapo fasciste fascisme stalag goulag zyklon apartheid inceste
+parricide excision torture supplice drogue came coke dope dealer junkie overdose shit
+cannabis haschich opium morphine ecstasy toxico piquouse cocaine heroine taffe fumerie
+tumeur sida syphilis chancre cirrhose biopsie prostate ovaire anorexie embolie infarctus
+asphyxie lobotomie lymphome leucose gonocoque chlamydia thrombose fibrome mycose cystite
+vergeture kyste goitre pustule purulent purulence ovulation menstruel avorteur abortif
+mammectomie autiste lupus paludisme malaria typhus variole polio phtisie phtisique laxatif
+sadique sadisme masochiste charogne
+
+# Religion, politics, peoples, places (sensitive or proper-noun like)
+dieu christ messie juif arabe musulman islam coran synagogue rabbin imam mollah ayatollah
+muezzin minaret ramadan hadj kipa kasher shabbat yeshiva kibboutz sioniste intifada djihad
+taliban mufti druze hindou sikh bouddha buddha catho papiste pape bible hostie baptiste
+anglican mormon quaker huguenot cathare nestorien satanique satanisme diacre derviche
+crucifix circoncis apostat yiddish marxiste marxisme bolchevik stalinien soviet gaulliste
+gaullisme gauchiste facho nihiliste reich panzer stuka komsomol komintern politburo
+skinhead hooligan tchetnik
+allemand anglais russe italien espagnol chinois japonais polonais turc grec africain indien
+suisse belge mexicain portugais breton irlandais gaulois basque normand corse limousin
+danois hongrois marocain sicilien canadien libanais roumain serbe antillais alsacien
+savoyard tunisien flamand cubain chilien prussien siamois syrien asiatique afghan albanais
+croate perse celte celtique catalan ottoman lituanien texan nippon philippin lorrain irakien
+caucasien ukrainien afro iranien gallois gascon calabrais landais saoudien dalmate navarrais
+sioux carliste bressan kabyle ouighour spartiate teuton bosniaque viennois berlinois
+auvergnat andalou bavarois bulgare lapon tyrolien moscovite saxon castillan londonien
+lyonnais berrichon toscan islandais colombien finnois picard malgache baltique uruguayen
+apache iroquois congolais togolais libyen kurde soudanais bolivien tahitien occitan nubien
+hittite cypriote ardennais genevois meusien nantais oranais poitevin siennois chtimi
+vaudois bernois bithynien ionien phrygien troyen zouave saharien british french black
+cajun algonquin californien
+
+# First names, brands, abbreviations, odd English, unclear words
+thomas virginie pascal louis jacques jules richard claude isabelle julien sylvie gretchen
+joseph sophie fanny alexandra sibylle wallace augustin toussaint xavier clarisse renaud
+berthe charlotte victoria williams diane bonnard gaspard benjamin hercule narcisse figaro
+pierrot margot mlle hippo drifter zingaro aubain pradelle lutz daya liston zanzi signor
+amigo varenne collignon balzacien craonnais sulpicien uniprix prisunic monoprix butagaz
+cinzano kodak lego velcro tampax kleenex frisbee scrabble monopoly carambar pataugas
+viandox ripolin formica walkman pernod rimmel delco
+about must live water light people house home girl lady team mister gold master spider
+living loser looser stone clean speed nice cold drink down quite open line single smart
+stick drop green soft self city spring kick funky insane nope fifty boots dixie york
+
+# Second reading: words that came in once the ones above were left out
+baise branle bouseux bougresse clito coranique islamique deal emmerdeur flicaille flicard
+glande glandu gonze hadji homophobe hongroise japon lopette lynch merdeux mongolien mortuaire
+nazisme papesse pisseur pisseux pustuleux rabbi reichstag salopette saloperie satan signorina
+skin springer teutonne turco vaginal vomissure zizique chili charlot golden goldo funk softball
+waterman anda cati chilienne glandeur
+
+# Third reading: a search of the list for vulgar roots
+emmerdant nique chierie baisable pissat pissou sexologie putassier branlant picsou laird
+kommando
+
+# Fourth reading (review): the whole list read again. Death, violence, crime and weapons;
+# drugs, alcohol and tobacco; illness and the body; religion; politics and war; peoples,
+# origins and skin colours (words that could make a hurtful pair when glued at random);
+# sexuality; insults.
+abattage abattoir abbatial abbaye ablation absinthe abus activiste addiction adipeux agresseur
+agressif agression albinos alcatraz alcool alcootest alhambra allergie amant amaro amazonien
+amnistie amygdale anarchie androgyne ange angine angoisse ankylose anthrax antichar anticorps
+aorte apatride aphasie aphasique aphone aphteux apoplexie apostasie apostolat arak archange
+argousin armada armagnac arme armistice armure arnaque arquebuse arsenal arsenic arthrite
+arthrose artilleur arythmie asiate aspirine asthme atrophie atropine attaque auvergne auverpin
+aveugle avorton bacille baffe bagarre bagnard bagne bakchich balafre balte bandage bandit
+banni baptismal barbare barbarie barbouze baroud basane bastille baston bastos bataille
+bataillon bazooka bedaine bedonnant bengali beuverie bibine biblique bigamie bigleux bigot
+bile biliaire bilieux bistouri biture blanc blessant blessure bodhi boiteux bolognais bombarde
+bombe bondage bonze borgne bossu boulimie bourbon bourgeois bourgogne bourreau boxon brahmane
+brandy braquage braqueur brigand bronche bronchite brutal brute bubon byzantin cachot cagneux
+cagoulard calice calife calvados calvaire camard camisole canada canaille cancre cannibale
+cantique captif capture carabine cardiaque cardinal carie carme carotide cartouche casseur
+castrat catacombe cellulite cervical chaman chanoine chaouch chapelain chapelet chapelle
+charnel charnier chasuble chauffard chauve chauvin chianti chiard chirurgie chiure chtouille
+cibiche ciboire cicatrice cierge cieux cigarette cigarillo cimeterre cipaye clochard clodo
+coca coccyx cognac cogne colique colite colonial colonie colt coma combat commando complot
+concile conclave concubin confesse contagion contusion corrida corrompu cortisone coryza
+cosaque couic couteau coutelas couvent crapuleux credo croisade croix croyance croyant cruel
+crypte culasse culte curare cuti cyanure czar dague daiquiri daltonien damnation delirium
+desperado despote deuil diable diablotin dialyse diantre diaspora dictateur dictature difforme
+dogme dominical dopamine douma druide druidique druidisme duce duel dynamite ecchymose effendi
+embaumeur embuscade encens enfer enseveli entorse escarre esclavage esclave escroc ethnie
+euskera exil exode exorcisme exorciste expiation explosif explosion expulsion exsangue
+extorsion faction famine fanatique fanatisme fantassin faucheur faussaire favela feldgrau
+feldwebel femelle fessier fessu filioque flingot flingue forban formol fossoyeur fouet
+foutaise fouteur foutoir fracture franque fraude fridolin fumeur fumoir funeste furoncle fusil
+gang garrot gastrique gastro gaudriole geisha germain giaour gibet gisant glaive glas glaucome
+gnon gnostique gnouf gospel goumier goupillon gourdin gourou grappa grenade grenadier grippe
+grog guerre guerrier gueulante gueulard hache haine halothane handicap harcelant herniaire
+hernie hommasse horion hosanna hospice hosto houri humiliant hymen impie impotent incendie
+incroyant infection infirme injection injure injurieux insuline insultant insulte invalide
+invasion ivre jaja jaune jerez joint jouisseur jouissif judas julot junker kamikaze karma
+kastro killer kirsch kolkhoze koulak lacrymal larcin larron latrine laudanum lebel libertin
+libidinal linceul lingam liqueur litanie litron liturgie lolo lombard loubard lumbago lutrin
+luxation luxure luxurieux maboul macabre macchab machette machisme macumba madone mafia
+mafieux mafioso magouille malade maladie maladif malaga malandrin malfrat mameluk mandale
+manitou marabout marlou martini martyr maso massue matador mateur matraque maudit mauresque
+mauser mendiant mendigot menotte merlot messe meurtri migraine migrant milanais milice
+milicien militaire militant missel missile mitard mitraille mitre moignon moine moinillon
+monacal monarchie monarque morbaque morbide morgue moribond morpion mortel mouchard moujahid
+moujik mourant mousquet mucus munition muqueux muscadet muscat mutinerie myope myopie
+mythomane nain napalm narthex naturiste navaja nervi neuvaine nicotine nihilisme noir nonce
+nonnain nonne noviciat noyade nubile nudiste obus occis occulte odalisque offensive officiant
+onanisme opinel oraison orant oratoire oratorio oriental orphelin orthodoxe ossement ossuaire
+ostensoir otite ouaille ourdou oustachi ouzo ovocyte ovule paganisme palikare paraclet
+paralysie parano pastaga pastis patrie patriote pelade pelvien pentacle perdition perfusion
+perpette perquise persique perverti peste pesticide peuplade pharisien phobie picrate pillage
+pillard pilleur pilori pinard pinot pistolet pitbull poignard poison polygamie pope popotin
+populace populiste porto posthume pouilleux presbyte priapique prieur prion prison prognathe
+proscrit prurit prussique psalmodie psaume psychose puant pulque pulsion purgatif purge
+puritain putride putsch pyromane quinine quinquina race rafle raki rapine rapt rasta ratafia
+ratichon raton ravage ravisseur razzia recel rectal rectum reddition religieux religion
+relique requiem retable revolver rhum ribaud riesling rififi rifle ripoux rixe rogomme rosaire
+rouquin rouste roustons ruffian sabbat sabre sacerdoce sacrement sacrifice sacristie sahib
+sana sanctus sanglant sangria sanguin sanie sarrasin satrape sauvage sauvagin sbire scalpel
+schisme schlass schnaps schnock schupo sciatique scoliose scorbut scrutin sectaire semence
+seringue sermon servage servitude sherry shoot shrapnell sidi silicose simiesque slave slibard
+sniper soldat soudard soutane spadassin spahi spasme sphincter squaw stigmate stout strabisme
+strip stupide suaire succube sudiste suffrage surhomme surin swahili syncope syndical syndicat
+syndrome tabac tabagie tabor talion tank tantrisme taulard taule taulier temple templier
+tequila thug tiare tocsin tombal tombe tonsure torero torgnole torpille toxine toxique
+trahison trappiste trauma tribal tricard tricolore tromblon truand tsar tsunami tudesque
+tumulus turista turpitude tyran uhlan ultimatum urinaire urologue ursuline urticaire usurier
+vaccin vandale varice variqueux vaudou vendetta vengeance vengeur venin vermouth verrue verset
+vessie vestale veto veuf veuvage viagra vicaire vierge vinasse vindicte violation violence
+violent viral virginal viril virus vitriol vizir vodka voyou whisky willaya yakuza yatagan# Fifth reading: words that came in once the ones above were left out.
+abatteur abusif abyssin activisme agoyate alcoolo algie allemagne amante amharique anar
+angelot angolais angustura apocryphe aquavit arabique armement armurerie arnaqueur aryenne
+ascaris assyrien asystolie autisme avaro bachique badois bagarreur baroudeur batave bcbg bedon
+belgique bengalais bibite biturin bigle bigoterie bigouden birman blanche blanchi blanchon
+brugeois bubonique cabaliste canaque carien carmel cavaleur chiatique chinook chulo cigare
+cockney cocardier comanche comateux confiteor convalo copte crabs cuissage curable dharma
+diablerie diablesse diktat doping duelliste encensoir endogamie exogamie expirant factieux
+fellah fibrose flibuste flingage flingueur fouettard fouetteur fouterie fraudeur freak
+fusilier fusillade gabonais galicien gangster gastrite gigolette goitreux goum graal grognasse
+guelfe haineux hanoukka hetman holster infect italiano ivresse jacobin jacobite jaunasse jihad
+jociste junte kaposi khmer kroumir kummel laryngite leucocyte mantra maure mescaline messer
+mitral mominette monsignor mortibus mouroir mozarabe myocarde nabi navajo noiraud noirceur
+noirci nudisme numide obusier oint omerta oncologie oratorien orgiaque orient ottomane panaris
+pelvis percuteur picador pioupiou pissette polski popaul postcure pouilly presbytie priapisme
+prout puanteur ragnagnas ratonnade receleur relaps rhume ripper rotoplos sabreur sacre sado
+sanguine sarcome sarde sataniste scalp sectateur sionisme sirdar smack sourate suborneur
+suicidant sulfamide sutra svastika tabassage taillade taleth tantrique tarzan tchador tombeau
+tombeur trahi truandage tsarisme tsariste turcoman turinois tyrannie urologie valencien
+varicelle virginien virologie vomissant vomitif wallon whig william yama annamite aortique
+ausweis mutin tassili moko nankin picton piot sauvageon calva abraxas taube lazaro isme cela
+spoon macintosh minitel stetson lurex
+# Sixth reading.
+almohade antipape ataman blanchet blancheur camorra cauchois chtar chtourbe comtois curial
+dipsomane drogman firman foutral grenache halal harceleur incube jacob katangais lazaret
+lillois locdu magyar malouin marrane mescal moldave munichois native oflag ordalie parousie
+parsi peccavi penthotal picoleur priant rajah sauvignon sexologue sherpa sindon stylite
+surdose synode tabagisme tankiste tomahawk tonkinois topless trayon ukase walkyrie walter
+wigwam landwehr marcel valentin sylvain antigang liquoreux picrique anya bozo emergency desk
+ground cancel pound kami
+# Seventh reading.
+acadien acidose ashram balinais bigame cabernet dyke goudou mennonite eurasien gonade hemlock
+libera nunchaku opiat peyotl surpoids tendinite urinal zoulou
+# Eighth reading.
+aruspice chiasseux datura druidesse alde
+endocrine

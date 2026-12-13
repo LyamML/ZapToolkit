@@ -27,7 +27,7 @@ import { RecentsPage } from './pages/RecentsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import type { ToolRegistry } from './registry/ToolRegistry';
 import { Link } from './router/Link';
-import { navigate, usePathname } from './router/router';
+import { isQuietChange, navigate, usePathname } from './router/router';
 import { SearchPalette } from './search/SearchPalette';
 import { KeyboardShortcutsPage } from './shell/KeyboardShortcutsPage';
 import { FAVORITES_PATH, RECENTS_PATH, SETTINGS_PATH, SHORTCUTS_PATH } from './shell/paths';
@@ -179,6 +179,10 @@ export function App({
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
+      return;
+    }
+    // A tool that names its mode in the address keeps the focus on its mode switch.
+    if (isQuietChange(pathname)) {
       return;
     }
     main.current?.focus();

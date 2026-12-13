@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { Link } from './Link';
-import { navigate, setLeaveGuard, usePathname } from './router';
+import { isQuietChange, navigate, replacePath, setLeaveGuard, usePathname } from './router';
 
 function CurrentPath(): React.JSX.Element {
   return <output>{usePathname()}</output>;
@@ -28,6 +28,20 @@ describe('router', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('/pdf/fusionner');
     expect(window.location.pathname).toBe('/pdf/fusionner');
+  });
+
+  it('replaces the address in place, quietly, once', () => {
+    render(<CurrentPath />);
+    const entries = window.history.length;
+
+    act(() => {
+      replacePath('/files-and-security/passwords/pin');
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('/files-and-security/passwords/pin');
+    expect(window.history.length).toBe(entries);
+    expect(isQuietChange('/files-and-security/passwords/pin')).toBe(true);
+    expect(isQuietChange('/files-and-security/passwords/pin')).toBe(false);
   });
 
   it('scrolls to the part of the page named after #', async () => {

@@ -3,6 +3,7 @@ import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
+import { passwords } from './passwords/definition';
 import { pdfEditor } from './pdf-editor/definition';
 import { pdfOrganizer } from './pdf-organizer/definition';
 import { pdfRedact } from './pdf-redact/definition';
@@ -22,4 +23,5 @@ export const toolRegistry = new ToolRegistry([
   dataFormats,
   dateConverter,
   unitConverter,
+  passwords,
 ]);
