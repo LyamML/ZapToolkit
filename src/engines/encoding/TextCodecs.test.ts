@@ -166,6 +166,10 @@ describe('URL', () => {
     });
   });
 
+  it('decodes characters past ASCII written as they are, beside escapes', () => {
+    expect(out(codec.decode('crème%20brûlée+😀%21', mode('form')))).toBe('crème brûlée 😀!');
+  });
+
   it('round-trips hard texts', () => {
     for (const plain of HARD) {
       for (const value of ['component', 'uri', 'form'] as const) {
