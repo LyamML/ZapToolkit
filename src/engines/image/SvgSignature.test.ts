@@ -80,3 +80,40 @@ describe('SvgSignature.declaredSize', () => {
     expect(SvgSignature.declaredSize('<p>not an svg</p>')).toBeUndefined();
   });
 });
+
+describe('SvgSignature units and long attributes', () => {
+  it('converts absolute units to pixels and reads exponents', () => {
+    expect(SvgSignature.read('<svg width="1in" height="2.54cm"/>')).toEqual({
+      size: { width: 96, height: 96 },
+    });
+    expect(SvgSignature.read('<svg width="72pt" height="6pc"/>')).toEqual({
+      size: { width: 96, height: 96 },
+    });
+    expect(SvgSignature.read('<svg width="25.4mm" height="1e2"/>')).toEqual({
+      size: { width: 96, height: 100 },
+    });
+    expect(SvgSignature.declaredSize('<svg width=" 1.5e1px " height="2E1"/>')).toEqual({
+      width: 15,
+      height: 20,
+    });
+  });
+
+  it('reads an attribute full of spaces in linear time (no ReDoS)', () => {
+    const text = `<svg width="1${' '.repeat(60_000)}x" height="2">`;
+    const started = performance.now();
+    expect(SvgSignature.read(text)).toEqual({ size: { width: 1024, height: 1024 } });
+    expect(SvgSignature.describe(text)).toEqual({
+      size: { width: 1024, height: 1024 },
+      declared: undefined,
+    });
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  it('describes the drawn and the declared size in one reading', () => {
+    expect(SvgSignature.describe('<svg viewBox="0 0 200 100"/>')).toEqual({
+      size: { width: 1024, height: 512 },
+      declared: { width: 200, height: 100 },
+    });
+    expect(SvgSignature.describe('<p/>')).toBeUndefined();
+  });
+});
