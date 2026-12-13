@@ -172,7 +172,7 @@ export function TableView({
       onSort={onSort}
       onCopy={onCopy}
       onResize={onResize}
-      emptyText={t.noRows}
+      emptyText={summary.rows === 0 ? t.failures.empty : t.noRows}
     />
   );
 }

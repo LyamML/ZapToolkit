@@ -108,15 +108,36 @@ export function StatusLine({
   text,
   bad = false,
   right,
+  quiet,
 }: {
   readonly text: string;
   readonly bad?: boolean;
   readonly right?: string | undefined;
+  /**
+   * Shown at the end of the line but never announced (the active cell of a grid). A page
+   * that uses it passes it always, `''` when empty, so the announced part is never redrawn.
+   */
+  readonly quiet?: string | undefined;
 }): React.JSX.Element {
-  return (
-    <div className="json-status" role="status">
+  const said = (
+    <>
       {text !== '' && <b className={bad ? 'is-bad' : undefined}>{text}</b>}
       {right !== undefined && <span className="json-status-right">{right}</span>}
+    </>
+  );
+  if (quiet === undefined) {
+    return (
+      <div className="json-status" role="status">
+        {said}
+      </div>
+    );
+  }
+  return (
+    <div className="json-status">
+      <span className="json-status-said" role="status">
+        {said}
+      </span>
+      <span className="json-status-quiet">{quiet}</span>
     </div>
   );
 }

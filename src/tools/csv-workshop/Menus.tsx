@@ -8,6 +8,8 @@ export type MenuItem =
       readonly key: string;
       readonly label: string;
       readonly hint?: string | undefined;
+      /** The hint as read aloud, when its signs (`;`, `·`) would be skipped. */
+      readonly hintLabel?: string | undefined;
       readonly onSelect: () => void;
     }
   | {
@@ -122,6 +124,7 @@ export function MenuButton({
                   role="menuitemcheckbox"
                   aria-checked={item.checked}
                   aria-disabled={item.disabled === true}
+                  aria-label={item.hint === undefined ? undefined : `${item.label}, ${item.hint}`}
                   tabIndex={-1}
                   className="csv-menu-check"
                   onClick={() => {
@@ -142,12 +145,17 @@ export function MenuButton({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                aria-label={
+                  item.hint === undefined
+                    ? undefined
+                    : `${item.label}, ${item.hintLabel ?? item.hint.replaceAll(' · ', ', ')}`
+                }
                 onClick={() => {
                   close();
                   item.onSelect();
                 }}
               >
-                {item.label}
+                <span className="csv-menu-label">{item.label}</span>
                 {item.hint !== undefined && <small>{item.hint}</small>}
               </button>
             );

@@ -82,6 +82,8 @@ export interface ColumnProfile {
     readonly mean: number;
     readonly median: number;
     readonly sum: number;
+    /** The most decimals a value of the column is written with (at most 6): `12,00` → 2. */
+    readonly decimals: number;
   };
   readonly dates?: { readonly min: number; readonly max: number };
   readonly lengths?: { readonly min: number; readonly max: number };
@@ -153,6 +155,7 @@ export function profileColumn(
   let edgeSpaces = 0;
   let lengthMin = Number.POSITIVE_INFINITY;
   let lengthMax = 0;
+  let decimals = 0;
   for (let row = 0; row < rows; row += 1) {
     if (row % limits.clockEvery === 0) deadline.check();
     const text = table.cell(row, column);
@@ -164,6 +167,9 @@ export function profileColumn(
     const classified = classifyValue(text);
     classes[row] = CLASS_CODE.get(classified.kind) ?? 0;
     if (classified.value !== undefined) values[row] = classified.value;
+    if (classified.kind === 'decimal' || classified.kind === 'decimal-comma') {
+      decimals = Math.max(decimals, decimalsOf(text));
+    }
     for (const family of COLUMN_FAMILIES) {
       if (inFamily(classified.kind, family)) {
         familyCounts.set(family, (familyCounts.get(family) ?? 0) + 1);
@@ -209,7 +215,7 @@ export function profileColumn(
     distinctCapped: capped,
     edgeSpaces,
     top: topValues(counts, limits.topValues),
-    ...statistics(type, typedValues, family === 'date-iso' || family === 'date-fr'),
+    ...statistics(type, typedValues, family === 'date-iso' || family === 'date-fr', decimals),
     ...(type === 'text' && filled > 0 ? { lengths: { min: lengthMin, max: lengthMax } } : {}),
   };
   return { profile, index };
@@ -240,10 +246,21 @@ function topValues(counts: ReadonlyMap<string, number>, size: number): ValueCoun
     .slice(0, size);
 }
 
+/** The decimals kept for the statistics of a column: beyond, the figures mean little. */
+const MAX_DECIMALS = 6;
+
+/** Digits after the decimal mark of a number as written, at most 6. */
+function decimalsOf(text: string): number {
+  const trimmed = text.trimEnd();
+  const mark = Math.max(trimmed.lastIndexOf(','), trimmed.lastIndexOf('.'));
+  return Math.min(MAX_DECIMALS, trimmed.length - mark - 1);
+}
+
 function statistics(
   type: ColumnType,
   typed: readonly number[],
   dates: boolean,
+  decimals: number,
 ): Partial<Pick<ColumnProfile, 'numbers' | 'dates' | 'histogram'>> {
   if (typed.length === 0 || (type !== 'number' && type !== 'date')) return {};
   const sorted = Float64Array.from(typed).sort();
@@ -270,7 +287,14 @@ function statistics(
   const integers = sorted.every((value) => Number.isInteger(value));
   const histogram = histogramOf(sorted, integers);
   return {
-    numbers: { min, max, mean: sum / sorted.length, median: quantile(sorted, 0.5), sum },
+    numbers: {
+      min,
+      max,
+      mean: sum / sorted.length,
+      median: quantile(sorted, 0.5),
+      sum,
+      decimals,
+    },
     ...(histogram === undefined ? {} : { histogram }),
   };
 }

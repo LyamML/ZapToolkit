@@ -63,17 +63,13 @@ describe('CsvWorkshop, empty screen', () => {
     expect(document.body.textContent).not.toContain("'");
   });
 
-  it('shows the sentence of an alias under the drop zone, then in the panel (A1)', async () => {
+  it('shows the sentence of an alias under the drop zone, and opens on its tab (A1)', async () => {
     const { user } = setUp({ slug: 'csv-validator' });
-    const note = /les guillemets jamais fermés/;
-    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByText(/les guillemets jamais fermés/)).toBeInTheDocument();
     await openExample(user).catch(() => undefined);
     expect(
       await screen.findByRole('tab', { name: /Vérifier/, selected: true }),
     ).toBeInTheDocument();
-    expect(screen.getByText(note)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Fermer cette note' }));
-    expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 
   it('opens a pasted text from its window', async () => {
@@ -176,7 +172,7 @@ describe('CsvWorkshop, table', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Toutes sauf celles-ci' }));
     expect(await screen.findByText('28 lignes sur 32')).toBeInTheDocument();
     await user.click(
-      screen.getByRole('button', { name: 'Retirer le filtre tout sauf ville : Lyon' }),
+      screen.getByRole('button', { name: 'Retirer le filtre ville : tout sauf Lyon' }),
     );
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /^Retirer le filtre/ })).not.toBeInTheDocument();
@@ -324,7 +320,9 @@ describe('CsvWorkshop, saving', () => {
     await openExample(user);
     await user.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(
-      screen.getByRole('menuitem', { name: /Enregistrer en CSV.*comme reçu · ; · UTF-8 · CRLF/ }),
+      screen.getByRole('menuitem', {
+        name: /Enregistrer en CSV, comme reçu, point-virgule, UTF-8, CRLF/,
+      }),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole('menuitemcheckbox', { name: /Protéger les formules.*0 cellule/ }),
@@ -411,5 +409,159 @@ describe('CsvWorkshop, phone', () => {
     fireEvent.keyDown(drawer, { key: 'Escape' });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     expect(screen.getByRole('dialog', { name: 'Actions' })).toBeInTheDocument();
+  });
+});
+
+describe('CsvWorkshop, review fixes', () => {
+  it('moves the focus to the summary and says what opened (spec 2.1, step 4)', async () => {
+    const { user } = setUp();
+    await openExample(user);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Résumé du tableau')).toHaveFocus();
+    });
+    expect(
+      screen.getByText('commandes-exemple.csv ouvert, 32 lignes × 7 colonnes'),
+    ).toBeInTheDocument();
+  });
+
+  it('gives the focus to the search when a filter is removed', async () => {
+    const { user } = setUp();
+    await openExample(user);
+    await user.click(screen.getByRole('button', { name: '2 doublons' }));
+    await user.click(screen.getByRole('button', { name: 'Retirer le filtre Lignes en double' }));
+    expect(screen.getByRole('searchbox', { name: 'Chercher dans le tableau' })).toHaveFocus();
+  });
+
+  it('moves between the tabs with the arrows, one tab in the Tab order', async () => {
+    const { user } = setUp();
+    await openExample(user);
+    const table = screen.getByRole('tab', { name: 'Tableau' });
+    const check = screen.getByRole('tab', { name: 'Vérifier, 2 problèmes' });
+    expect(table).toHaveAttribute('tabindex', '0');
+    expect(check).toHaveAttribute('tabindex', '-1');
+    table.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Colonnes', selected: true })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(check).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(table).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{Home}');
+    expect(screen.getByRole('tab', { name: 'Tableau', selected: true })).toHaveFocus();
+  });
+
+  it('says the active cell in the status line without announcing it', async () => {
+    const { user } = setUp();
+    await openExample(user);
+    await user.click(await screen.findByText('1001'));
+    await user.keyboard('{ArrowRight}{ArrowDown}');
+    const cell = await screen.findByText(/B3 : 2026-03-03/);
+    expect(cell.closest('[role="status"]')).toBeNull();
+    expect(
+      screen.getByText('32 lignes sur 32 affichées').closest('[role="status"]'),
+    ).not.toBeNull();
+  });
+
+  it('says « vide » for an empty cell in the status line', async () => {
+    const { user, session } = setUp();
+    await act(() => session.openText('a;b\n1;\n', 'x.csv'));
+    await user.click(await screen.findByText('1'));
+    await user.keyboard('{ArrowRight}');
+    expect(await screen.findByText('B2 : vide')).toBeInTheDocument();
+  });
+
+  it('leaves Ctrl V to the grid, and says a table without rows is empty (E1)', async () => {
+    const { user, session } = setUp();
+    await openExample(user);
+    const cell = (await screen.findByText('1001')).closest('[role="gridcell"]') as HTMLElement;
+    act(() => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.assign(event, { clipboardData: { files: [], getData: () => 'x;y\n1;2\n' } });
+      cell.dispatchEvent(event);
+    });
+    expect(screen.getByText('commandes-exemple.csv')).toBeInTheDocument();
+    await act(() => session.openText('a;b\n', 'header.csv'));
+    expect(await screen.findByText('Ce fichier est vide.')).toBeInTheDocument();
+  });
+
+  it('agrees the counts with their number', async () => {
+    const { user } = setUp();
+    await openExample(user);
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher dans le tableau' }), '1003');
+    expect(await screen.findByText('1 ligne sur 32')).toBeInTheDocument();
+    expect(screen.getByText('1 ligne sur 32 affichée')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: /Seulement la ligne affichée/ }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.clear(screen.getByRole('searchbox', { name: 'Chercher dans le tableau' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Chercher dans le tableau' }), 'zzz');
+    expect(await screen.findByText('0 ligne sur 32')).toBeInTheDocument();
+  });
+
+  it('agrees the counts in English too', async () => {
+    const { user } = setUp({ locale: 'en' });
+    await user.click(screen.getByRole('button', { name: 'Try with an example' }));
+    await screen.findByRole('grid', { name: 'Table' });
+    await user.type(screen.getByRole('searchbox', { name: 'Search the table' }), '1003');
+    expect(
+      await screen.findByText('1 row of 32 shown', undefined, { timeout: 3_000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Number · 1 out of type')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Check, 2 problems' })).toBeInTheDocument();
+  });
+
+  it('shows a column as the mock-up does (spec 2.3, 2.5)', async () => {
+    const { user } = setUp();
+    await openExample(user);
+    await user.click(screen.getByRole('button', { name: 'montant' }));
+    const panel = screen.getByRole('region', { name: 'Colonne « montant »' });
+    expect(within(panel).getByText('12,00')).toBeInTheDocument();
+    expect(within(panel).queryByText(/lignes sur/)).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Fermer la colonne' })).toBeInTheDocument();
+    expect(screen.getByText('Lecture')).toBeInTheDocument();
+    expect(
+      screen.getByText('Point-virgule', { exact: false, selector: '.visually-hidden' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Tabulation' })).toBeInTheDocument();
+    await user.click(
+      within(panel).getAllByRole('button', { name: /Filtrer sur 56,00/ })[0] as HTMLElement,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Filtre montant : 56,00' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Toutes sauf celles-ci' }));
+    expect(
+      await screen.findByRole('button', { name: 'Retirer le filtre montant : tout sauf 56,00' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Colonnes' }));
+    const cards = screen.getAllByRole('article');
+    expect(within(cards[0] as HTMLElement).getByText(/2 en double/)).toBeInTheDocument();
+    expect(
+      within(cards[1] as HTMLElement).getByText(/1 au format jj\/mm\/aaaa/),
+    ).toBeInTheDocument();
+  });
+
+  it('names the save items with their hints, and keeps the guard choice', async () => {
+    const { user, session } = setUp();
+    await openExample(user);
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(
+      screen.getByRole('menuitem', { name: /^Enregistrer en CSV, comme reçu, point-virgule/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Protéger les formules/ }));
+    await user.keyboard('{Escape}');
+    await act(() => session.openText('a;b\n1;2\n', 'autre.csv'));
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(screen.getByRole('menuitemcheckbox', { name: /Protéger les formules/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+  });
+
+  it('keeps the sentence of an alias for the empty screen only (A1)', async () => {
+    const { user } = setUp({ slug: 'csv-validator' });
+    await user.click(screen.getByRole('button', { name: 'Essayer avec un exemple' }));
+    await screen.findByRole('tab', { name: /Vérifier/, selected: true });
+    expect(screen.queryByText(/les guillemets jamais fermés/)).not.toBeInTheDocument();
   });
 });

@@ -508,6 +508,7 @@ span.csv-pill-label {
 }
 
 .grid-th-type {
+  flex: none;
   overflow: hidden;
   color: var(--zap-muted);
   font-size: 12px;
@@ -517,6 +518,7 @@ span.csv-pill-label {
 
 .grid-fill {
   display: block;
+  flex: none;
   height: 4px;
   margin-top: auto;
   overflow: hidden;
@@ -667,7 +669,7 @@ span.csv-pill-label {
 
 .csv-facts > div {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) auto;
+  grid-template-columns: 112px minmax(0, 1fr);
   align-items: baseline;
   gap: 8px;
 }
@@ -682,10 +684,19 @@ span.csv-pill-label {
 }
 
 .csv-facts code {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   font: 13px var(--zap-font-mono);
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
 }
 
+/* « Voir ces lignes » under its number: the value out of type keeps one line. */
 .csv-facts .csv-link {
+  grid-column: 2;
+  justify-self: start;
   font-size: 13px;
 }
 
@@ -977,6 +988,10 @@ span.csv-pill-label {
   min-width: 320px;
 }
 
+.csv-menu-label {
+  white-space: nowrap;
+}
+
 .csv-box {
   display: inline-grid;
   flex: none;
@@ -998,6 +1013,22 @@ span.csv-pill-label {
 }
 
 /* ---- Phone (useNarrow) ---- */
+@media (max-width: 899px) {
+  .csv-drop-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .csv-tabs .json-tab > svg {
+    display: none;
+  }
+
+  .csv-tabs .json-tab {
+    padding-inline: 10px;
+  }
+}
+
 @media (max-width: 719px) {
   .csv-empty-wrap {
     padding: 16px 12px 8px;

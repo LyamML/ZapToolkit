@@ -12,7 +12,7 @@ import {
 import { Icon } from '../../ui/icons';
 import { Check } from '../json-workshop/parts';
 import { CellText } from './CellText';
-import { delimiterShown, formatCount, formatDate, formatValue } from './format';
+import { delimiterShown, formatColumnValue, formatCount, formatDate, formatValue } from './format';
 import type { CsvTexts } from './texts';
 
 const OPERATORS: readonly FilterOperator[] = [
@@ -41,7 +41,6 @@ function operatorsFor(profile: ColumnProfile): readonly FilterOperator[] {
 
 interface ColumnDetailProps {
   readonly profile: ColumnProfile;
-  readonly rows: number;
   readonly filters: readonly TableFilter[];
   readonly t: CsvTexts;
   readonly locale: Locale;
@@ -52,7 +51,6 @@ interface ColumnDetailProps {
 /** The detail of a column (spec § 2.3): its numbers, its frequent values, a filter form. */
 export function ColumnDetail({
   profile,
-  rows,
   filters,
   t,
   locale,
@@ -91,13 +89,14 @@ export function ColumnDetail({
 
   const stats: [string, string][] = [];
   if (profile.numbers !== undefined) {
-    const { min, max, mean, median, sum } = profile.numbers;
+    const { min, max, mean, median, sum, decimals } = profile.numbers;
+    const written = (value: number) => formatColumnValue(value, decimals, locale);
     stats.push(
-      [t.min, formatValue(min, locale)],
-      [t.max, formatValue(max, locale)],
+      [t.min, written(min)],
+      [t.max, written(max)],
       [t.mean, formatValue(mean, locale)],
-      [t.median, formatValue(median, locale)],
-      [t.sum, formatValue(sum, locale)],
+      [t.median, written(median)],
+      [t.sum, written(sum)],
     );
   } else if (profile.dates !== undefined) {
     stats.push(
@@ -117,7 +116,7 @@ export function ColumnDetail({
         <h2 id={title} className="csv-side-title">
           {t.columnTitle(profile.name)}
         </h2>
-        <button type="button" className="icon-button" aria-label={t.close} onClick={onClose}>
+        <button type="button" className="icon-button" aria-label={t.closeColumn} onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
       </div>
@@ -247,9 +246,6 @@ export function ColumnDetail({
           {t.addFilter}
         </button>
       </form>
-      <p className="visually-hidden">
-        {t.rowsOf(count(profile.filled + profile.empty), count(rows))}
-      </p>
     </section>
   );
 }
@@ -289,7 +285,11 @@ export function ReadingSection({
         <Icon name="sliders" size={18} />
         {t.reading}
         <small>
-          {detected} · {encodingName}
+          <span aria-hidden="true">{detected}</span>
+          <span className="visually-hidden">
+            {t.delimiterNames[summary.delimiter] ?? detected},
+          </span>{' '}
+          · {encodingName}
         </small>
       </h2>
       <label className="json-field">
@@ -312,7 +312,9 @@ export function ReadingSection({
             </option>
             {DELIMITERS.map((delimiter) => (
               <option key={delimiter} value={delimiter}>
-                {t.delimiterNames[delimiter]} ({delimiterShown(delimiter, t)})
+                {delimiter === '\t'
+                  ? t.delimiterNames[delimiter]
+                  : `${t.delimiterNames[delimiter] ?? delimiter} (${delimiter})`}
               </option>
             ))}
             <option value="other">{t.otherDelimiter}</option>

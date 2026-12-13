@@ -54,6 +54,10 @@ export interface CsvState {
   readonly notice?: CsvNotice | undefined;
   /** More than one file was given: only the first is open. */
   readonly firstOnly: boolean;
+  /** Counts the tables opened (not read again): the page moves the focus and says it. */
+  readonly opened: number;
+  /** A change of the view is being counted: the count shown is the one before. */
+  readonly counting: boolean;
 }
 
 /** Rows asked around the screen, so that a short scroll needs nothing new. */
@@ -92,6 +96,8 @@ export class CsvWorkshopSession implements Store<CsvState> {
     count: 0,
     version: 0,
     firstOnly: false,
+    opened: 0,
+    counting: false,
   };
   private readonly listeners = new Set<() => void>();
   /** The part of the view the grid shows, asked again after each change of the view. */
@@ -327,7 +333,7 @@ export class CsvWorkshopSession implements Store<CsvState> {
       if (opening !== this.openings) return;
       this.kept = undefined;
       this.wanted = undefined;
-      this.set({ fromFile, firstOnly });
+      this.set({ fromFile, firstOnly, opened: this.state.opened + 1 });
       // A pasted text has no name of its own: it keeps the one the page gave it.
       this.showTable({ ...summary, name: summary.name ?? name }, settings);
     } catch (error) {
@@ -348,6 +354,7 @@ export class CsvWorkshopSession implements Store<CsvState> {
       count: summary.rows,
       version: 0,
       window: undefined,
+      counting: false,
     });
     void this.fetchWindow();
   }
@@ -378,24 +385,25 @@ export class CsvWorkshopSession implements Store<CsvState> {
       window: undefined,
       notice: undefined,
       firstOnly: false,
+      counting: false,
     });
   }
 
   private async changeView(query: ViewQuery): Promise<void> {
     if (this.state.phase !== 'open') return;
     const previous = this.state.query;
-    this.set({ query, notice: undefined });
+    this.set({ query, notice: undefined, counting: true });
     try {
       const { version, count } = await this.worker.request({ type: 'view', query });
       if (this.state.query !== query) return;
-      this.set({ version, count, window: undefined });
+      this.set({ version, count, window: undefined, counting: false });
       await this.fetchWindow();
     } catch (error) {
       if (this.lost(error) || this.state.query !== query) return;
       const failure = failureOf(error);
       if (failure.code === 'superseded') return;
       // E5: the view stays the one shown.
-      this.set({ query: previous, notice: { failure } });
+      this.set({ query: previous, notice: { failure }, counting: false });
     }
   }
 

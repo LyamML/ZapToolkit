@@ -2,8 +2,9 @@ import { useId } from 'react';
 
 import type { Locale } from '../../app/i18n/Locale';
 import type { ColumnProfile } from '../../engines/csv/profile/ColumnProfiler';
+import { classifyValue } from '../../engines/csv/profile/ValueClassifier';
 import { CellText } from './CellText';
-import { formatCount, formatDate, formatShare, formatValue } from './format';
+import { formatColumnValue, formatCount, formatDate, formatShare } from './format';
 import type { CsvTexts } from './texts';
 
 /** The small bars of a column of numbers or dates: drawn, its numbers said in text. */
@@ -27,6 +28,31 @@ function Histogram({
   );
 }
 
+/**
+ * The values out of a column of dates written in the other form of date (« 1 au format
+ * jj/mm/aaaa »), as the examples kept show; any other column says « 1 hors type ».
+ */
+function outOfTypeNote(
+  profile: ColumnProfile,
+  t: CsvTexts,
+  count: (value: number) => string,
+): string {
+  const other =
+    profile.family === 'date-iso'
+      ? 'date-fr'
+      : profile.family === 'date-fr'
+        ? 'date-iso'
+        : undefined;
+  const format = other === undefined ? undefined : t.dateFormats[other];
+  const allOther =
+    other !== undefined &&
+    profile.outOfTypeExamples.length === profile.outOfType &&
+    profile.outOfTypeExamples.every((example) => classifyValue(example.value).kind === other);
+  return allOther && format !== undefined
+    ? t.otherDateFormat(count(profile.outOfType), format)
+    : t.outOfTypeCount(count(profile.outOfType));
+}
+
 function ColumnCard({
   profile,
   rows,
@@ -46,24 +72,25 @@ function ColumnCard({
   const count = (value: number) => formatCount(value, locale);
   const filled = rows === 0 ? 0 : (100 * profile.filled) / rows;
   const notes: string[] = [];
+  const repeated = profile.filled - profile.distinct;
   notes.push(
     profile.distinctCapped
       ? t.distinctMore(count(profile.distinct))
       : profile.distinct === rows
         ? t.distinctOf(count(profile.distinct), count(rows))
-        : t.distinctCount(count(profile.distinct)),
+        : // Nearly all different (an id): the few repeated values are what matters.
+          repeated > 0 && repeated * 10 <= profile.filled
+          ? t.inDouble(count(repeated))
+          : t.distinctCount(count(profile.distinct)),
   );
-  if (profile.outOfType > 0) notes.push(t.outOfTypeCount(count(profile.outOfType)));
+  if (profile.outOfType > 0) notes.push(outOfTypeNote(profile, t, count));
   if (profile.edgeSpaces > 0)
     notes.push(t.edgeCount(count(profile.edgeSpaces), profile.edgeSpaces));
   const { numbers, dates, histogram } = profile;
   let range: [string, string, string] | undefined;
   if (numbers !== undefined) {
-    range = [
-      formatValue(numbers.min, locale),
-      formatValue(numbers.median, locale),
-      formatValue(numbers.max, locale),
-    ];
+    const written = (value: number) => formatColumnValue(value, numbers.decimals, locale);
+    range = [written(numbers.min), written(numbers.median), written(numbers.max)];
   } else if (dates !== undefined) {
     range = [formatDate(dates.min, locale), '', formatDate(dates.max, locale)];
   }

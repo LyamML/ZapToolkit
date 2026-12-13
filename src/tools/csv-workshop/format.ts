@@ -22,6 +22,14 @@ export function formatValue(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
 }
 
+/** A value of a column of numbers, with the decimals the column writes (« 12,00 »). */
+export function formatColumnValue(value: number, decimals: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: Math.max(decimals, 2),
+  }).format(value);
+}
+
 /** A date of a column of dates (times in milliseconds, read as UTC). */
 export function formatDate(time: number, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
@@ -106,7 +114,7 @@ export function problemTitle(problem: ProblemSummary, locale: Locale): string {
           ? 'Ligne vide'
           : 'Empty line';
     case 'edge-spaces':
-      return fr ? 'Espaces au bord d’une cellule' : 'Spaces at the edge of a cell';
+      return fr ? 'Espaces au bord d’une cellule' : 'Spaces at the start or end of a cell';
     case 'invisible':
       return fr ? 'Caractères invisibles' : 'Invisible characters';
     case 'mixed-line-endings':
@@ -243,6 +251,13 @@ export function filterLabel(
       default:
         label = t.pill.column(name, t.operators[filter.operator], filter.value);
     }
+  }
+  if (filter.invert === true && filter.kind === 'column' && filter.operator === 'equals') {
+    // « montant : tout sauf 56,00 », as the mock-up writes it.
+    return t.pill.notEquals(
+      summary.names[filter.column] ?? '',
+      filter.value === '' ? '·' : filter.value,
+    );
   }
   return filter.invert === true ? t.pill.inverted(label) : label;
 }

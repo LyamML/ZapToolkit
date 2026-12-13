@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { csvToDataHandoff, workshopHandoff } from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
@@ -49,6 +49,14 @@ const LINE_BREAK_NAMES: Readonly<Record<string, string>> = {
   '\r': 'CR',
 };
 
+/** The order of the tabs, for the arrows. */
+const TABS: readonly CsvTab[] = ['table', 'columns', 'check'];
+
+/** A paste inside the grid is not a new table: Ctrl V there never replaces it. */
+function inGrid(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="grid"]') !== null;
+}
+
 function isTyping(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -83,7 +91,6 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   const [widths, setWidths] = useState<ReadonlyMap<number, number>>(new Map());
   const [searchInput, setSearchInput] = useState('');
   const [searchShown, setSearchShown] = useState(false);
-  const [noteOpen, setNoteOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [localNotice, setLocalNotice] = useState<string | undefined>(undefined);
@@ -92,6 +99,8 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   const [guarded, setGuarded] = useState<number | undefined>(undefined);
   const messageTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const searchField = useRef<HTMLInputElement>(null);
+  const summaryRef = useRef<HTMLParagraphElement>(null);
+  const tabRefs = useRef(new Map<CsvTab, HTMLButtonElement>());
   const baseId = useId();
   const drawerId = `${baseId}-drawer`;
   const drawerTitle = `${baseId}-drawer-title`;
@@ -104,7 +113,6 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   if (shownPreset !== preset) {
     setShownPreset(preset);
     setTab(tabOf(preset));
-    setNoteOpen(true);
   }
 
   // A new table: its own columns, widths and cells.
@@ -126,6 +134,26 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
       }
     }
   }
+
+  // A table just opened: the focus goes to its summary, which a screen reader then reads, and
+  // the opening is said (example, file, paste: the button used is gone).
+  const [shownOpened, setShownOpened] = useState(state.opened);
+  const [summaryFocus, setSummaryFocus] = useState(0);
+  if (shownOpened !== state.opened) {
+    setShownOpened(state.opened);
+    if (summary !== undefined) {
+      setMessage(
+        t.opened(
+          summary.name ?? `${t.pastedName}.csv`,
+          t.size(count(summary.rows), count(summary.columns), summary.rows, summary.columns),
+        ),
+      );
+      if (preset !== 'sort-filter') setSummaryFocus((request) => request + 1);
+    }
+  }
+  useEffect(() => {
+    if (summaryFocus > 0) summaryRef.current?.focus();
+  }, [summaryFocus]);
 
   // The search field takes the keyboard when it is asked for (sort-filter, the phone's icon).
   useEffect(() => {
@@ -161,7 +189,13 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   // Ctrl V anywhere on the page: a file or a table (spec § 2.1, step 2).
   useEffect(() => {
     function onPaste(event: ClipboardEvent): void {
-      if (isTyping(event.target) || document.querySelector('dialog[open]') !== null) return;
+      if (
+        isTyping(event.target) ||
+        inGrid(event.target) ||
+        document.querySelector('dialog[open]') !== null
+      ) {
+        return;
+      }
       const data = event.clipboardData;
       if (data === null) return;
       const files = [...data.files];
@@ -354,11 +388,19 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
     [session],
   );
 
+  // Kept at the same place in both screens: what it says when a table opens is heard.
+  const live = (
+    <p className="visually-hidden" role="status">
+      {message}
+    </p>
+  );
+
   // ---- Empty screen and opening ----
   if (state.phase !== 'open' || summary === undefined) {
     const refusal = state.notice;
     return (
       <>
+        {live}
         <div className="csv-tool is-empty">
           <ToolBand
             toolId={CSV_WORKSHOP_ID}
@@ -424,6 +466,16 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
     ...(summary.received.bom ? ['BOM'] : []),
   ].join(' · ');
   const onlyShown = viewOnly && filtered;
+  /** A delimiter as read aloud: « point-virgule », not « ; ». */
+  const delimiterSaid = (delimiter: string) =>
+    (t.delimiterNames[delimiter] ?? delimiter).toLocaleLowerCase(locale);
+  const receivedSaid = [
+    t.asReceived,
+    delimiterSaid(summary.delimiter),
+    'UTF-8',
+    LINE_BREAK_NAMES[summary.received.lineBreak] ?? 'LF',
+    ...(summary.received.bom ? ['BOM'] : []),
+  ].join(', ');
 
   const saveItems: MenuItem[] = [
     {
@@ -431,6 +483,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
       key: 'csv',
       label: t.saveCsv,
       hint: receivedHint,
+      hintLabel: receivedSaid,
       onSelect: () => void save('as-received'),
     },
     {
@@ -438,6 +491,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
       key: 'excel',
       label: t.excel,
       hint: '; · BOM · CRLF',
+      hintLabel: `${delimiterSaid(';')}, BOM, CRLF`,
       onSelect: () => void save('excel-fr'),
     },
     { kind: 'action', key: 'json', label: t.saveJson, onSelect: () => void save('json') },
@@ -445,7 +499,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
     {
       kind: 'check',
       key: 'view',
-      label: t.viewOnly(count(state.count)),
+      label: t.viewOnly(count(state.count), state.count),
       checked: onlyShown,
       disabled: !filtered,
       onToggle: (checked) => {
@@ -500,7 +554,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   );
 
   const summaryLine = (
-    <p className="csv-summary" aria-label={t.summaryLabel}>
+    <p ref={summaryRef} className="csv-summary" aria-label={t.summaryLabel} tabIndex={-1}>
       <strong className="csv-file cell-text">{summary.name ?? `${t.pastedName}.csv`}</strong>
       <span>
         {narrow
@@ -570,7 +624,10 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
       key: `f${String(index)}`,
       label: filterLabel(item, summary, t, locale),
       inverted: item.invert === true,
-      onRemove: () => void session.removeFilter(index),
+      onRemove: () => {
+        void session.removeFilter(index);
+        focusAfterPill();
+      },
       onInvert: () => void session.invertFilter(index),
     })),
     ...(query.search === ''
@@ -583,11 +640,33 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
             onRemove: () => {
               setSearchInput('');
               void session.setSearch('');
+              focusAfterPill();
             },
             onInvert: undefined,
           },
         ]),
   ];
+
+  /** A pill removed takes its button away: the search, or the grid on a phone, gets the focus. */
+  function focusAfterPill(): void {
+    if (narrow && !searchShown) setFocusRequest((request) => request + 1);
+    else setSearchFocus((request) => request + 1);
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>): void {
+    const index = TABS.indexOf(tab);
+    const moves: Record<string, CsvTab | undefined> = {
+      ArrowRight: TABS[(index + 1) % TABS.length],
+      ArrowLeft: TABS[(index - 1 + TABS.length) % TABS.length],
+      Home: TABS[0],
+      End: TABS[TABS.length - 1],
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setTab(next);
+    tabRefs.current.get(next)?.focus();
+  }
 
   const notices: React.JSX.Element[] = [];
   if (state.notice !== undefined) {
@@ -624,6 +703,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   let stage: React.JSX.Element;
   let statusLeft: string;
   let statusRight: string | undefined;
+  let statusQuiet: string | undefined;
   if (tab === 'table') {
     stage = (
       <TableView
@@ -646,17 +726,18 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
         onResize={resize}
       />
     );
-    statusLeft = t.shown(count(state.count), count(summary.rows));
-    const parts: string[] = [];
-    if (sortName !== undefined && query.sort !== undefined) {
-      parts.push(t.sortedBy(sortName, query.sort.direction === 'asc' ? t.sortAsc : t.sortDesc));
-    }
+    statusLeft = t.shown(count(state.count), count(summary.rows), state.count);
+    statusRight =
+      sortName !== undefined && query.sort !== undefined
+        ? t.sortedBy(sortName, query.sort.direction === 'asc' ? t.sortAsc : t.sortDesc)
+        : undefined;
+    // Shown, never announced: it changes with each arrow key.
     const line = state.window?.rows[active.row - state.window.from]?.line;
     if (active.row >= 0 && line !== undefined && activeValue !== undefined) {
-      const shown = activeValue.length > 60 ? `${activeValue.slice(0, 60)}…` : activeValue;
-      parts.push(t.cellAt(`${columnLetters(active.column)}${String(line)}`, shown));
+      const value = activeValue.trim() === '' ? t.emptyCell : activeValue;
+      const shown = value.length > 60 ? `${value.slice(0, 60)}…` : value;
+      statusQuiet = t.cellAt(`${columnLetters(active.column)}${String(line)}`, shown);
     }
-    statusRight = parts.length === 0 ? undefined : parts.join(' · ');
   } else if (tab === 'columns') {
     stage = (
       <div className="csv-scroll">
@@ -696,29 +777,12 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
 
   const side = (
     <>
-      {note !== '' && noteOpen && (
-        <div className="csv-note" role="note">
-          <Icon name="info" size={18} />
-          <p>{note}</p>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t.closeNote}
-            onClick={() => {
-              setNoteOpen(false);
-            }}
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
       {profile === undefined ? (
         <p className="csv-pick">{tab === 'columns' ? t.pickColumn : t.pickHeader}</p>
       ) : (
         <ColumnDetail
           key={profile.column}
           profile={profile}
-          rows={summary.rows}
           filters={query.filters}
           t={t}
           locale={locale}
@@ -740,6 +804,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
 
   return (
     <>
+      {live}
       <div className={`csv-tool json-tool${narrow ? ' has-bottom' : ''}`}>
         <ToolBand
           toolId={CSV_WORKSHOP_ID}
@@ -748,9 +813,6 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
           icon="grid"
           tint="green"
         />
-        <p className="visually-hidden" role="status">
-          {message}
-        </p>
         <div className="json-bar csv-bar">
           <FileButton
             className="icon-button icon-button-outlined json-open"
@@ -771,15 +833,26 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
             {tabs.map((entry) => (
               <button
                 key={entry.id}
+                ref={(element) => {
+                  if (element === null) tabRefs.current.delete(entry.id);
+                  else tabRefs.current.set(entry.id, element);
+                }}
                 type="button"
                 role="tab"
                 id={`${baseId}-${entry.id}`}
                 aria-selected={tab === entry.id}
                 aria-controls={`${baseId}-panel`}
+                aria-label={
+                  entry.id === 'check' && problems > 0
+                    ? t.checkTab(count(problems), problems)
+                    : undefined
+                }
+                tabIndex={tab === entry.id ? 0 : -1}
                 className="json-tab"
                 onClick={() => {
                   setTab(entry.id);
                 }}
+                onKeyDown={onTabKey}
               >
                 <Icon name={entry.icon} size={16} />
                 {entry.label}
@@ -841,9 +914,11 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
               </span>
             ))}
             <span className="csv-pills-count">
-              {narrow
-                ? t.rowsOfShort(count(state.count), count(summary.rows))
-                : t.rowsOf(count(state.count), count(summary.rows))}
+              {state.counting
+                ? t.counting
+                : narrow
+                  ? t.rowsOfShort(count(state.count), count(summary.rows))
+                  : t.rowsOf(count(state.count), count(summary.rows), state.count)}
             </span>
           </div>
         )}
@@ -857,7 +932,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
               aria-labelledby={`${baseId}-${tab}`}
             >
               {stage}
-              <StatusLine text={statusLeft} right={statusRight} />
+              <StatusLine text={statusLeft} right={statusRight} quiet={statusQuiet ?? ''} />
             </div>
             {!narrow && (
               <aside className="json-side csv-side" aria-label={t.actions}>

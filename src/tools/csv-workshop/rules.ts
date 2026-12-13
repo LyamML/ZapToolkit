@@ -20,8 +20,10 @@ export function actionOf(problem: ProblemSummary): ProblemAction | undefined {
 /** Width of a column before the user changes it: narrow for numbers, wide for texts. */
 export function defaultWidth(profile: ColumnProfile | undefined): number {
   if (profile === undefined) return 160;
-  if (profile.type === 'number' || profile.type === 'boolean') return 128;
-  if (profile.type === 'date') return 150;
+  // « Nombre · 1 hors type » is read whole under the name.
+  const typeLine = profile.outOfType > 0 ? 176 : 0;
+  if (profile.type === 'number' || profile.type === 'boolean') return Math.max(128, typeLine);
+  if (profile.type === 'date') return Math.max(150, typeLine);
   return 200;
 }
 

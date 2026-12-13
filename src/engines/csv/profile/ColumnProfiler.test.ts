@@ -13,6 +13,14 @@ function column(values: readonly string[], naAsEmpty = false) {
   return profileColumn(table, 0, { naAsEmpty });
 }
 
+describe('profileColumn, decimals', () => {
+  it('keeps the most decimals written, none for integers, at most 6', () => {
+    expect(column(['1', '2', '30']).profile.numbers?.decimals).toBe(0);
+    expect(column(['1.5', '2.125', '3']).profile.numbers?.decimals).toBe(3);
+    expect(column(['1,123456789', '2,5']).profile.numbers?.decimals).toBe(6);
+  });
+});
+
 describe('profileColumn', () => {
   it('types a column of French numbers, one value out of the type counted apart', () => {
     const values = [
@@ -28,6 +36,7 @@ describe('profileColumn', () => {
     expect(profile.numbers?.max).toBe(30.5);
     expect(profile.numbers?.sum).toBeCloseTo(480);
     expect(profile.numbers?.median).toBe(16);
+    expect(profile.numbers?.decimals).toBe(2);
     expect(index.isTyped(30)).toBe(false);
     expect(index.isTyped(0)).toBe(true);
     expect(index.numberAt(1)).toBe(2.5);

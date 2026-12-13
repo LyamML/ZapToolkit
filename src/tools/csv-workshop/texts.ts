@@ -2,8 +2,14 @@ import { defineMessages } from '../../app/i18n/translations';
 import type { ColumnType } from '../../engines/csv/profile/ValueClassifier';
 import type { FilterOperator } from '../../engines/csv/query/TableQuery';
 
+/** English: one row, zero rows. */
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
+}
+
+/** French: zéro ligne, une ligne, deux lignes. */
+function pluriel(count: number, one: string, many: string): string {
+  return count < 2 ? one : many;
 }
 
 /** The numbers of a text are written by the caller, in the language of the page. */
@@ -37,7 +43,7 @@ const en = {
   size: (rows: N, columns: N, rowCount: number, columnCount: number) =>
     `${rows} ${plural(rowCount, 'row', 'rows')} × ${columns} ${plural(columnCount, 'column', 'columns')}`,
   sizeShort: (rows: N, columns: N) => `${rows} × ${columns}`,
-  emptyShare: (share: N) => `${share} % empty`,
+  emptyShare: (share: N) => `${share}% empty`,
   duplicates: (count: N, n: number) => `${count} ${plural(n, 'duplicate', 'duplicates')}`,
   problems: (count: N, n: number) => `${count} ${plural(n, 'problem', 'problems')}`,
   // Tabs and search
@@ -45,7 +51,7 @@ const en = {
   tabs: { table: 'Table', columns: 'Columns', check: 'Check' },
   search: 'Search the table',
   searchOpen: 'Search',
-  rowsOf: (shown: N, total: N) => `${shown} rows of ${total}`,
+  rowsOf: (shown: N, total: N, n: number) => `${shown} ${plural(n, 'row', 'rows')} of ${total}`,
   rowsOfShort: (shown: N, total: N) => `${shown} of ${total}`,
   filters: 'Filters',
   removeFilter: (label: string) => `Remove the filter ${label}`,
@@ -59,19 +65,24 @@ const en = {
   sortAsc: 'ascending',
   sortDesc: 'descending',
   outOfType: (count: N) => `${count} out of type`,
-  filled: (share: N) => `${share} % filled`,
+  filled: (share: N) => `${share}% filled`,
   emptyCell: 'empty',
   spaceCell: 'spaces',
   noRows: 'No row matches.',
   cutCell: 'The value is longer: copy the cell to get it whole.',
   // Status line
-  shown: (shown: N, total: N) => `${shown} rows of ${total} shown`,
+  shown: (shown: N, total: N, n: number) =>
+    `${shown} ${plural(n, 'row', 'rows')} of ${total} shown`,
+  opened: (name: string, size: string) => `${name} open, ${size}`,
+  closeColumn: 'Close the column',
+  checkTab: (count: N, n: number) => `Check, ${count} ${plural(n, 'problem', 'problems')}`,
+  counting: 'counting…',
   sortedBy: (name: string, direction: string) => `sort: ${name}, ${direction}`,
   cellAt: (address: string, value: string) => `${address}: ${value}`,
   columnCount: (count: N, n: number) => `${count} ${plural(n, 'column', 'columns')}`,
   statsOver: (rows: N) => `statistics over the ${rows} rows`,
-  problemCount: (count: N, n: number) => `${count} ${plural(n, 'problem', 'problems')} of form`,
-  noProblem: 'No problem of form',
+  problemCount: (count: N, n: number) => `${count} shape ${plural(n, 'problem', 'problems')}`,
+  noProblem: 'No shape problems',
   copied: 'Copied',
   // Types
   types: {
@@ -91,7 +102,7 @@ const en = {
   empty: 'Empty',
   distinct: 'Distinct',
   distinctMore: (count: N) => `over ${count}`,
-  edgeSpaces: 'Spaces at the edge',
+  edgeSpaces: 'Spaces at the start or end',
   outOfTypeLabel: 'Out of type',
   seeRows: 'See these rows',
   min: 'Min',
@@ -123,7 +134,7 @@ const en = {
     empty: 'is empty',
     'not-empty': 'is not empty',
     'out-of-type': 'is out of type',
-    'edge-spaces': 'has spaces at the edge',
+    'edge-spaces': 'has spaces at the start or end',
   } satisfies Record<FilterOperator, string>,
   pill: {
     column: (name: string, operator: string, value: string) =>
@@ -131,8 +142,9 @@ const en = {
     equals: (name: string, value: string) => `${name}: ${value}`,
     empty: (name: string) => `${name}: empty`,
     outOfType: (name: string) => `${name}: out of type`,
-    edgeSpaces: (name: string) => `${name}: spaces at the edge`,
+    edgeSpaces: (name: string) => `${name}: spaces at the start or end`,
     inverted: (label: string) => `all but ${label}`,
+    notEquals: (name: string, value: string) => `${name}: all but ${value}`,
     search: (text: string) => `Search: “${text}”`,
     duplicates: 'Duplicate rows',
     rows: (title: string) => title,
@@ -140,11 +152,15 @@ const en = {
   // Columns tab
   noEmpty: 'no empty cell',
   emptyCount: (count: N, share: N, n: number) =>
-    `${count} empty ${plural(n, 'cell', 'cells')} (${share} %)`,
+    `${count} empty ${plural(n, 'cell', 'cells')} (${share}%)`,
+  inDouble: (count: N) => `${count} repeated`,
+  otherDateFormat: (count: N, format: string) => `${count} in the ${format} format`,
+  dateFormats: { 'date-iso': 'yyyy-mm-dd', 'date-fr': 'dd/mm/yyyy' } as Record<string, string>,
   distinctCount: (count: N) => `${count} distinct`,
   distinctOf: (count: N, rows: N) => `${count} distinct of ${rows}`,
   outOfTypeCount: (count: N) => `${count} out of type`,
-  edgeCount: (count: N, n: number) => `${count} ${plural(n, 'space', 'spaces')} at the edge`,
+  edgeCount: (count: N, n: number) =>
+    `${count} with ${plural(n, 'a space', 'spaces')} at the start or end`,
   minMedianMax: (min: string, median: string, max: string) =>
     `min ${min} · median ${median} · max ${max}`,
   histogram: (name: string) => `Spread of ${name}`,
@@ -154,7 +170,7 @@ const en = {
   shapeTitle: 'Shape of the file',
   shapeCount: (count: N, n: number) =>
     `${count} ${plural(n, 'problem', 'problems')}, found while reading`,
-  noShapeProblem: 'No problem of form was found.',
+  noShapeProblem: 'No shape problems were found.',
   goToLine: (line: N) => `Go to line ${line}`,
   seeColumn: 'See the column',
   severity: { error: 'To fix', warning: 'To look at' },
@@ -178,7 +194,8 @@ const en = {
   asReceived: 'as received',
   excel: 'For Excel (FR)',
   saveJson: 'Save as JSON',
-  viewOnly: (count: N) => `Only the ${count} rows shown`,
+  viewOnly: (count: N, n: number) =>
+    n === 1 ? 'Only the row shown' : `Only the ${count} rows shown`,
   guard: 'Protect formulas',
   guarded: (count: N, n: number) => `${count} ${plural(n, 'cell', 'cells')}`,
   copyTable: 'Copy the table',
@@ -198,7 +215,7 @@ const en = {
     tooManyCells: (limit: N) => `This table goes past ${limit} cells.`,
     tooManyColumns: (limit: N) => `This table goes past ${limit} columns.`,
     lineTooLong: (line: N) => `Line ${line} is longer than 1 MB.`,
-    notText: 'This file is not a text.',
+    notText: 'This file isn’t text.',
     timeout: 'This took too long. The table has not changed.',
     outputTooLarge: 'The file to save would be too large.',
     memory: 'The browser ran out of memory. Open the file again.',
@@ -213,12 +230,11 @@ const en = {
     check:
       'Open a file: rows too short, quotes never closed and other faults of form are listed here.',
   },
-  closeNote: 'Close this note',
   help: {
     steps: [
       'Drop a CSV or a TSV, paste it, or open the example.',
       'Sort with the button next to a column’s name; click the name to see the column and filter it.',
-      'Save as received, for Excel or as JSON, or copy the table.',
+      'Save it as received, for Excel or as JSON, or copy the table.',
     ],
     tips: [
       'To find duplicate rows in a customer file, click “duplicates” in the summary.',
@@ -256,16 +272,16 @@ const fr: CsvTexts = {
   firstFileOnly: 'Seul le premier fichier est ouvert.',
   summaryLabel: 'Résumé du tableau',
   size: (rows, columns, rowCount, columnCount) =>
-    `${rows} ${plural(rowCount, 'ligne', 'lignes')} × ${columns} ${plural(columnCount, 'colonne', 'colonnes')}`,
+    `${rows} ${pluriel(rowCount, 'ligne', 'lignes')} × ${columns} ${pluriel(columnCount, 'colonne', 'colonnes')}`,
   sizeShort: (rows, columns) => `${rows} × ${columns}`,
   emptyShare: (share) => `${share} % vides`,
-  duplicates: (count, n) => `${count} ${plural(n, 'doublon', 'doublons')}`,
-  problems: (count, n) => `${count} ${plural(n, 'problème', 'problèmes')}`,
+  duplicates: (count, n) => `${count} ${pluriel(n, 'doublon', 'doublons')}`,
+  problems: (count, n) => `${count} ${pluriel(n, 'problème', 'problèmes')}`,
   views: 'Vues',
   tabs: { table: 'Tableau', columns: 'Colonnes', check: 'Vérifier' },
   search: 'Chercher dans le tableau',
   searchOpen: 'Chercher',
-  rowsOf: (shown, total) => `${shown} lignes sur ${total}`,
+  rowsOf: (shown, total, n) => `${shown} ${pluriel(n, 'ligne', 'lignes')} sur ${total}`,
   rowsOfShort: (shown, total) => `${shown} sur ${total}`,
   filters: 'Filtres',
   removeFilter: (label) => `Retirer le filtre ${label}`,
@@ -283,12 +299,17 @@ const fr: CsvTexts = {
   spaceCell: 'espaces',
   noRows: 'Aucune ligne ne correspond.',
   cutCell: 'La valeur est plus longue : copie la cellule pour l’avoir en entier.',
-  shown: (shown, total) => `${shown} lignes sur ${total} affichées`,
+  shown: (shown, total, n) =>
+    `${shown} ${pluriel(n, 'ligne', 'lignes')} sur ${total} ${pluriel(n, 'affichée', 'affichées')}`,
+  opened: (name, size) => `${name} ouvert, ${size}`,
+  closeColumn: 'Fermer la colonne',
+  checkTab: (count, n) => `Vérifier, ${count} ${pluriel(n, 'problème', 'problèmes')}`,
+  counting: 'calcul…',
   sortedBy: (name, direction) => `tri : ${name}, ${direction}`,
   cellAt: (address, value) => `${address} : ${value}`,
-  columnCount: (count, n) => `${count} ${plural(n, 'colonne', 'colonnes')}`,
+  columnCount: (count, n) => `${count} ${pluriel(n, 'colonne', 'colonnes')}`,
   statsOver: (rows) => `statistiques sur les ${rows} lignes`,
-  problemCount: (count, n) => `${count} ${plural(n, 'problème', 'problèmes')} de forme`,
+  problemCount: (count, n) => `${count} ${pluriel(n, 'problème', 'problèmes')} de forme`,
   noProblem: 'Aucun problème de forme',
   copied: 'Copié',
   types: {
@@ -322,7 +343,7 @@ const fr: CsvTexts = {
   lengthOf: (count) => `${count} caractères`,
   topValues: 'Valeurs les plus fréquentes',
   filterValue: (value, count, n) =>
-    `Filtrer sur ${value} (${count} ${plural(n, 'ligne', 'lignes')})`,
+    `Filtrer sur ${value} (${count} ${pluriel(n, 'ligne', 'lignes')})`,
   filterColumn: 'Filtrer cette colonne',
   operator: 'Condition',
   value: 'Valeur',
@@ -349,23 +370,27 @@ const fr: CsvTexts = {
     outOfType: (name) => `${name} : hors type`,
     edgeSpaces: (name) => `${name} : espaces au bord`,
     inverted: (label) => `tout sauf ${label}`,
+    notEquals: (name, value) => `${name} : tout sauf ${value}`,
     search: (text) => `Recherche : « ${text} »`,
     duplicates: 'Lignes en double',
     rows: (title) => title,
   },
   noEmpty: 'aucune vide',
-  emptyCount: (count, share, n) => `${count} ${plural(n, 'vide', 'vides')} (${share} %)`,
+  emptyCount: (count, share, n) => `${count} ${pluriel(n, 'vide', 'vides')} (${share} %)`,
+  inDouble: (count) => `${count} en double`,
+  otherDateFormat: (count, format) => `${count} au format ${format}`,
+  dateFormats: { 'date-iso': 'aaaa-mm-jj', 'date-fr': 'jj/mm/aaaa' },
   distinctCount: (count) => `${count} distinctes`,
   distinctOf: (count, rows) => `${count} distinctes sur ${rows}`,
   outOfTypeCount: (count) => `${count} hors type`,
-  edgeCount: (count, n) => `${count} ${plural(n, 'espace', 'espaces')} au bord`,
+  edgeCount: (count, n) => `${count} ${pluriel(n, 'espace', 'espaces')} au bord`,
   minMedianMax: (min, median, max) => `min ${min} · médiane ${median} · max ${max}`,
   histogram: (name) => `Répartition de ${name}`,
   seeInTable: 'Voir dans le tableau',
   seeEmpty: 'Voir les vides',
   shapeTitle: 'Forme du fichier',
   shapeCount: (count, n) =>
-    `${count} ${plural(n, 'problème', 'problèmes')}, ${plural(n, 'trouvé', 'trouvés')} à la lecture`,
+    `${count} ${pluriel(n, 'problème', 'problèmes')}, ${pluriel(n, 'trouvé', 'trouvés')} à la lecture`,
   noShapeProblem: 'Aucun problème de forme n’a été trouvé.',
   goToLine: (line) => `Aller à la ligne ${line}`,
   seeColumn: 'Voir la colonne',
@@ -385,16 +410,17 @@ const fr: CsvTexts = {
   asReceived: 'comme reçu',
   excel: 'Pour Excel (FR)',
   saveJson: 'Enregistrer en JSON',
-  viewOnly: (count) => `Seulement les ${count} lignes affichées`,
+  viewOnly: (count, n) =>
+    n === 1 ? 'Seulement la ligne affichée' : `Seulement les ${count} lignes affichées`,
   guard: 'Protéger les formules',
-  guarded: (count, n) => `${count} ${plural(n, 'cellule', 'cellules')}`,
+  guarded: (count, n) => `${count} ${pluriel(n, 'cellule', 'cellules')}`,
   copyTable: 'Copier le tableau',
   otherFormat: 'Autre format…',
   otherFormatHint: 'Formats de données',
   jsonWorkshop: 'Ouvrir dans l’Atelier JSON',
   tooBigToPass: 'Ce tableau est trop grand pour être passé. Enregistre-le, puis ouvre le fichier.',
   savedGuarded: (count, n) =>
-    `Enregistré. ${count} ${plural(n, 'cellule commence', 'cellules commencent')} par une apostrophe.`,
+    `Enregistré. ${count} ${pluriel(n, 'cellule commence', 'cellules commencent')} par une apostrophe.`,
   fellBack: 'Ce fichier n’est pas en UTF-8. Il est lu en Windows-1252.',
   oneColumn: 'Une seule colonne trouvée. Choisis le séparateur dans Lecture.',
   failures: {
@@ -420,7 +446,6 @@ const fr: CsvTexts = {
     check:
       'Ouvre un fichier : les lignes trop courtes, les guillemets jamais fermés et les autres fautes de forme sont listés ici.',
   },
-  closeNote: 'Fermer cette note',
   help: {
     steps: [
       'Dépose un CSV ou un TSV, colle-le ou ouvre l’exemple.',

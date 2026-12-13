@@ -78,7 +78,7 @@ describe('format', () => {
       ],
     });
     expect(problemDetail(spaces, 'fr')).toBe('5 cellules : ville (4) et client (1).');
-    expect(problemTitle(spaces, 'en')).toBe('Spaces at the edge of a cell');
+    expect(problemTitle(spaces, 'en')).toBe('Spaces at the start or end of a cell');
     const quote = problem({ kind: 'unclosed-quote', first: { row: 3, line: 5, column: 1 } });
     expect(problemTitle(quote, 'fr')).toBe('Guillemet jamais fermé');
     expect(problemDetail(quote, 'en')).toBe('Line 5: the cell runs to the end of the line.');

@@ -417,6 +417,22 @@
   font-weight: 500;
 }
 
+.json-status-said {
+  display: contents;
+}
+
+.json-status-quiet {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.json-status-said:not(:has(.json-status-right)) + .json-status-quiet {
+  margin-left: auto;
+}
+
 /* ---- Banners over the editor ---- */
 .json-banner {
   display: flex;
