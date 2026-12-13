@@ -49,6 +49,23 @@ export function foldWithSources(text: string, matchCase = false): FoldedText {
   return { text: folded, sources };
 }
 
+const SPACES_ALL = /[\s\u00a0\u2007\u202f\u2009\u200a\u3000]/gu;
+const SPELLED_ALL = /[œŒæÆß]/gu;
+const MARKS = /\p{Mn}/gu;
+
+/**
+ * The same fold as `foldWithSources`, in one pass over the whole text and without the way
+ * back: for a search that only asks whether a text holds the query.
+ */
+export function foldText(text: string, matchCase = false): string {
+  const bare = text
+    .replace(SPACES_ALL, ' ')
+    .replace(SPELLED_ALL, (character) => SPELLED[character] ?? character)
+    .normalize('NFKD')
+    .replace(MARKS, '');
+  return matchCase ? bare : bare.toLocaleLowerCase();
+}
+
 /** A query folded, its spaces collapsed and trimmed: what a search looks for. */
 export function foldQuery(query: string, matchCase = false): string {
   return foldWithSources(query, matchCase).text.replace(/ +/g, ' ').trim();

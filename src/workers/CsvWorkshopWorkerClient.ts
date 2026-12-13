@@ -17,6 +17,11 @@ export class CsvWorkerError extends Error {
   }
 }
 
+/** The buffer of a file being opened, moved to the worker. */
+function movedBytes(body: CsvRequestBody): Transferable[] {
+  return body.type === 'open' && body.source.kind === 'bytes' ? [body.source.bytes.buffer] : [];
+}
+
 /**
  * No time limit stops this worker: it keeps the file (question 18), and each operation stops
  * by itself past its own time (E5). The host never says « started », so no timer runs.
@@ -32,6 +37,7 @@ const LIMITS: Readonly<Record<CsvRequestType, number>> = {
   locate: NO_LIMIT,
   guarded: NO_LIMIT,
   save: NO_LIMIT,
+  'save-file': NO_LIMIT,
   close: NO_LIMIT,
 };
 
@@ -53,6 +59,10 @@ export class CsvWorkshopWorkerClient extends RequestWorkerClient<
       startWorker,
       limits: LIMITS,
       failure: (failure) => failure,
+      // The bytes of a file go to the worker, which keeps them: the page needs no copy. No
+      // request of this worker is ever started again (it has no time limit), so the moved
+      // buffer is never needed twice.
+      transfer: (body) => movedBytes(body as CsvRequestBody),
       error: (failure) => new CsvWorkerError(failure),
       onProgress: (_type, progress) => {
         this.listener?.(progress as OpenProgress);

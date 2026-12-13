@@ -112,6 +112,16 @@ describe('CsvWorkshop, opening', () => {
     });
   });
 
+  it('finds the delimiter when a line has text after a quote', () => {
+    const rows = Array.from({ length: 50 }, (_, index) => `x;${String(index)}`);
+    const text = ['a;b', ...rows.slice(0, 5), '"Dupont" Jean;1', ...rows.slice(5)].join('\n');
+    expect(opened(text)).toBeDefined();
+    expect(new CsvWorkshop().openTable({ kind: 'text', text })).toMatchObject({
+      delimiter: ';',
+      columns: 2,
+    });
+  });
+
   it('counts NA as empty when asked', () => {
     expect(
       opened('a\nNA\nx\n').reread({ ...DEFAULT_READ_SETTINGS, naAsEmpty: true }).emptyCells,
@@ -177,6 +187,24 @@ describe('CsvWorkshop, view', () => {
     expect(workshop.cellValue(0, 1)).toBe(long);
     expect(workshop.cellValue(9, 1)).toBe('');
     expect(workshop.positionOf(0)).toBe(1);
+  });
+
+  it('answers an empty value outside the table, rows and columns alike', () => {
+    const workshop = opened('a,b\n1,2\n3\n');
+    expect(workshop.cellValue(0, 1)).toBe('2');
+    expect(workshop.cellValue(1, 1)).toBe('');
+    expect(workshop.cellValue(0, 2)).toBe('');
+    expect(workshop.cellValue(0, -1)).toBe('');
+    expect(workshop.cellValue(-1, 0)).toBe('');
+    expect(workshop.cellValue(0.5, 0)).toBe('');
+  });
+
+  it('never cuts a preview inside a character written with two code units', () => {
+    const before = 'x'.repeat(CSV_WORKSHOP_LIMITS.cellPreview - 1);
+    const workshop = opened(`a\n${before}\u{1F600}tail\n`);
+    const cell = workshop.window(0, 1).rows[0]?.cells[0] ?? '';
+    expect(cell).toBe(before);
+    expect(workshop.window(0, 1).rows[0]?.cut).toEqual([0]);
   });
 
   it('sends the columns asked only, and keeps the window inside the view', () => {
@@ -258,6 +286,28 @@ describe('CsvWorkshop, saving', () => {
     expect(workshop.save({ target: 'excel-fr', guard: true, viewOnly: false }).text).toBe(
       '\u{feff}a;b\r\n1,5;"x y "\r\n',
     );
+  });
+
+  it('writes a file as UTF-8 bytes, the same as its text, without joining a string', () => {
+    const workshop = opened(ORDERS);
+    for (const target of ['as-received', 'excel-fr', 'json'] as const) {
+      for (const guard of [true, false]) {
+        const request = { target, guard, viewOnly: false };
+        const written = workshop.save(request);
+        const file = workshop.saveFile(request);
+        expect(new TextDecoder('utf-8', { ignoreBOM: true }).decode(file.bytes)).toBe(written.text);
+        expect(file.guarded).toBe(written.guarded);
+      }
+    }
+    expect(
+      new TextDecoder().decode(
+        opened('a\né\n').saveFile({
+          target: 'as-received',
+          guard: false,
+          viewOnly: false,
+        }).bytes,
+      ),
+    ).toBe('a\né\n');
   });
 
   it('copies the table as tab-separated text', () => {

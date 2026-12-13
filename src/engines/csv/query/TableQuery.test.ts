@@ -144,3 +144,30 @@ describe('fold', () => {
     expect(fold('Œuvre Éclair')).toBe('oeuvre eclair');
   });
 });
+
+describe('TableQuery, ties and size', () => {
+  it('puts texts the collation finds equal in code order, the same each time', () => {
+    const table = query({}, 'v\nb\na\nB\nA\na\n');
+    expect(run({ sort: { column: 0, direction: 'asc' } }, table)).toEqual([3, 1, 4, 2, 0]);
+    expect(run({ sort: { column: 0, direction: 'desc' } }, table)).toEqual([0, 2, 1, 4, 3]);
+  });
+
+  it('searches a large accented table well inside its time (spec § 3)', () => {
+    const lines = ['nom;ville;note'];
+    for (let row = 0; row < 120_000; row += 1) {
+      lines.push(
+        `Hélène Gérard ${String(row)};Besançon-sur-Mère;Élève très appliquée ${String(row)}`,
+      );
+    }
+    const table = new CsvTable(scanCsv(lines.join('\n'), { delimiter: ';' }), true);
+    const target = new TableQuery({ table, indexes: [], rowSet: () => undefined });
+    const start = performance.now();
+    expect(target.run({ filters: [], search: 'MERE ZZZ' }).length).toBe(0);
+    const contains = target.run({
+      filters: [filter(2, 'contains', 'APPLIQUEE 11999')],
+      search: '',
+    });
+    expect(contains.length).toBe(11);
+    expect(performance.now() - start).toBeLessThan(4_000);
+  });
+});

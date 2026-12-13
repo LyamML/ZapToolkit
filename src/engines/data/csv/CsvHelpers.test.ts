@@ -3,6 +3,15 @@ import { guardFormula } from './FormulaGuard';
 import { guessValue } from './TypeGuesser';
 
 describe('detectDelimiter', () => {
+  it('reads a line with text after a quote only when asked to be tolerant', () => {
+    const text = ['a;b', 'x;1', '"Dupont" Jean;1', 'x;2'].join('\n');
+    expect(detectDelimiter(text).delimiter).not.toBe(';');
+    expect(detectDelimiter(text, { tolerant: true })).toMatchObject({
+      delimiter: ';',
+      consistent: true,
+    });
+  });
+
   it.each([
     [',', 'a,b,c\n1,2,3\n4,5,6'],
     [';', 'a;b;c\n1,5;2;3\n4;5,5;6'],

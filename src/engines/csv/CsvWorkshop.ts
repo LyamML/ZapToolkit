@@ -13,8 +13,11 @@ import { scanCsv, type CsvScan, type LineEndingCounts } from './read/TolerantCsv
 import { CsvTable } from './table/CsvTable';
 import {
   countGuarded,
-  writeCsv,
-  writeJson,
+  writeCsvParts,
+  writeJsonParts,
+  Output,
+  type WrittenBytes,
+  type WrittenParts,
   type ReceivedFormat,
   type WrittenText,
 } from './write/TableWriters';
@@ -151,7 +154,9 @@ export class CsvWorkshop {
     const text = decoded.text;
     if (text.trim() === '') throw new CsvWorkshopError('empty');
     const chosen = settings.delimiter !== 'auto' && isValidDelimiter(settings.delimiter);
-    const delimiter = chosen ? settings.delimiter : detectDelimiter(text).delimiter;
+    const delimiter = chosen
+      ? settings.delimiter
+      : detectDelimiter(text, { tolerant: true }).delimiter;
     const scan = scanCsv(text, {
       delimiter,
       limits: this.limits,
@@ -252,7 +257,7 @@ export class CsvWorkshop {
       for (let column = start; column < end; column += 1) {
         const text = table.cell(row, column);
         if (text.length > this.limits.cellPreview) {
-          cells.push(text.slice(0, this.limits.cellPreview));
+          cells.push(preview(text, this.limits.cellPreview));
           cut.push(column);
         } else {
           cells.push(text);
@@ -266,7 +271,14 @@ export class CsvWorkshop {
   /** The whole value of a cell (the grid shows a few hundred characters). */
   cellValue(row: number, column: number): string {
     const { table } = this.current();
-    return row >= 0 && row < table.rowCount ? table.cell(row, column) : '';
+    const inside =
+      Number.isInteger(row) &&
+      Number.isInteger(column) &&
+      row >= 0 &&
+      row < table.rowCount &&
+      column >= 0 &&
+      column < table.columnCount;
+    return inside ? table.cell(row, column) : '';
   }
 
   /** Where a row is in the view, or -1 when a filter hides it. */
@@ -282,24 +294,43 @@ export class CsvWorkshop {
     return countGuarded(open.table, viewOnly ? open.view : undefined);
   }
 
-  /** @throws CsvWorkshopError `output-too-large`. */
+  /**
+   * The text of a save: « Copier le tableau » and the handoffs to the other tools.
+   * @throws CsvWorkshopError `output-too-large`.
+   */
   save(request: SaveRequest): WrittenText {
+    const { output, guarded } = this.written(request);
+    return { text: output.toString(), guarded };
+  }
+
+  /**
+   * A saved file in UTF-8, encoded from the parts written: the worker moves these bytes to
+   * the page (a 50 MB table to JSON never becomes a joined string, then a copy of it).
+   * @throws CsvWorkshopError `output-too-large`.
+   */
+  saveFile(request: SaveRequest): WrittenBytes {
+    const { output, guarded } = this.written(request);
+    return { bytes: output.toBytes(), guarded };
+  }
+
+  private written(request: SaveRequest): WrittenParts {
     const open = this.current();
     const rows = request.viewOnly ? open.view : undefined;
-    if (request.target === 'json')
-      return {
-        text: writeJson(open.table, rows, this.limits.maxOutputBytes),
-        guarded: 0,
-      };
+    if (request.target === 'json') {
+      return { output: writeJsonParts(open.table, rows, this.limits.maxOutputBytes), guarded: 0 };
+    }
     if (
       request.target === 'as-received' &&
       rows === undefined &&
       (!request.guard || countGuarded(open.table) === 0)
     ) {
       // Nothing to change: the very text read, so the very bytes, in UTF-8.
-      return { text: (open.summary.received.bom ? BOM : '') + open.text, guarded: 0 };
+      const output = new Output(Number.POSITIVE_INFINITY);
+      if (open.summary.received.bom) output.push(BOM);
+      output.push(open.text);
+      return { output, guarded: 0 };
     }
-    return writeCsv(open.table, open.summary.received, {
+    return writeCsvParts(open.table, open.summary.received, {
       target: request.target,
       guard: request.guard,
       rows,
@@ -395,4 +426,11 @@ function rowFlags(rows: number, problem: ShapeProblem): Uint8Array {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+/** The start of a long cell, never ending on the first half of a surrogate pair. */
+function preview(text: string, length: number): string {
+  const code = text.charCodeAt(length - 1);
+  const end = code >= 0xd800 && code <= 0xdbff ? length - 1 : length;
+  return text.slice(0, end);
 }

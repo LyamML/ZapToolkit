@@ -1,6 +1,6 @@
 /** The part of a `Worker` a client uses; a fake stands in for it in tests. */
 export interface RequestWorkerPort<Message> {
-  postMessage(message: unknown): void;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
   addEventListener(type: 'message', listener: (event: MessageEvent<Message>) => void): void;
   addEventListener(type: 'error', listener: () => void): void;
   terminate(): void;
@@ -50,6 +50,11 @@ export interface RequestWorkerSetup<Type extends string, Failure> {
    * take, in milliseconds, which replaces the time left; `undefined` keeps the timer as is.
    */
   readonly onProgress?: (type: Type, progress: unknown) => number | undefined;
+  /**
+   * Buffers of a request to move to the worker rather than copy; only for kinds that are
+   * never posted twice (a restart after a time limit would send a moved, empty buffer).
+   */
+  readonly transfer?: (body: { readonly type: Type }) => Transferable[];
 }
 
 interface Pending<Body, Failure> {
@@ -134,7 +139,10 @@ export class RequestWorkerClient<
     const pending = this.pending.get(id);
     if (pending !== undefined) {
       pending.posted = true;
-      this.connect().postMessage({ ...pending.body, id });
+      const message = { ...pending.body, id };
+      const { transfer } = this.setup;
+      if (transfer === undefined) this.connect().postMessage(message);
+      else this.connect().postMessage(message, transfer(pending.body));
     }
   }
 

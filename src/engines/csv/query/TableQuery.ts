@@ -1,4 +1,4 @@
-import { foldQuery, foldWithSources } from '../../shared/TextFold';
+import { foldQuery, foldText } from '../../shared/TextFold';
 import { CSV_WORKSHOP_LIMITS } from '../CsvWorkshopLimits';
 import { Deadline } from '../CsvWorkshopError';
 import { hasEdgeSpace, type ColumnIndex } from '../profile/ColumnProfiler';
@@ -81,6 +81,8 @@ const GROUP_EMPTY = 2;
 export class TableQuery {
   private sorted: { readonly key: string; readonly order: Uint32Array } | undefined;
   private readonly collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
+  /** Folded cells that are not plain ASCII, by value: a column repeats its values. */
+  private readonly folded = new Map<string, string>();
 
   constructor(private readonly source: QuerySource) {}
 
@@ -98,7 +100,7 @@ export class TableQuery {
     let size = 0;
     for (let at = 0; at < order.length; at += 1) {
       if (at % CSV_WORKSHOP_LIMITS.clockEvery === 0) deadline.check();
-      const row = order[at] ?? 0;
+      const row = valueAt(order, at);
       if (tests.every((test) => test(row))) {
         kept[size] = row;
         size += 1;
@@ -149,18 +151,18 @@ export class TableQuery {
     const rank = new Uint32Array(rows);
     for (let row = 0; row < rows; row += 1) {
       const text = textOf[row];
-      if (text !== undefined) rank[row] = texts.get(text) ?? 0;
+      const found = text === undefined ? undefined : texts.get(text);
+      if (found !== undefined) rank[row] = found;
     }
     deadline.check();
     const sign = direction === 'asc' ? 1 : -1;
     const order = identity(rows);
     return order.sort((a, b) => {
-      const group = (groups[a] ?? 0) - (groups[b] ?? 0);
-      if (group !== 0) return group;
-      let by = 0;
-      if (groups[a] === GROUP_TYPED) by = (numbers[a] ?? 0) - (numbers[b] ?? 0);
-      else if (groups[a] === GROUP_OTHER) by = (rank[a] ?? 0) - (rank[b] ?? 0);
-      return by * sign || a - b;
+      const group = valueAt(groups, a);
+      if (group !== valueAt(groups, b)) return group - valueAt(groups, b);
+      const keys = group === GROUP_TYPED ? numbers : rank;
+      // Empty cells all have the key 0: they keep the file's order.
+      return (valueAt(keys, a) - valueAt(keys, b)) * sign || a - b;
     });
   }
 
@@ -195,11 +197,11 @@ export class TableQuery {
         return (row) => cell(row) !== value;
       case 'contains': {
         const needle = foldQuery(value);
-        return (row) => fold(cell(row)).includes(needle);
+        return (row) => this.fold(cell(row)).includes(needle);
       }
       case 'starts-with': {
         const needle = foldQuery(value);
-        return (row) => fold(cell(row)).startsWith(needle);
+        return (row) => this.fold(cell(row)).startsWith(needle);
       }
       default:
         return this.orderedTest(filter.operator, value, index);
@@ -234,18 +236,31 @@ export class TableQuery {
     const columns = table.columnCount;
     return (row) => {
       for (let column = 0; column < columns; column += 1) {
-        if (fold(table.cell(row, column)).includes(needle)) return true;
+        if (this.fold(table.cell(row, column)).includes(needle)) return true;
       }
       return false;
     };
   }
+
+  /** A cell folded once for every search on this table, up to a bound on the values kept. */
+  private fold(text: string): string {
+    if (ASCII.test(text)) return text.toLowerCase();
+    const known = this.folded.get(text);
+    if (known !== undefined) return known;
+    const folded = foldText(text);
+    if (this.folded.size < FOLDED_KEPT) this.folded.set(text, folded);
+    return folded;
+  }
 }
+
+/** Distinct folded values kept by a table: enough for its repeated values, bounded memory. */
+const FOLDED_KEPT = 200_000;
 
 const ASCII = /^[\x20-\x7e]*$/;
 
 /** A cell folded for a search: lower case, without accents; quick for plain ASCII. */
 export function fold(text: string): string {
-  return ASCII.test(text) ? text.toLowerCase() : foldWithSources(text).text;
+  return ASCII.test(text) ? text.toLowerCase() : foldText(text);
 }
 
 function identity(rows: number): Uint32Array {
@@ -254,6 +269,12 @@ function identity(rows: number): Uint32Array {
   return order;
 }
 
+/** Distinct texts the collation finds equal (`a`, `A`), in code order. */
 function cmp(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  return a < b ? -1 : 1;
+}
+
+/** A number of a typed array, at an index known to be inside it. */
+function valueAt(array: Uint8Array | Uint32Array | Float64Array, index: number): number {
+  return array[index] ?? 0;
 }

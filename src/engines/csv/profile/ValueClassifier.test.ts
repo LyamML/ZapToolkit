@@ -88,4 +88,17 @@ describe('families and types', () => {
     expect(comparableOf('12', 'date')).toBeUndefined();
     expect(comparableOf('12', 'text')).toBeUndefined();
   });
+
+  it('compares times in UTC, offsets and fractions of a second included', () => {
+    expect(comparableOf('2026-03-15T10:30:00+02:00', 'date')).toBe(Date.UTC(2026, 2, 15, 8, 30));
+    expect(comparableOf('2026-03-15T10:30:00-0130', 'date')).toBe(Date.UTC(2026, 2, 15, 12, 0));
+    expect(comparableOf('2026-03-15T10:30:00Z', 'date')).toBe(Date.UTC(2026, 2, 15, 10, 30));
+    expect(comparableOf('2026-03-15 10:30:05.25', 'date')).toBe(
+      Date.UTC(2026, 2, 15, 10, 30, 5, 250),
+    );
+    expect(comparableOf('2026-03-15T10:30:05.123456789Z', 'date')).toBe(
+      Date.UTC(2026, 2, 15, 10, 30, 5, 123),
+    );
+    expect(comparableOf('2026-03-15T10:30:00+24:00', 'date')).toBeUndefined();
+  });
 });

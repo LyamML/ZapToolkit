@@ -11,7 +11,7 @@ import type {
   CsvWorkshopErrorDetails,
 } from '../engines/csv/CsvWorkshopError';
 import type { ViewQuery } from '../engines/csv/query/TableQuery';
-import type { WrittenText } from '../engines/csv/write/TableWriters';
+import type { WrittenBytes, WrittenText } from '../engines/csv/write/TableWriters';
 import type { CommonFailure, WorkerProgress, WorkerResponse } from './RequestWorkerClient';
 
 /**
@@ -32,7 +32,10 @@ export type CsvRequestBody =
   | { readonly type: 'cell'; readonly row: number; readonly column: number }
   | { readonly type: 'locate'; readonly row: number }
   | { readonly type: 'guarded'; readonly viewOnly: boolean }
+  /** The text of a save: copy, handoffs. */
   | { readonly type: 'save'; readonly request: SaveRequest }
+  /** A file to download: its bytes are moved to the page, not copied. */
+  | { readonly type: 'save-file'; readonly request: SaveRequest }
   | { readonly type: 'close' };
 
 export type CsvRequestType = CsvRequestBody['type'];
@@ -48,6 +51,7 @@ export interface CsvResults {
   readonly locate: number;
   readonly guarded: number;
   readonly save: WrittenText;
+  readonly 'save-file': WrittenBytes;
   readonly close: null;
 }
 

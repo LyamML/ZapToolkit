@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import type { CsvRequest } from './csvWorkshopProtocol';
-import { CsvWorkshopWorkerHost } from './CsvWorkshopWorkerHost';
+import { CsvWorkshopWorkerHost, transferOf } from './CsvWorkshopWorkerHost';
 
 const host = new CsvWorkshopWorkerHost();
 
@@ -9,5 +9,5 @@ self.addEventListener('message', (event: MessageEvent<CsvRequest>) => {
   const response = host.handle(request, (progress) => {
     self.postMessage({ id: request.id, kind: 'progress', progress });
   });
-  self.postMessage(response);
+  self.postMessage(response, transferOf(response));
 });

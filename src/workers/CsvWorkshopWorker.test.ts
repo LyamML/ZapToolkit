@@ -7,7 +7,7 @@ import {
   CsvWorkshopWorkerClient,
   type CsvWorkerPort,
 } from './CsvWorkshopWorkerClient';
-import { CsvWorkshopWorkerHost } from './CsvWorkshopWorkerHost';
+import { CsvWorkshopWorkerHost, transferOf } from './CsvWorkshopWorkerHost';
 
 const OPEN: CsvRequest = {
   id: 1,
@@ -47,6 +47,21 @@ describe('CsvWorkshopWorkerHost', () => {
     });
   });
 
+  it('names the bytes of a saved file, to move them to the page without a copy', () => {
+    const host = new CsvWorkshopWorkerHost();
+    host.handle(OPEN);
+    const response = host.handle({
+      id: 2,
+      type: 'save-file',
+      request: { target: 'as-received', guard: false, viewOnly: false },
+    });
+    if (!response.ok) throw new Error('no file');
+    const { bytes } = response.result as { bytes: Uint8Array };
+    expect(new TextDecoder().decode(bytes)).toBe('a,b\n1,2\n3,4\n');
+    expect(transferOf(response)).toEqual([bytes.buffer]);
+    expect(transferOf(host.handle({ id: 3, type: 'cell', row: 0, column: 0 }))).toEqual([]);
+  });
+
   it('gives the code of a refusal, never the content of the file', () => {
     const host = new CsvWorkshopWorkerHost();
     const response = host.handle({ ...OPEN, source: { kind: 'text', text: '  ' } });
@@ -69,14 +84,16 @@ describe('CsvWorkshopWorkerHost', () => {
 
 class FakePort implements CsvWorkerPort {
   readonly sent: CsvRequest[] = [];
+  readonly transfers: (readonly Transferable[] | undefined)[] = [];
   terminated = false;
   private onMessage: ((event: MessageEvent<CsvWorkerMessage>) => void) | undefined;
 
   constructor(private readonly host = new CsvWorkshopWorkerHost()) {}
 
-  postMessage(message: unknown): void {
+  postMessage(message: unknown, transfer?: Transferable[]): void {
     const request = message as CsvRequest;
     this.sent.push(request);
+    this.transfers.push(transfer);
     queueMicrotask(() => {
       const response = this.host.handle(request, (progress) => {
         this.onMessage?.({ data: { id: request.id, kind: 'progress', progress } } as never);
@@ -112,6 +129,20 @@ describe('CsvWorkshopWorkerClient', () => {
     expect(summary.rows).toBe(40_000);
     expect(progress).toHaveBeenCalled();
     client.onProgress(undefined);
+  });
+
+  it('moves the bytes of a file to the worker instead of copying them', async () => {
+    const port = new FakePort();
+    const client = new CsvWorkshopWorkerClient(() => port);
+    const bytes = new TextEncoder().encode('a\n1\n');
+    await client.request({
+      type: 'open',
+      source: { kind: 'bytes', bytes, name: 'a.csv' },
+      settings: DEFAULT_READ_SETTINGS,
+    });
+    expect(port.transfers[0]).toEqual([bytes.buffer]);
+    await client.request({ type: 'locate', row: 0 });
+    expect(port.transfers[1]).toEqual([]);
   });
 
   it('rejects with the failure of the engine', async () => {

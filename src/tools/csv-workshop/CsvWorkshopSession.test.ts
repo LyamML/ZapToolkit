@@ -230,3 +230,75 @@ describe('CsvWorkshopSession, view', () => {
     session.dispose();
   });
 });
+
+describe('CsvWorkshopSession, replaced requests', () => {
+  /** Every request of these kinds is replaced by a newer one before it ends. */
+  function replacing(kinds: readonly string[]): {
+    session: CsvWorkshopSession;
+    ready: () => Promise<void>;
+  } {
+    const real = new InProcessCsv();
+    let open = false;
+    const worker: CsvRequester = {
+      request: (body) =>
+        open && kinds.includes(body.type)
+          ? Promise.reject(new CsvWorkerError({ code: 'superseded' }))
+          : forward(real, body),
+      dispose: () => undefined,
+      onProgress: () => undefined,
+    };
+    const session = new CsvWorkshopSession(worker);
+    const ready = async (): Promise<void> => {
+      await session.openText(EXAMPLE_CSV, EXAMPLE_NAME);
+      open = true;
+    };
+    return { session, ready };
+  }
+
+  it('says nothing when a newer request takes the place of a save, a reread, a count', async () => {
+    const { session, ready } = replacing([
+      'save',
+      'save-file',
+      'reread',
+      'guarded',
+      'cell',
+      'locate',
+    ]);
+    await ready();
+    const request = { target: 'json', guard: true, viewOnly: false } as const;
+    expect(await session.save(request)).toBeUndefined();
+    expect(await session.saveFile(request)).toBeUndefined();
+    await session.reread({ ...session.getState().settings, header: false });
+    expect(await session.guardedCount(false)).toBe(0);
+    expect(await session.cellValue(0, 0)).toBeUndefined();
+    expect(await session.locate(0)).toBe(-1);
+    expect(session.getState()).toMatchObject({ phase: 'open', notice: undefined });
+    expect(session.getState().summary?.rows).toBe(32);
+  });
+
+  it('saves a file as bytes', async () => {
+    const { session } = await opened('a,b\n1,2\n');
+    const written = await session.saveFile({
+      target: 'as-received',
+      guard: false,
+      viewOnly: false,
+    });
+    expect(new TextDecoder().decode(written?.bytes)).toBe('a,b\n1,2\n');
+  });
+
+  it('answers nothing for a cell or a row once the worker is lost', async () => {
+    const real = new InProcessCsv();
+    let lost = false;
+    const worker: CsvRequester = {
+      request: (body) =>
+        lost ? Promise.reject(new CsvWorkerError({ code: 'worker-failed' })) : forward(real, body),
+      dispose: () => undefined,
+      onProgress: () => undefined,
+    };
+    const session = new CsvWorkshopSession(worker);
+    await session.openText(EXAMPLE_CSV, EXAMPLE_NAME);
+    lost = true;
+    expect(await session.cellValue(0, 0)).toBeUndefined();
+    expect(session.getState().notice?.failure.code).toBe('worker-failed');
+  });
+});

@@ -38,7 +38,7 @@ const DECIMAL_COMMA = new RegExp(
 );
 const BOOLEAN = /^(?:true|false|oui|non)$/i;
 const DATE_ISO =
-  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|([+-])(\d{2}):?(\d{2}))?)?$/;
 const DATE_FR = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 /** A simple, documented check (spec § 2.4): one `@`, a dot in the domain, no space. */
 const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
@@ -107,17 +107,23 @@ function dayTime(year: number, month: number, day: number): number | undefined {
   return new Date(time).getUTCDate() === day ? time : undefined;
 }
 
+/** The UTC time of an ISO date: an offset moves it, a fraction keeps its milliseconds. */
 function isoTime(text: string): number | undefined {
   const match = DATE_ISO.exec(text);
   if (match === null) return undefined;
-  const [, year, month, day, hours, minutes, seconds] = match;
+  const [, year, month, day, hours, minutes, seconds, fraction, , sign, offH, offM] = match;
   const base = dayTime(Number(year), Number(month), Number(day));
   if (base === undefined) return undefined;
   const h = Number(hours ?? 0);
   const m = Number(minutes ?? 0);
   const s = Number(seconds ?? 0);
   if (h > 23 || m > 59 || s > 59) return undefined;
-  return base + ((h * 60 + m) * 60 + s) * 1000;
+  const offsetHours = Number(offH ?? 0);
+  const offsetMinutes = Number(offM ?? 0);
+  if (offsetHours > 23 || offsetMinutes > 59) return undefined;
+  const offset = (sign === '-' ? -1 : 1) * (offsetHours * 60 + offsetMinutes);
+  const milliseconds = Number(`${fraction ?? ''}000`.slice(0, 3));
+  return base + ((h * 60 + m - offset) * 60 + s) * 1000 + milliseconds;
 }
 
 function frTime(text: string): number | undefined {

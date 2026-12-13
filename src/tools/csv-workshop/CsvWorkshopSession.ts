@@ -9,7 +9,7 @@ import {
 } from '../../engines/csv/CsvWorkshop';
 import { CSV_WORKSHOP_LIMITS } from '../../engines/csv/CsvWorkshopLimits';
 import type { TableFilter, TableSort, ViewQuery } from '../../engines/csv/query/TableQuery';
-import type { WrittenText } from '../../engines/csv/write/TableWriters';
+import type { WrittenBytes, WrittenText } from '../../engines/csv/write/TableWriters';
 import type { Store } from '../../ui/store';
 import type {
   CsvFailure,
@@ -64,6 +64,11 @@ const PLAIN: ViewQuery = { filters: [], search: '' };
 
 function failureOf(error: unknown): CsvFailure {
   return error instanceof CsvWorkerError ? error.failure : { code: 'worker-failed' };
+}
+
+/** A newer request of the same kind took its place: nothing to tell. */
+function replaced(error: unknown): boolean {
+  return failureOf(error).code === 'superseded';
 }
 
 function sameFilter(a: TableFilter, b: TableFilter): boolean {
@@ -166,7 +171,8 @@ export class CsvWorkshopSession implements Store<CsvState> {
       const summary = await this.worker.request({ type: 'reread', settings });
       this.showTable({ ...summary, name: summary.name ?? this.state.summary?.name }, settings);
     } catch (error) {
-      if (this.lost(error)) return;
+      // A newer reading took its place: that one sets the screen.
+      if (this.lost(error) || replaced(error)) return;
       this.set({ settings: previous, notice: { failure: failureOf(error) } });
     }
   }
@@ -220,14 +226,27 @@ export class CsvWorkshopSession implements Store<CsvState> {
     void this.fetchWindow();
   }
 
-  /** The whole value of a cell, for Ctrl C and the status line. */
-  async cellValue(row: number, column: number): Promise<string> {
-    return this.worker.request({ type: 'cell', row, column });
+  /**
+   * The whole value of a cell, for Ctrl C and the status line; nothing when a newer request
+   * took its place or the worker is lost (the notice says so).
+   */
+  async cellValue(row: number, column: number): Promise<string | undefined> {
+    try {
+      return await this.worker.request({ type: 'cell', row, column });
+    } catch (error) {
+      this.lost(error);
+      return undefined;
+    }
   }
 
-  /** Where a row of the file is in the view, -1 when a filter hides it. */
+  /** Where a row of the file is in the view, -1 when a filter hides it or nothing answered. */
   async locate(row: number): Promise<number> {
-    return this.worker.request({ type: 'locate', row });
+    try {
+      return await this.worker.request({ type: 'locate', row });
+    } catch (error) {
+      this.lost(error);
+      return -1;
+    }
   }
 
   /** Cells the formula guard would change in a save. */
@@ -245,9 +264,24 @@ export class CsvWorkshopSession implements Store<CsvState> {
     try {
       return await this.worker.request({ type: 'save', request });
     } catch (error) {
-      if (!this.lost(error)) this.set({ notice: { failure: failureOf(error) } });
+      this.saveFailed(error);
       return undefined;
     }
+  }
+
+  /** A file to download, its bytes moved from the worker; nothing when it failed. */
+  async saveFile(request: SaveRequest): Promise<WrittenBytes | undefined> {
+    try {
+      return await this.worker.request({ type: 'save-file', request });
+    } catch (error) {
+      this.saveFailed(error);
+      return undefined;
+    }
+  }
+
+  /** A newer save took its place, silently; otherwise the notice says why. */
+  private saveFailed(error: unknown): void {
+    if (!this.lost(error) && !replaced(error)) this.set({ notice: { failure: failureOf(error) } });
   }
 
   dispose(): void {

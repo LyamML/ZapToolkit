@@ -44,11 +44,19 @@ export class CsvWorkshopWorkerHost {
         return workshop.guardedCount(request.viewOnly);
       case 'save':
         return workshop.save(request.request);
+      case 'save-file':
+        return workshop.saveFile(request.request);
       case 'close':
         workshop.close();
         return null;
     }
   }
+}
+
+/** The buffers a response moves to the page instead of copying them: a saved file's bytes. */
+export function transferOf(response: CsvResponse): Transferable[] {
+  if (!response.ok || response.result === null || typeof response.result !== 'object') return [];
+  return 'bytes' in response.result ? [response.result.bytes.buffer] : [];
 }
 
 function failureOf(error: unknown): CsvFailure {

@@ -1,4 +1,4 @@
-import { compactFold, foldCharacter, foldQuery, foldWithSources } from './TextFold';
+import { compactFold, foldCharacter, foldQuery, foldText, foldWithSources } from './TextFold';
 
 describe('TextFold', () => {
   it('drops accents and case', () => {
@@ -37,5 +37,18 @@ describe('TextFold', () => {
 
   it('removes every space for counts that ignore spacing', () => {
     expect(compactFold('Jean  Mo reau')).toBe('jeanmoreau');
+  });
+});
+
+describe('foldText', () => {
+  it.each([
+    'Hélène Gérard',
+    'Œuvre et cœur, Straße',
+    'A\u00a0B\u202fC\u3000D\tE',
+    '\ufb01n de l\u2019été',
+    'ÀÉÎÕÜ ÇÑ',
+  ])('folds %s as foldWithSources does', (text) => {
+    expect(foldText(text)).toBe(foldWithSources(text).text);
+    expect(foldText(text, true)).toBe(foldWithSources(text, true).text);
   });
 });

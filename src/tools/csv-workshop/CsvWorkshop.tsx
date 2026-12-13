@@ -198,7 +198,7 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
     let current = true;
     void session.cellValue(activeRow.row, active.column).then(
       (value) => {
-        if (current) setActiveCell({ key: activeKey, value });
+        if (current && value !== undefined) setActiveCell({ key: activeKey, value });
       },
       () => undefined,
     );
@@ -250,15 +250,15 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
     (place: GridPlace) => {
       const row = state.window?.rows[place.row - state.window.from];
       if (row === undefined) return;
-      void session
-        .cellValue(row.row, place.column)
-        .then((value) => navigator.clipboard.writeText(value))
-        .then(
+      void session.cellValue(row.row, place.column).then(async (value) => {
+        if (value === undefined) return;
+        await navigator.clipboard.writeText(value).then(
           () => {
             say(t.copied);
           },
           () => undefined,
         );
+      });
     },
     [state.window, session, say, t.copied],
   );
@@ -304,10 +304,11 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
   async function save(target: SaveTarget): Promise<void> {
     if (summary === undefined) return;
     setLocalNotice(undefined);
-    const written = await session.save({ target, guard, viewOnly: viewOnly && filtered });
-    if (written === undefined) return;
+    const request = { target, guard, viewOnly: viewOnly && filtered };
     if (target === 'clipboard') {
-      await navigator.clipboard.writeText(written.text).then(
+      const copied = await session.save(request);
+      if (copied === undefined) return;
+      await navigator.clipboard.writeText(copied.text).then(
         () => {
           say(t.copied);
         },
@@ -315,17 +316,15 @@ export function CsvWorkshop({ alias, session }: CsvWorkshopProps): React.JSX.Ele
       );
       return;
     }
+    const written = await session.saveFile(request);
+    if (written === undefined) return;
     const type =
       target === 'json'
         ? 'application/json'
         : summary.delimiter === '\t' && target === 'as-received'
           ? 'text/tab-separated-values'
           : 'text/csv';
-    saveFile(
-      new TextEncoder().encode(written.text),
-      outputName(summary, target, t.pastedName),
-      `${type};charset=utf-8`,
-    );
+    saveFile(written.bytes, outputName(summary, target, t.pastedName), `${type};charset=utf-8`);
     if (written.guarded > 0) say(t.savedGuarded(count(written.guarded), written.guarded));
   }
 

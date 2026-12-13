@@ -40,6 +40,19 @@ export interface WrittenText {
   readonly guarded: number;
 }
 
+/** A saved file: its UTF-8 bytes, which the worker moves to the page without a copy. */
+export interface WrittenBytes {
+  readonly bytes: Uint8Array;
+  /** Cells the formula guard changed. */
+  readonly guarded: number;
+}
+
+/** What a writer built, before it becomes one text or one block of bytes. */
+export interface WrittenParts {
+  readonly output: Output;
+  readonly guarded: number;
+}
+
 /**
  * A text cell made inert for a spreadsheet; a number (`-12`, `-3,5`) is left as it is, as in
  * the data formats tool, where only texts are guarded.
@@ -79,7 +92,7 @@ function endOf(raw: string): string {
  * The text written, counted in UTF-8 bytes once it could near the limit: past it the writing
  * stops (as E13 of the data formats tool), so a save can never build a huge string.
  */
-class Output {
+export class Output {
   private readonly parts: string[] = [];
   private units = 0;
   private bytes: number | undefined;
@@ -103,6 +116,21 @@ class Output {
   toString(): string {
     return this.parts.join('');
   }
+
+  /**
+   * The text in UTF-8, written part by part into one block: no joined string, so a save
+   * holds the parts and the bytes, never a third copy.
+   */
+  toBytes(): Uint8Array {
+    const size = this.bytes ?? this.parts.reduce((sum, part) => sum + utf8Length(part), 0);
+    const bytes = new Uint8Array(size);
+    const encoder = new TextEncoder();
+    let at = 0;
+    for (const part of this.parts) {
+      at += encoder.encodeInto(part, bytes.subarray(at)).written;
+    }
+    return bytes;
+  }
 }
 
 /**
@@ -117,6 +145,16 @@ export function writeCsv(
   received: ReceivedFormat,
   options: CsvWriteOptions,
 ): WrittenText {
+  const { output, guarded: count } = writeCsvParts(table, received, options);
+  return { text: output.toString(), guarded: count };
+}
+
+/** `writeCsv`, kept in parts for a file written as bytes. */
+export function writeCsvParts(
+  table: CsvTable,
+  received: ReceivedFormat,
+  options: CsvWriteOptions,
+): WrittenParts {
   return options.target === 'as-received'
     ? writeAsReceived(table, received, options)
     : writeAgain(table, options);
@@ -126,7 +164,7 @@ function writeAsReceived(
   table: CsvTable,
   received: ReceivedFormat,
   options: CsvWriteOptions,
-): WrittenText {
+): WrittenParts {
   const { rows } = options;
   const delimiter = table.delimiter;
   let count = 0;
@@ -155,10 +193,10 @@ function writeAsReceived(
     if (at < total - 1 && endOf(text) === '') text += received.lineBreak;
     out.push(text);
   }
-  return { text: out.toString(), guarded: count };
+  return { output: out, guarded: count };
 }
 
-function writeAgain(table: CsvTable, options: CsvWriteOptions): WrittenText {
+function writeAgain(table: CsvTable, options: CsvWriteOptions): WrittenParts {
   const excel = options.target === 'excel-fr';
   const delimiter = excel ? ';' : '\t';
   const lineBreak = excel ? '\r\n' : '\n';
@@ -179,7 +217,7 @@ function writeAgain(table: CsvTable, options: CsvWriteOptions): WrittenText {
   for (let at = 0; at < total; at += 1) {
     out.push(line(table.rowValues(rowAt(rows, at))));
   }
-  return { text: out.toString(), guarded: count };
+  return { output: out, guarded: count };
 }
 
 /** Cells the formula guard would change, for the « Protéger les formules » line of the menu. */
@@ -208,10 +246,22 @@ export function writeJson(
   rows?: Uint32Array,
   maxOutputBytes: number = CSV_WORKSHOP_LIMITS.maxOutputBytes,
 ): string {
+  return writeJsonParts(table, rows, maxOutputBytes).toString();
+}
+
+/** `writeJson`, kept in parts for a file written as bytes. */
+export function writeJsonParts(
+  table: CsvTable,
+  rows?: Uint32Array,
+  maxOutputBytes: number = CSV_WORKSHOP_LIMITS.maxOutputBytes,
+): Output {
   const keys = table.names.map((name) => encodeJsonString(name));
   const out = new Output(maxOutputBytes);
   const total = rows?.length ?? table.rowCount;
-  if (total === 0) return '[]\n';
+  if (total === 0) {
+    out.push('[]\n');
+    return out;
+  }
   out.push('[\n');
   for (let at = 0; at < total; at += 1) {
     const row = rowAt(rows, at);
@@ -225,5 +275,5 @@ export function writeJson(
     out.push(body + (at < total - 1 ? ',\n' : '\n'));
   }
   out.push(']\n');
-  return out.toString();
+  return out;
 }
