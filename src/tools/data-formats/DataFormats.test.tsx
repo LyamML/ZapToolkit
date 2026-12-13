@@ -80,6 +80,24 @@ describe('DataFormats', () => {
     expect(csvWorkshopHandoff.take()).toContain('Jeanne');
   });
 
+  it('stays and says so when the source is too large to be passed on', async () => {
+    const { user } = setUp();
+    await screen.findByText(/"name": "Jeanne"/);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      const before = window.location.pathname;
+      await user.click(screen.getByRole('link', { name: 'Open in the CSV workshop' }));
+      expect(window.location.pathname).toBe(before);
+      expect(screen.getByText(/too large to be passed on/)).toBeInTheDocument();
+      await user.click(screen.getByRole('link', { name: 'Open in the JSON workshop' }));
+      expect(window.location.pathname).toBe(before);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it('speaks French with typographic marks', async () => {
     setUp({ locale: 'fr' });
     expect(await screen.findByText(/"name": "Jeanne"/)).toBeInTheDocument();

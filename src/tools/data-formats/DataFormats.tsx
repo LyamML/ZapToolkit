@@ -4,6 +4,7 @@ import {
   converterHandoff,
   csvWorkshopHandoff,
   workshopHandoff,
+  type TextHandoff,
 } from '../../app/handoff/TextHandoff';
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
@@ -367,6 +368,13 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
     </>
   );
 
+  /** Hands a text to another tool; one too large for the storage stays here, said so. */
+  function pass(handoff: TextHandoff, text: string): boolean {
+    if (handoff.offer(text)) return true;
+    session.showNotice({ code: 'too-big-to-pass' });
+    return false;
+  }
+
   const showLinks = savable && shownTo === 'json';
   // A table in the source: the CSV workshop sorts, filters and checks it (spec of the workshop, § 2.7).
   const tableSource = (from === 'csv' || from === 'tsv') && state.text.trim() !== '';
@@ -378,9 +386,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
             to="/data/csv"
             className="json-text-button is-link"
             aria-label={t.csvWorkshopName}
-            onNavigate={() => {
-              csvWorkshopHandoff.offer(state.text);
-            }}
+            onNavigate={() => pass(csvWorkshopHandoff, state.text)}
           >
             {t.csvWorkshop}
             <Icon name="external" size={14} />
@@ -392,9 +398,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
               to="/data/json"
               className="json-text-button is-link"
               aria-label={t.workshopName}
-              onNavigate={() => {
-                workshopHandoff.offer(shown);
-              }}
+              onNavigate={() => pass(workshopHandoff, shown)}
             >
               {t.workshop}
               <Icon name="external" size={14} />
@@ -403,9 +407,7 @@ export function DataFormats({ alias, session }: DataFormatsProps): React.JSX.Ele
               to="/developer/convert"
               className="json-text-button is-link"
               aria-label={t.typesName}
-              onNavigate={() => {
-                converterHandoff.offer(shown);
-              }}
+              onNavigate={() => pass(converterHandoff, shown)}
             >
               {t.types}
               <Icon name="external" size={14} />

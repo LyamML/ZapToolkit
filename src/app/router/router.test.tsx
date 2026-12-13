@@ -114,6 +114,16 @@ describe('router', () => {
     expect(window.location.pathname).toBe('/developer/convert');
   });
 
+  it('stays on the page when onNavigate says no', () => {
+    render(
+      <Link to="/data/csv" onNavigate={() => false}>
+        Workshop
+      </Link>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Workshop' }));
+    expect(window.location.pathname).not.toBe('/data/csv');
+  });
+
   it('moves focus to the top of the page after navigating', () => {
     render(<CurrentPath />);
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);

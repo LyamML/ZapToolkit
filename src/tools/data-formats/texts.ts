@@ -145,6 +145,7 @@ const en = {
   failures: {
     tooLarge: (size: string, limit: string) => `This text weighs ${size}: Zap stops at ${limit}.`,
     tooDeep: 'This document is nested more than 128 levels deep.',
+    tooBigToPass: 'This text is too large to be passed on. Save it, then open the file.',
     tooManyCells: 'This table has more than 1,000,000 cells.',
     tooManyColumns: 'This table has more than 10,000 columns.',
     tooManyElements: 'This XML has more than 500,000 elements.',
@@ -384,6 +385,7 @@ const fr: DataTexts = {
   failures: {
     tooLarge: (size, limit) => `Ce texte pèse ${size}\u00a0: Zap s’arrête à ${limit}.`,
     tooDeep: 'Ce document est imbriqué sur plus de 128 niveaux.',
+    tooBigToPass: 'Ce texte est trop grand pour être passé. Enregistre-le, puis ouvre le fichier.',
     tooManyCells: 'Ce tableau dépasse 1\u00a0000\u00a0000 de cellules.',
     tooManyColumns: 'Ce tableau dépasse 10\u00a0000 colonnes.',
     tooManyElements: 'Ce XML dépasse 500\u00a0000 éléments.',
