@@ -1,12 +1,12 @@
 import { faultAt } from './Codec';
 import type { CodecFault } from './EncodingTypes';
-
-const HEX = /^[0-9a-f]{2}$/i;
+import { hexPair } from './Scan';
+import { Utf8 } from './Utf8';
 
 /**
- * Percent coding (RFC 3986 § 2.1), read by Zap: from `start`, each `%` must be followed by two hexadecimal
- * digits, checked before anything is decoded so the fault has a place (spec E2). The other
- * characters stand for their UTF-8 bytes.
+ * Percent coding (RFC 3986 § 2.1), read by Zap: from `start`, each `%` must be followed by two
+ * hexadecimal digits, or the fault has a place (spec E2). The other characters stand for their
+ * UTF-8 bytes. One pass, written straight into one array of bytes.
  */
 export const Percent = {
   decode(
@@ -14,45 +14,36 @@ export const Percent = {
     plusIsSpace: boolean,
     start = 0,
   ): { readonly bytes: Uint8Array } | CodecFault {
+    // Each escape gives one byte for three characters: the UTF-8 of the text is enough room.
+    const out = new Uint8Array(Utf8.length(text));
     const encoder = new TextEncoder();
-    const parts: Uint8Array[] = [];
-    const escaped: number[] = [];
-    let run = '';
-    const flushRun = (): void => {
-      if (run !== '') parts.push(encoder.encode(run));
-      run = '';
-    };
-    const flushEscaped = (): void => {
-      if (escaped.length > 0) parts.push(Uint8Array.from(escaped));
-      escaped.length = 0;
-    };
-    for (let offset = start; offset < text.length; offset += 1) {
-      const char = text.charAt(offset);
-      if (char === '%') {
-        const digits = text.slice(offset + 1, offset + 3);
-        if (!HEX.test(digits)) {
+    let at = 0;
+    let offset = start;
+    while (offset < text.length) {
+      const code = text.charCodeAt(offset);
+      if (code === 0x25) {
+        const byte = hexPair(text, offset + 1);
+        if (byte < 0) {
           const value = `%${Array.from(text.slice(offset + 1, offset + 5))
             .slice(0, 2)
             .join('')}`;
           return faultAt(text, { code: 'bad-escape', offset, value });
         }
-        flushRun();
-        escaped.push(Number.parseInt(digits, 16));
-        offset += 2;
-        continue;
+        out[at] = byte;
+        at += 1;
+        offset += 3;
+      } else if (code < 0x80) {
+        out[at] = plusIsSpace && code === 0x2b ? 0x20 : code;
+        at += 1;
+        offset += 1;
+      } else {
+        // A run past ASCII, written by the browser's UTF-8 encoder.
+        let end = offset + 1;
+        while (end < text.length && text.charCodeAt(end) >= 0x80) end += 1;
+        at += encoder.encodeInto(text.slice(offset, end), out.subarray(at)).written;
+        offset = end;
       }
-      flushEscaped();
-      run += plusIsSpace && char === '+' ? ' ' : char;
     }
-    flushRun();
-    flushEscaped();
-    const size = parts.reduce((total, part) => total + part.length, 0);
-    const bytes = new Uint8Array(size);
-    let at = 0;
-    for (const part of parts) {
-      bytes.set(part, at);
-      at += part.length;
-    }
-    return { bytes };
+    return { bytes: out.slice(0, at) };
   },
 };

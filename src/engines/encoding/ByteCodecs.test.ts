@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Base32Codec } from './Base32';
 import { Base64Codec, parseDataUri } from './Base64';
-import type { CodecInput, CodecResult } from './EncodingTypes';
+import { separatorsOf, type CodecInput, type CodecResult } from './EncodingTypes';
 import { binaryCodec, decimalCodec, hexCodec, octalCodec, readGroups } from './Radix';
 
 const MAX = 50 * 1024 * 1024;
@@ -148,6 +148,14 @@ describe('Base64 and data URIs', () => {
     expect(codec.decode('data:image/jpg;base64,/9j/4AAQ', DEFAULT_BASE64, 'file')).toMatchObject({
       notes: [],
     });
+    // A type Zap knows, over bytes of no type it knows: noted all the same.
+    expect(codec.decode('data:image/png;base64,AAECAw==', DEFAULT_BASE64, 'file')).toMatchObject({
+      notes: [{ code: 'declared-type', declared: 'image/png', detected: undefined }],
+    });
+    // A type Zap cannot check says nothing.
+    expect(codec.decode('data:text/plain;base64,AAECAw==', DEFAULT_BASE64, 'file')).toMatchObject({
+      notes: [],
+    });
     expect(codec.decode('data:;base64,/9j/4AAQ', DEFAULT_BASE64, 'file')).toMatchObject({
       notes: [],
     });
@@ -227,6 +235,17 @@ describe('Base32', () => {
       code: 'missing-end',
       position: 4,
     });
+  });
+});
+
+describe('separators each coding offers', () => {
+  it('offers « none » only where the output reads back: never for decimal bytes', () => {
+    expect(separatorsOf('hex')).toEqual(['space', 'none', 'comma', 'line']);
+    expect(separatorsOf('code-points')).toContain('none');
+    expect(separatorsOf('decimal')).toEqual(['space', 'comma', 'line']);
+    // Without separators, decimal bytes cannot be read back: 1 2 and 12 look alike.
+    const decimal = decimalCodec(MAX);
+    expect(out(decimal.encode(text('\u0001\u0002'), { separator: 'none' }))).toBe('12');
   });
 });
 
@@ -344,7 +363,7 @@ describe('hexadecimal, binary, octal, decimal bytes', () => {
 
 describe('readGroups', () => {
   it('cuts groups and keeps where they start', () => {
-    expect(readGroups(' 12,\n3', (char) => /\d/.test(char), [], false)).toEqual([
+    expect(readGroups(' 12,\n3', (code) => code >= 0x30 && code <= 0x39, [], false)).toEqual([
       { offset: 1, digits: '12' },
       { offset: 5, digits: '3' },
     ]);

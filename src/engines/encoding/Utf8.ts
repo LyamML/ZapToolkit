@@ -133,11 +133,25 @@ export function isInvisible(char: string): boolean {
   return !LAYOUT.has(char) && !SPACE.test(char) && isHidden(char);
 }
 
-/** How many such characters a text holds. */
+const invisibleByCode = new Map<number, boolean>();
+
+/** How many such characters a text holds: printable ASCII skipped, each other code read once. */
 export function countInvisible(text: string): number {
   let count = 0;
-  for (const char of text) {
-    if (isInvisible(char)) count += 1;
+  for (let index = 0; index < text.length; index += 1) {
+    const unit = text.charCodeAt(index);
+    if ((unit >= 0x20 && unit < 0x7f) || unit === 0x0a || unit === 0x0d || unit === 0x09) continue;
+    let code = unit;
+    if (unit >= 0xd800 && unit <= 0xdbff && isLow(text.charCodeAt(index + 1))) {
+      code = text.codePointAt(index) ?? unit;
+      index += 1;
+    }
+    let hidden = invisibleByCode.get(code);
+    if (hidden === undefined) {
+      hidden = isInvisible(String.fromCodePoint(code));
+      invisibleByCode.set(code, hidden);
+    }
+    if (hidden) count += 1;
   }
   return count;
 }

@@ -1,5 +1,6 @@
-import { ByteCodec, OutputWriter, faultAt, type DecodedBytes } from './Codec';
+import { ByteCodec, faultAt, type DecodedBytes } from './Codec';
 import type { CodecFault, CodecId, HexOptions, RadixOptions, Separator } from './EncodingTypes';
+import { hexValue, isWhiteSpace, joinBytes } from './Scan';
 
 /** What a separator writes between two bytes or two code points. */
 export const SEPARATOR_TEXT: Readonly<Record<Separator, string>> = {
@@ -21,53 +22,82 @@ export interface DigitGroup {
   readonly digits: string;
 }
 
-/**
- * Cuts a text into groups of digits: white space, commas, semicolons and colons (and dashes
- * where `dash` says so) separate them; prefixes are skipped. Shared by the four bases and the
- * code points: one reader of groups, tested once (spec § 6).
- */
-export function readGroups(
+/** White space, commas, semicolons and colons: what separates two groups. */
+function isSeparator(code: number): boolean {
+  return code === 0x2c || code === 0x3b || code === 0x3a || isWhiteSpace(code);
+}
+
+/** The length of the prefix written at `offset` (any case), or 0. */
+function prefixAt(
   text: string,
-  isDigit: (char: string) => boolean,
+  offset: number,
+  prefixes: readonly Prefix[],
+  inGroup: boolean,
+): number {
+  const first = text.charCodeAt(offset) | 0x20;
+  for (const { text: written, anywhere } of prefixes) {
+    if (
+      (anywhere || !inGroup) &&
+      (written.charCodeAt(0) | 0x20) === first &&
+      text.slice(offset, offset + written.length).toLowerCase() === written
+    ) {
+      return written.length;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Reads a text as groups of digits: white space, commas, semicolons and colons (and dashes
+ * where `dash` says so) separate them; prefixes are skipped. Each group is handed to `onGroup`
+ * by its bounds, without making a string of it; a fault of `onGroup` stops the reading.
+ * Shared by the four bases and the code points: one reader of groups, tested once (spec § 6).
+ */
+export function scanGroups(
+  text: string,
+  isDigit: (code: number) => boolean,
   prefixes: readonly Prefix[],
   dash: boolean,
-): DigitGroup[] | CodecFault {
-  const groups: DigitGroup[] = [];
-  let offset = 0;
+  onGroup: (start: number, end: number) => CodecFault | undefined,
+): CodecFault | undefined {
   let start = -1;
-  let digits = '';
-  const close = (): void => {
-    if (start >= 0 && digits !== '') groups.push({ offset: start, digits });
-    start = -1;
-    digits = '';
-  };
+  let offset = 0;
   while (offset < text.length) {
-    const char = text.charAt(offset);
-    if (/[\s,;:]/.test(char) || (dash && char === '-')) {
-      close();
-      offset += 1;
+    const code = text.charCodeAt(offset);
+    const separator = isSeparator(code) || (dash && code === 0x2d);
+    const prefix = separator ? 0 : prefixAt(text, offset, prefixes, start >= 0);
+    if (separator || prefix > 0) {
+      if (start >= 0) {
+        const fault = onGroup(start, offset);
+        if (fault !== undefined) return fault;
+      }
+      start = -1;
+      offset += separator ? 1 : prefix;
       continue;
     }
-    const prefix = prefixes.find(
-      ({ text: written, anywhere }) =>
-        (anywhere || digits === '') &&
-        text.slice(offset, offset + written.length).toLowerCase() === written,
-    );
-    if (prefix !== undefined) {
-      close();
-      offset += prefix.text.length;
-      continue;
-    }
-    if (!isDigit(char)) {
+    if (!isDigit(code)) {
       const whole = String.fromCodePoint(text.codePointAt(offset) ?? 0);
       return faultAt(text, { code: 'invalid-char', offset, char: whole });
     }
     if (start < 0) start = offset;
-    digits += char;
     offset += 1;
   }
-  close();
-  return groups;
+  return start >= 0 ? onGroup(start, text.length) : undefined;
+}
+
+/** The groups of digits of a text, as strings (see `scanGroups`). */
+export function readGroups(
+  text: string,
+  isDigit: (code: number) => boolean,
+  prefixes: readonly Prefix[],
+  dash: boolean,
+): DigitGroup[] | CodecFault {
+  const groups: DigitGroup[] = [];
+  const fault = scanGroups(text, isDigit, prefixes, dash, (start, end) => {
+    groups.push({ offset: start, digits: text.slice(start, end) });
+    return undefined;
+  });
+  return fault ?? groups;
 }
 
 interface RadixSetup {
@@ -78,8 +108,6 @@ interface RadixSetup {
   readonly prefixes: readonly Prefix[];
   readonly dash: boolean;
 }
-
-const DIGITS = '0123456789abcdef';
 
 /**
  * Bytes written in a base (16, 2, 8 or 10), one group per byte (spec 1). Decoding reads
@@ -108,80 +136,69 @@ export class RadixCodec<O extends RadixOptions> extends ByteCodec<O> {
 
   protected encodeBytes(bytes: Uint8Array, options: O): string {
     const upper = (options as RadixOptions & { readonly upper?: boolean }).upper === true;
-    const separator = SEPARATOR_TEXT[options.separator];
     const width = this.setup.width ?? 0;
     const written = Array.from({ length: 256 }, (_, byte) => {
       const digits = byte.toString(this.setup.radix).padStart(width, '0');
       return upper ? digits.toUpperCase() : digits;
     });
-    const out = new OutputWriter(Number.POSITIVE_INFINITY);
-    bytes.forEach((byte, index) => {
-      out.write(index === 0 ? (written[byte] ?? '') : `${separator}${written[byte] ?? ''}`);
-    });
-    return out.toString();
+    return joinBytes(bytes, written, SEPARATOR_TEXT[options.separator]);
   }
 
   protected decodeBytes(text: string): DecodedBytes | CodecFault {
     const { radix, prefixes, dash } = this.setup;
-    const groups = readGroups(
+    // A byte takes at least one digit: the text is long enough a room.
+    const out: ByteSink = { bytes: new Uint8Array(text.length), at: 0 };
+    const fault = scanGroups(
       text,
-      (char) => {
-        const value = DIGITS.indexOf(char.toLowerCase());
+      (code) => {
+        const value = hexValue(code);
         return value >= 0 && value < radix;
       },
       prefixes,
       dash,
+      (start, end) => this.readGroup(text, start, end, out),
     );
-    if (!Array.isArray(groups)) return groups;
-    const bytes: number[] = [];
-    for (const group of groups) {
-      const fault = this.readGroup(text, group, bytes);
-      if (fault !== undefined) return fault;
-    }
-    return { bytes: Uint8Array.from(bytes), notes: [] };
+    return fault ?? { bytes: out.bytes.slice(0, out.at), notes: [] };
   }
 
   /** One group: one byte, or a run of fixed-width bytes written without separators. */
-  private readGroup(text: string, group: DigitGroup, bytes: number[]): CodecFault | undefined {
+  private readGroup(
+    text: string,
+    start: number,
+    end: number,
+    out: ByteSink,
+  ): CodecFault | undefined {
     const { radix, width } = this.setup;
-    const max = (255).toString(radix);
-    if (radix === 16) {
-      if (group.digits.length % 2 === 1) {
-        return faultAt(text, { code: 'odd-digits', offset: group.offset + group.digits.length });
-      }
-    } else if (
-      width === undefined ||
-      group.digits.length <= width ||
-      group.digits.length % width !== 0
-    ) {
-      const value = Number.parseInt(group.digits, radix);
-      if (value > 255) {
-        return faultAt(text, {
-          code: 'byte-too-large',
-          offset: group.offset,
-          value: group.digits,
-          max,
-        });
-      }
-      bytes.push(value);
-      return undefined;
+    const length = end - start;
+    if (radix === 16 && length % 2 === 1) {
+      return faultAt(text, { code: 'odd-digits', offset: end });
     }
-    const step = width ?? 2;
-    for (let at = 0; at < group.digits.length; at += step) {
-      const digits = group.digits.slice(at, at + step);
-      const value = Number.parseInt(digits, radix);
+    const whole = radix !== 16 && (width === undefined || length <= width || length % width !== 0);
+    const step = whole ? length : (width ?? 2);
+    for (let at = start; at < end; at += step) {
+      let value = 0;
+      for (let index = at; index < at + step; index += 1) {
+        value = value * radix + hexValue(text.charCodeAt(index));
+      }
       if (value > 255) {
         return faultAt(text, {
           code: 'byte-too-large',
-          offset: group.offset + at,
-          value: digits,
-          max,
+          offset: at,
+          value: text.slice(at, at + step),
+          max: (255).toString(radix),
         });
       }
-      bytes.push(value);
+      out.bytes[out.at] = value;
+      out.at += 1;
     }
     return undefined;
   }
+}
+
+/** Bytes written one by one into a room known to be large enough. */
+interface ByteSink {
+  readonly bytes: Uint8Array;
+  at: number;
 }
 
 export function hexCodec(maxOutput: number): RadixCodec<HexOptions> {

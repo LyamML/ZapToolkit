@@ -1,4 +1,9 @@
-import { ImageSignature, type ImageFormat, type ImageSize } from '../image/ImageSignature';
+import {
+  ImageSignature,
+  JPEG_SCAN_LIMIT,
+  type ImageFormat,
+  type ImageSize,
+} from '../image/ImageSignature';
 import { SvgSignature } from '../image/SvgSignature';
 import { ENCODING_LIMITS } from './EncodingTypes';
 
@@ -89,7 +94,15 @@ function image(kind: FileKind, size: ImageSize | undefined, drawable: boolean): 
  * `SvgSignature`) and a few common files. HTML dressed as an image is not recognised.
  */
 export const FileSignature = {
-  detect(bytes: Uint8Array): DetectedFile | undefined {
+  /** Whether Zap can tell a file of this type by its bytes: a label it can check. */
+  knows(mime: string): boolean {
+    const type = mime.toLowerCase();
+    return type === 'image/jpg' || Object.values(TYPES).some((known) => known.mime === type);
+  },
+
+  detect(file: Uint8Array): DetectedFile | undefined {
+    // Every signature and size sits in the first bytes: the work stays small for any file.
+    const bytes = file.subarray(0, JPEG_SCAN_LIMIT);
     const format = ImageSignature.detect(bytes);
     if (format !== undefined) {
       return image(format, ImageSignature.dimensions(bytes), true);
@@ -99,8 +112,8 @@ export const FileSignature = {
     if (SvgSignature.looksLikeSvg(bytes)) {
       // The start of the text is enough: the root is in its first bytes.
       const text = new TextDecoder().decode(bytes.subarray(0, 64 * 1024));
-      const drawable = SvgSignature.read(text) !== undefined;
-      return image('svg', SvgSignature.declaredSize(text), drawable);
+      const svg = SvgSignature.describe(text);
+      return image('svg', svg?.declared, svg !== undefined);
     }
     const other = OTHERS.find(({ test }) => test(bytes));
     return other === undefined

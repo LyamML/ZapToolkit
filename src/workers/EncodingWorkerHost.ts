@@ -10,16 +10,16 @@ export class EncodingWorkerHost {
   constructor(private readonly engine = new EncodingEngine()) {}
 
   /**
-   * Loads the table of HTML entities first when the request decodes them; `started` is called
-   * once it is loaded, so the time limit is for the work only.
+   * Loads the table of HTML entities first when the request decodes them. `started` is called
+   * before: the time limit covers the load too, so a table that never comes ends in E9.
    */
   async handle(
     request: EncodingRequest,
     started: () => void = () => undefined,
   ): Promise<EncodingResponse> {
     try {
-      await this.engine.prepare(request);
       started();
+      await this.engine.prepare(request);
       return { id: request.id, ok: true, result: this.engine.run(request) };
     } catch {
       return { id: request.id, ok: false, failure: { code: 'worker-failed' } };

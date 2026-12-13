@@ -1,18 +1,23 @@
 import { ByteCodec, faultAt, type DecodedBytes } from './Codec';
 import type { Base64Options, CodecFault } from './EncodingTypes';
 import { Percent } from './Percent';
+import { asciiText, isWhiteSpace } from './Scan';
 
 const STANDARD = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const URL_SAFE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
-/** Each character of both alphabets, by its value; base64url is read as well (spec 1). */
-const VALUES: ReadonlyMap<string, number> = new Map([
-  ...Array.from(STANDARD, (char, value) => [char, value] as const),
-  ['-', 62],
-  ['_', 63],
-]);
+/** Each character of both alphabets, by its code, -1 for the others; base64url read too. */
+const VALUES = new Int8Array(128).fill(-1);
+for (let value = 0; value < 64; value += 1) VALUES[STANDARD.charCodeAt(value)] = value;
+VALUES[0x2d] = 62;
+VALUES[0x5f] = 63;
 
-const WHITE_SPACE = /\s/;
+function valueOf(code: number): number {
+  return code < 128 ? (VALUES[code] ?? -1) : -1;
+}
+
+/** A Base64 with nothing to clean: the standard alphabet, at most two `=` at the end. */
+const PLAIN = /^[A-Za-z0-9+/]*={0,2}$/;
 
 /** `Uint8Array.prototype.toBase64` and `Uint8Array.fromBase64` (recent browsers). */
 interface NativeBase64 {
@@ -104,33 +109,30 @@ export class Base64Codec extends ByteCodec<Base64Options> {
   /** Written by Zap: three bytes, four characters. */
   static write(bytes: Uint8Array, urlSafe: boolean): string {
     const alphabet = urlSafe ? URL_SAFE : STANDARD;
-    const parts: string[] = [];
-    let chunk = '';
+    const codes = Uint8Array.from(alphabet, (char) => char.charCodeAt(0));
+    const out = new Uint8Array(Math.ceil(bytes.length / 3) * 4);
+    let at = 0;
     let index = 0;
     for (; index + 2 < bytes.length; index += 3) {
       const triple =
         ((bytes[index] ?? 0) << 16) | ((bytes[index + 1] ?? 0) << 8) | (bytes[index + 2] ?? 0);
-      chunk +=
-        (alphabet[triple >> 18] ?? '') +
-        (alphabet[(triple >> 12) & 63] ?? '') +
-        (alphabet[(triple >> 6) & 63] ?? '') +
-        (alphabet[triple & 63] ?? '');
-      if (chunk.length >= 16_384) {
-        parts.push(chunk);
-        chunk = '';
-      }
+      out[at] = codes[triple >> 18] ?? 0;
+      out[at + 1] = codes[(triple >> 12) & 63] ?? 0;
+      out[at + 2] = codes[(triple >> 6) & 63] ?? 0;
+      out[at + 3] = codes[triple & 63] ?? 0;
+      at += 4;
     }
+    let text = asciiText(out.subarray(0, at));
     const rest = bytes.length - index;
     if (rest > 0) {
       const first = bytes[index] ?? 0;
       const second = rest === 2 ? (bytes[index + 1] ?? 0) : 0;
       const pair = (first << 16) | (second << 8);
-      chunk += (alphabet[pair >> 18] ?? '') + (alphabet[(pair >> 12) & 63] ?? '');
-      chunk += rest === 2 ? (alphabet[(pair >> 6) & 63] ?? '') : '';
-      if (!urlSafe) chunk += rest === 2 ? '=' : '==';
+      text += (alphabet[pair >> 18] ?? '') + (alphabet[(pair >> 12) & 63] ?? '');
+      text += rest === 2 ? (alphabet[(pair >> 6) & 63] ?? '') : '';
+      if (!urlSafe) text += rest === 2 ? '=' : '==';
     }
-    parts.push(chunk);
-    return parts.join('');
+    return text;
   }
 
   /**
@@ -138,29 +140,48 @@ export class Base64Codec extends ByteCodec<Base64Options> {
    * fault: a character out of the alphabet, a `=` before the end, a last group of one.
    */
   static clean(text: string, start: number): string | CodecFault {
-    const kept: string[] = [];
+    const body = start === 0 ? text : text.slice(start);
+    if (PLAIN.test(body)) {
+      let end = body.length;
+      while (end > 0 && body.charCodeAt(end - 1) === 0x3d) end -= 1;
+      return Base64Codec.closed(text, body.slice(0, end));
+    }
+    // Spaces, line breaks, `=` and the URL alphabet: the runs between them are kept whole.
+    const runs: string[] = [];
+    let run = -1;
     let padding = -1;
+    let urlAlphabet = false;
     for (let offset = start; offset < text.length; offset += 1) {
-      const char = text.charAt(offset);
-      if (WHITE_SPACE.test(char)) continue;
-      if (char === '=') {
-        if (padding < 0) padding = offset;
+      const code = text.charCodeAt(offset);
+      if (code === 0x3d || isWhiteSpace(code)) {
+        if (run >= 0) runs.push(text.slice(run, offset));
+        run = -1;
+        if (code === 0x3d && padding < 0) padding = offset;
         continue;
       }
-      const value = VALUES.get(char);
-      if (value === undefined) {
+      if (valueOf(code) < 0) {
         const whole = String.fromCodePoint(text.codePointAt(offset) ?? 0);
         return faultAt(text, { code: 'invalid-char', offset, char: whole });
       }
       if (padding >= 0) {
         return faultAt(text, { code: 'invalid-char', offset: padding, char: '=' });
       }
-      kept.push(STANDARD.charAt(value));
+      if (code === 0x2d || code === 0x5f) urlAlphabet = true;
+      if (run < 0) run = offset;
     }
-    if (kept.length % 4 === 1) {
-      return faultAt(text, { code: 'missing-end', offset: text.trimEnd().length });
-    }
-    return kept.join('');
+    if (run >= 0) runs.push(text.slice(run));
+    const kept = runs.join('');
+    return Base64Codec.closed(
+      text,
+      urlAlphabet ? kept.replaceAll('-', '+').replaceAll('_', '/') : kept,
+    );
+  }
+
+  /** A clean Base64, or the fault of a last group of one character. */
+  private static closed(text: string, kept: string): string | CodecFault {
+    return kept.length % 4 === 1
+      ? faultAt(text, { code: 'missing-end', offset: text.trimEnd().length })
+      : kept;
   }
 
   /** Written by Zap: four characters, three bytes; the clean text has no padding. */
@@ -170,7 +191,7 @@ export class Base64Codec extends ByteCodec<Base64Options> {
     let buffer = 0;
     let bits = 0;
     for (let index = 0; index < clean.length; index += 1) {
-      buffer = (buffer << 6) | (VALUES.get(clean.charAt(index)) ?? 0);
+      buffer = (buffer << 6) | Math.max(0, valueOf(clean.charCodeAt(index)));
       bits += 6;
       if (bits >= 8) {
         bits -= 8;

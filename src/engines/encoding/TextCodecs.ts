@@ -1,6 +1,7 @@
 import { TextCodec, faultAt, type OutputWriter, type TextOutcome } from './Codec';
 import type {
   CodecFault,
+  CodecNote,
   EscapeOptions,
   HtmlOptions,
   NoOptions,
@@ -8,11 +9,11 @@ import type {
   UrlOptions,
 } from './EncodingTypes';
 import { Percent } from './Percent';
-import { SEPARATOR_TEXT, readGroups } from './Radix';
+import { SEPARATOR_TEXT, scanGroups } from './Radix';
+import { hexPair, hexValue, wellFormed } from './Scan';
 import { countCodePoints, countLoneSurrogates, isSurrogate } from './Utf8';
 
 const MAX_CODE_POINT = 0x10ffff;
-const HEX_DIGIT = /^[0-9a-f]$/i;
 
 function isHigh(value: number): boolean {
   return value >= 0xd800 && value <= 0xdbff;
@@ -24,6 +25,11 @@ function isLow(value: number): boolean {
 
 function upperHex(value: number, width: number): string {
   return value.toString(16).toUpperCase().padStart(width, '0');
+}
+
+/** The note for half surrogates turned into U+FFFD before coding (spec § 5). */
+function loneNotes(lone: number): CodecNote[] {
+  return lone > 0 ? [{ code: 'lone-surrogates', count: lone }] : [];
 }
 
 /**
@@ -39,54 +45,103 @@ export class CodePointCodec extends TextCodec<RadixOptions> {
     decoding: boolean,
   ): number => countCodePoints(decoding ? output : input);
 
-  protected encodeText(text: string, options: RadixOptions, out: OutputWriter): TextOutcome {
+  protected encodeText(source: string, options: RadixOptions, out: OutputWriter): TextOutcome {
+    // A half surrogate alone has no code point of its own: U+FFFD, noted, so ⇄ reads it back.
+    const { text, lone } = wellFormed(source);
     const separator = SEPARATOR_TEXT[options.separator];
+    const names = new Map<number, string>();
+    let piece: string[] = [];
     let first = true;
-    for (const char of text) {
-      out.write(`${first ? '' : separator}U+${upperHex(char.codePointAt(0) ?? 0, 4)}`);
+    const flush = (): void => {
+      if (piece.length === 0) return;
+      out.write(`${first ? '' : separator}${piece.join(separator)}`);
       first = false;
+      piece = [];
+    };
+    for (let index = 0; index < text.length; index += 1) {
+      const code = text.codePointAt(index) ?? 0;
+      if (code > 0xffff) index += 1;
+      let name = names.get(code);
+      if (name === undefined) {
+        name = `U+${upperHex(code, 4)}`;
+        names.set(code, name);
+      }
+      piece.push(name);
+      if (piece.length === 65_536) flush();
     }
-    return { text: out.toString() };
+    flush();
+    return { text: out.toString(), notes: loneNotes(lone) };
   }
 
   protected decodeText(text: string, _options: RadixOptions, out: OutputWriter): TextOutcome {
-    const groups = readGroups(
+    // A high half waits for the next group: a pair of halves makes one character.
+    let pending: { start: number; value: number } | undefined;
+    let piece = '';
+    const write = (chars: string): void => {
+      piece += chars;
+      if (piece.length > 8192) {
+        out.write(piece);
+        piece = '';
+      }
+    };
+    const fault = scanGroups(
       text,
-      (char) => HEX_DIGIT.test(char),
+      (code) => hexValue(code) >= 0,
       [
         { text: 'u+', anywhere: true },
         { text: '0x', anywhere: false },
       ],
       false,
+      (start, end) => {
+        let first = start;
+        while (first < end - 1 && text.charCodeAt(first) === 0x30) first += 1;
+        let value = 0;
+        for (let index = first; index < end; index += 1) {
+          value = value * 16 + hexValue(text.charCodeAt(index));
+        }
+        const written = (): string => `U+${text.slice(start, end).toUpperCase()}`;
+        if (end - first > 6 || value > MAX_CODE_POINT) {
+          return faultAt(text, { code: 'beyond-unicode', offset: start, value: written() });
+        }
+        if (pending !== undefined) {
+          const high = pending;
+          pending = undefined;
+          if (isLow(value)) {
+            write(String.fromCharCode(high.value, value));
+            return undefined;
+          }
+          return faultAt(text, {
+            code: 'lone-half',
+            offset: high.start,
+            value: `U+${upperHex(high.value, 4)}`,
+          });
+        }
+        if (isHigh(value)) {
+          pending = { start, value };
+          return undefined;
+        }
+        if (isSurrogate(value)) {
+          return faultAt(text, { code: 'lone-half', offset: start, value: written() });
+        }
+        write(String.fromCodePoint(value));
+        return undefined;
+      },
     );
-    if (!Array.isArray(groups)) return groups;
-    for (let index = 0; index < groups.length; index += 1) {
-      const group = groups[index];
-      if (group === undefined) break;
-      const value = Number.parseInt(group.digits, 16);
-      const written = `U+${group.digits.toUpperCase()}`;
-      if (value > MAX_CODE_POINT || group.digits.replace(/^0+/, '').length > 6) {
-        return faultAt(text, { code: 'beyond-unicode', offset: group.offset, value: written });
-      }
-      const next = groups[index + 1];
-      const low = next === undefined ? 0 : Number.parseInt(next.digits, 16);
-      if (isHigh(value) && next !== undefined && isLow(low)) {
-        out.write(String.fromCharCode(value, low));
-        index += 1;
-      } else if (isSurrogate(value)) {
-        return faultAt(text, { code: 'lone-half', offset: group.offset, value: written });
-      } else {
-        out.write(String.fromCodePoint(value));
-      }
+    if (fault !== undefined) return fault;
+    if (pending !== undefined) {
+      return faultAt(text, {
+        code: 'lone-half',
+        offset: pending.start,
+        value: `U+${upperHex(pending.value, 4)}`,
+      });
     }
+    out.write(piece);
     return { text: out.toString() };
   }
 }
 
-/** Printable ASCII, and the line breaks and tabs that shape a text: kept as they are. */
-function keptByEscapes(code: number): boolean {
-  return (code >= 0x20 && code < 0x7f) || code === 0x0a || code === 0x0d || code === 0x09;
-}
+/** What escapes write: a backslash, and all but printable ASCII, line breaks and tabs. */
+const ESCAPED = /\\|[^\x20-\x7e\n\r\t]/gu;
 
 /**
  * Escapes (`é`, `\u{1F600}`): ASCII kept, the rest escaped, `\` doubled so the way back
@@ -96,19 +151,20 @@ function keptByEscapes(code: number): boolean {
 export class EscapeCodec extends TextCodec<EscapeOptions> {
   readonly id = 'escapes';
 
-  protected encodeText(text: string, options: EscapeOptions, out: OutputWriter): TextOutcome {
-    for (const char of text) {
-      const code = char.codePointAt(0) ?? 0;
-      if (char === '\\') out.write('\\\\');
-      else if (keptByEscapes(code)) out.write(char);
-      else if (options.style === 'braces') out.write(`\\u{${code.toString(16)}}`);
-      else {
+  protected encodeText(source: string, options: EscapeOptions, out: OutputWriter): TextOutcome {
+    const { text, lone } = wellFormed(source);
+    out.write(
+      text.replace(ESCAPED, (char) => {
+        if (char === '\\') return '\\\\';
+        if (options.style === 'braces') return `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
+        let written = '';
         for (let unit = 0; unit < char.length; unit += 1) {
-          out.write(`\\u${char.charCodeAt(unit).toString(16).padStart(4, '0')}`);
+          written += `\\u${char.charCodeAt(unit).toString(16).padStart(4, '0')}`;
         }
-      }
-    }
-    return { text: out.toString() };
+        return written;
+      }),
+    );
+    return { text: out.toString(), notes: loneNotes(lone) };
   }
 
   protected decodeText(text: string, _options: EscapeOptions, out: OutputWriter): TextOutcome {
@@ -119,7 +175,7 @@ export class EscapeCodec extends TextCodec<EscapeOptions> {
         out.write(text.slice(offset));
         break;
       }
-      out.write(text.slice(offset, at));
+      if (at > offset) out.write(text.slice(offset, at));
       const read = readEscape(text, at);
       if ('code' in read) return read;
       out.write(read.text);
@@ -134,10 +190,14 @@ function readEscape(text: string, at: number): { text: string; end: number } | C
   const kind = text.charAt(at + 1);
   if (kind === '\\') return { text: '\\', end: at + 2 };
   if (kind === 'x') {
-    const digits = text.slice(at + 2, at + 4);
-    return /^[0-9a-f]{2}$/i.test(digits)
-      ? { text: String.fromCharCode(Number.parseInt(digits, 16)), end: at + 4 }
-      : faultAt(text, { code: 'bad-escape', offset: at, value: `\\x${digits}` });
+    const value = hexPair(text, at + 2);
+    return value >= 0
+      ? { text: String.fromCharCode(value), end: at + 4 }
+      : faultAt(text, {
+          code: 'bad-escape',
+          offset: at,
+          value: `\\x${text.slice(at + 2, at + 4)}`,
+        });
   }
   if (kind !== 'u') return { text: `\\${kind}`, end: at + 2 };
   if (text.charAt(at + 2) === '{') {
@@ -158,10 +218,12 @@ function readEscape(text: string, at: number): { text: string; end: number } | C
     return { text: String.fromCodePoint(value), end: close + 1 };
   }
   const digits = text.slice(at + 2, at + 6);
-  if (!/^[0-9a-f]{4}$/i.test(digits)) {
+  const high = hexPair(text, at + 2);
+  const low4 = hexPair(text, at + 4);
+  if (high < 0 || low4 < 0) {
     return faultAt(text, { code: 'bad-escape', offset: at, value: `\\u${digits}` });
   }
-  const unit = Number.parseInt(digits, 16);
+  const unit = high * 256 + low4;
   if (!isSurrogate(unit)) return { text: String.fromCharCode(unit), end: at + 6 };
   const next = /^\\u([0-9a-f]{4})/i.exec(text.slice(at + 6, at + 12));
   const low = next?.[1] === undefined ? 0 : Number.parseInt(next[1], 16);
@@ -213,6 +275,22 @@ export class UrlCodec extends TextCodec<UrlOptions> {
 export type HtmlDecoder = (html: string) => string;
 
 const NAMED_ENTITY = /&([A-Za-z][A-Za-z0-9]*);/g;
+
+const HTML_NAMED: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+/*
+ * Past ASCII: from U+007F, but U+0080 to U+009F stay as they are: an HTML reader turns
+ * `&#x80;` into « € » (the Windows-1252 table), so the way back would not be exact.
+ */
+const HTML_MARKUP = /[&<>]/g;
+const HTML_QUOTED = /[&<>"']/g;
+const HTML_ALL = /[&<>\x7f\u00a0-\u{10ffff}]/gu;
+const HTML_ALL_QUOTED = /[&<>"'\x7f\u00a0-\u{10ffff}]/gu;
 const SHOWN_UNKNOWN = 3;
 
 /**
@@ -230,26 +308,34 @@ export class HtmlEntityCodec extends TextCodec<HtmlOptions> {
     super(maxOutput);
   }
 
-  protected encodeText(text: string, options: HtmlOptions, out: OutputWriter): TextOutcome {
-    for (const char of text) {
-      const code = char.codePointAt(0) ?? 0;
-      if (char === '&') out.write('&amp;');
-      else if (char === '<') out.write('&lt;');
-      else if (char === '>') out.write('&gt;');
-      else if (options.quotes && char === '"') out.write('&quot;');
-      else if (options.quotes && char === "'") out.write('&#39;');
-      else if (options.nonAscii && code > 0x7e) out.write(`&#x${upperHex(code, 1)};`);
-      else out.write(char);
-    }
-    return { text: out.toString() };
+  protected encodeText(source: string, options: HtmlOptions, out: OutputWriter): TextOutcome {
+    const { text, lone } = wellFormed(source);
+    const pattern = options.nonAscii
+      ? options.quotes
+        ? HTML_ALL_QUOTED
+        : HTML_ALL
+      : options.quotes
+        ? HTML_QUOTED
+        : HTML_MARKUP;
+    out.write(
+      text.replace(pattern, (char) => {
+        const named = HTML_NAMED[char];
+        return named ?? `&#x${upperHex(char.codePointAt(0) ?? 0, 1)};`;
+      }),
+    );
+    return { text: out.toString(), notes: loneNotes(lone) };
   }
 
   protected decodeText(text: string, _options: HtmlOptions, out: OutputWriter): TextOutcome {
     const decode = this.decoder();
     out.write(decode(text));
     const unknown = new Set<string>();
+    const known = new Set<string>();
     for (const match of text.matchAll(NAMED_ENTITY)) {
-      if (decode(match[0]) === match[0]) unknown.add(match[0]);
+      const entity = match[0];
+      if (known.has(entity) || unknown.has(entity)) continue;
+      if (decode(entity) === entity) unknown.add(entity);
+      else known.add(entity);
     }
     const names = [...unknown];
     return {

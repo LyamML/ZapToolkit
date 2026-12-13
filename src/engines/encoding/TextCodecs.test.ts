@@ -76,8 +76,13 @@ describe('code points', () => {
     expect(fault(codec.decode('U+00G1', space))).toMatchObject({ code: 'invalid-char', char: 'G' });
   });
 
-  it('writes a half surrogate as it is, which then does not decode', () => {
-    expect(out(codec.encode(text('\ud83d'), space))).toBe('U+D83D');
+  it('writes a half surrogate alone as U+FFFD, noted, so the way back works', () => {
+    const encoded = codec.encode(text('a\ud83d'), space);
+    expect(out(encoded)).toBe('U+0061 U+FFFD');
+    expect(encoded.kind === 'text' && encoded.notes).toEqual([
+      { code: 'lone-surrogates', count: 1 },
+    ]);
+    expect(out(codec.decode('U+0061 U+FFFD', space))).toBe('a\ufffd');
   });
 });
 
@@ -105,6 +110,10 @@ describe('escapes', () => {
     expect(out(codec.decode('\\u00E9\\u{1F600}\\x41\\\\ \\n', u4))).toBe('é😀A\\ \\n');
     expect(out(codec.decode('\\uD83D\\uDE00', u4))).toBe('😀');
     expect(out(codec.decode('end\\', u4))).toBe('end\\');
+  });
+
+  it('reads \\xXX as one character each, as JavaScript does, never as UTF-8 bytes', () => {
+    expect(out(codec.decode('\\xc3\\xa9', u4))).toBe('Ã©');
   });
 
   it('refuses a half alone, a value past U+10FFFF and a broken escape (E2)', () => {
@@ -269,5 +278,30 @@ describe('codings of characters and files', () => {
       code: 'output-too-large',
       limit: 10,
     });
+  });
+});
+
+describe('half surrogates and C1 controls, there and back', () => {
+  const lone = 'x\udc00y';
+
+  it('escapes: U+FFFD with a note, and the escapes decode', () => {
+    const codec = new EscapeCodec(MAX);
+    const encoded = codec.encode(text(lone), { style: 'u4' });
+    expect(out(encoded)).toBe('x\\ufffdy');
+    expect(encoded.kind === 'text' && encoded.notes).toEqual([
+      { code: 'lone-surrogates', count: 1 },
+    ]);
+    expect(out(codec.decode(out(encoded), { style: 'u4' }))).toBe('x\ufffdy');
+  });
+
+  it('HTML: U+FFFD with a note; U+0080 to U+009F stay as they are', () => {
+    const codec = new HtmlEntityCodec(MAX, () => (html) => decodeHTML(html, DecodingMode.Legacy));
+    const options = { quotes: true, nonAscii: true };
+    const encoded = codec.encode(text(`${lone}\u0080\u009f\u00a0é\u007f`), options);
+    expect(out(encoded)).toBe('x&#xFFFD;y\u0080\u009f&#xA0;&#xE9;&#x7F;');
+    expect(encoded.kind === 'text' && encoded.notes).toEqual([
+      { code: 'lone-surrogates', count: 1 },
+    ]);
+    expect(out(codec.decode(out(encoded), options))).toBe('x\ufffdy\u0080\u009f\u00a0é\u007f');
   });
 });

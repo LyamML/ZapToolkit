@@ -105,3 +105,13 @@ describe('FileSignature', () => {
     expect(FileSignature.detect(new Uint8Array())).toBeUndefined();
   });
 });
+
+describe('FileSignature on a large file', () => {
+  it('reads only the head of the file, so a 20 MB file is told apart at once', () => {
+    const big = new Uint8Array(20 * 1024 * 1024);
+    big.set(new TextEncoder().encode(`<svg width="1${' '.repeat(60_000)}x" height="2">`));
+    const started = performance.now();
+    expect(FileSignature.detect(big)?.kind).toBe('svg');
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});

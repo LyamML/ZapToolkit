@@ -63,6 +63,14 @@ export type Separator = 'space' | 'none' | 'comma' | 'line';
 
 export const SEPARATORS: readonly Separator[] = ['space', 'none', 'comma', 'line'];
 
+/**
+ * The separators a coding offers: all of them, but « none » for decimal bytes, whose groups
+ * have no fixed width (`1 2` and `12` would read alike, so the way back would not be exact).
+ */
+export function separatorsOf(codec: CodecId): readonly Separator[] {
+  return codec === 'decimal' ? SEPARATORS.filter((separator) => separator !== 'none') : SEPARATORS;
+}
+
 export interface Base64Options {
   /** base64url: `-` and `_`, no `=` (RFC 4648 § 5). */
   readonly urlSafe: boolean;
@@ -190,7 +198,12 @@ export type CodecNote =
   /** A data URI in percent coding (E12). */
   | { readonly code: 'data-uri-not-base64' }
   /** The `data:` prefix announces another type than the bytes (A5). */
-  | { readonly code: 'declared-type'; readonly declared: string; readonly detected: string }
+  /** `detected` is missing when the bytes are of no type Zap knows. */
+  | {
+      readonly code: 'declared-type';
+      readonly declared: string;
+      readonly detected: string | undefined;
+    }
   /** Half surrogates of the text replaced by U+FFFD before UTF-8 (they have no bytes). */
   | { readonly code: 'lone-surrogates'; readonly count: number };
 

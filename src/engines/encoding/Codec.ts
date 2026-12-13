@@ -8,6 +8,7 @@ import type {
   CodecResult,
   Target,
 } from './EncodingTypes';
+import { joinBytes } from './Scan';
 import { Utf8, countCodePoints, countInvisible, positionOf } from './Utf8';
 
 /** A coding of the list: both directions, results as values, never an exception (spec § 6). */
@@ -181,7 +182,13 @@ export abstract class ByteCodec<O> implements Codec<O> {
 
 /** The note when a `data:` prefix announces another type than the bytes (A5). */
 function typeNotes(declared: string | undefined, detected: DetectedFile | undefined): CodecNote[] {
-  if (declared === undefined || declared === '' || detected === undefined) return [];
+  if (declared === undefined || declared === '') return [];
+  if (detected === undefined) {
+    // Bytes of no known type under a label Zap could check: the label lies all the same.
+    return FileSignature.knows(declared)
+      ? [{ code: 'declared-type', declared, detected: undefined }]
+      : [];
+  }
   const announced = declared.toLowerCase();
   if (announced === detected.mime || (announced === 'image/jpg' && detected.mime === 'image/jpeg'))
     return [];
@@ -205,13 +212,12 @@ function notUtf8(
   }));
 }
 
+const HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'));
+
 /** Bytes in lower-case hexadecimal, separated by spaces, as E3 shows them. */
 export function hexOf(bytes: Uint8Array, limit: number): string {
-  const writer = new OutputWriter(limit);
-  bytes.forEach((byte, index) => {
-    writer.write(`${index === 0 ? '' : ' '}${byte.toString(16).padStart(2, '0')}`);
-  });
-  return writer.toString();
+  if (Math.max(0, bytes.length * 3 - 1) > limit) throw new OutputLimitReached(limit);
+  return joinBytes(bytes, HEX_BYTES, ' ');
 }
 
 /**

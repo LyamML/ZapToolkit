@@ -41,7 +41,7 @@ describe('EncodingWorkerHost', () => {
     });
   });
 
-  it('says it started only once the HTML entities are loaded', async () => {
+  it('says it started before loading the HTML entities: the time limit covers the load', async () => {
     const events: string[] = [];
     const host = new EncodingWorkerHost(
       new EncodingEngine(ENCODING_LIMITS, async () => {
@@ -55,7 +55,7 @@ describe('EncodingWorkerHost', () => {
       events.push('started'),
     );
     expect(response).toMatchObject({ ok: true, result: { text: 'a & b' } });
-    expect(events).toEqual(['loading', 'loaded', 'started']);
+    expect(events).toEqual(['started', 'loading', 'loaded']);
   });
 
   it('never sends a stack trace or the input back', async () => {
