@@ -51,4 +51,38 @@ describe('ToolBand', () => {
 
     expect(favorites.has('pdf-organizer')).toBe(true);
   });
+
+  it('keeps the name whole by showing the star alone when the name would be cut', () => {
+    const scrollWidth = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'H1' ? 378 : 0;
+      });
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'H1' ? 314 : 661;
+      });
+    try {
+      render(
+        <ToolBand
+          toolId="unit-converter"
+          toolName="Convertisseur d’unités"
+          description="Longueurs, poids…"
+          icon="units"
+          tint="violet"
+        />,
+      );
+      expect(document.querySelector('.tool-band')).toHaveClass('is-tight');
+    } finally {
+      scrollWidth.mockRestore();
+      clientWidth.mockRestore();
+    }
+  });
+
+  it('leaves the band as it is when the name fits', () => {
+    render(<ToolBand toolId="t" toolName="T" description="" icon="file" tint="coral" />);
+
+    expect(document.querySelector('.tool-band')).not.toHaveClass('is-tight');
+  });
 });

@@ -20,6 +20,7 @@ const PAGES: readonly SearchPage[] = [
     slug: 'pdf-merge',
     path: '/pdf/merge',
     title: { en: 'Merge PDF files', fr: 'Fusionner des PDF' },
+    keywords: ['concatenate'],
   },
 ];
 
@@ -143,6 +144,15 @@ describe('SearchPalette', () => {
     const { onOpenTool } = renderPalette({ paged: true });
 
     await user.type(field(), 'merge{Enter}');
+
+    expect(onOpenTool).toHaveBeenCalledWith('/pdf/merge');
+  });
+
+  it('opens the page one of its keywords names', async () => {
+    const user = userEvent.setup();
+    const { onOpenTool } = renderPalette({ paged: true });
+
+    await user.type(field(), 'concatenate{Enter}');
 
     expect(onOpenTool).toHaveBeenCalledWith('/pdf/merge');
   });

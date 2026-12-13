@@ -88,6 +88,23 @@ describe('ToolSearch', () => {
     expect(search.find('lorem')[0]?.category.id).toBe('text');
   });
 
+  it('finds a tool by the keywords of one of its pages, and opens that page', () => {
+    const paged = new ToolSearch(new Catalog([pdfCategory(), text]), (id) =>
+      id === 'md'
+        ? [
+            { slug: 'md', path: '/text/md', title: { en: 'Markdown', fr: 'Markdown' } },
+            {
+              slug: 'md-table',
+              path: '/text/md/table',
+              title: { en: 'Markdown table', fr: 'Tableau Markdown' },
+              keywords: ['gfm', 'pipe'],
+            },
+          ]
+        : [],
+    );
+    expect(paged.find('gfm').map(({ path }) => path)).toEqual(['/text/md/table']);
+  });
+
   it('returns nothing when no tool matches', () => {
     expect(search.find('zzz')).toEqual([]);
   });
@@ -152,6 +169,19 @@ describe('ToolSearch', () => {
       expect(path('csv to json')).toBe('/data/convert/csv-to-json');
       // Without its pages, a tool opens on its main page.
       expect(site.find('json to java')[0]?.path).toBe('/developer/convert');
+    });
+
+    it('opens the page whose keywords the query names (kelvin → temperatures)', () => {
+      const paged = new ToolSearch(catalog, toolRegistry.pagesOf);
+      const path = (query: string): string | undefined =>
+        paged.find(query).find(({ tool }) => tool.id === 'unit-converter')?.path;
+      expect(path('kelvin')).toBe('/math/units/temperature');
+      expect(path('fahrenheit')).toBe('/math/units/temperature');
+      expect(path('gib')).toBe('/math/units/bytes');
+      expect(path('inch')).toBe('/math/units/length');
+      expect(path('mpg')).toBe('/math/units/fuel');
+      expect(path('psi')).toBe('/math/units/pressure');
+      expect(path('unit converter')).toBe('/math/units');
     });
 
     it('reaches the type converter from a pair read from code', () => {

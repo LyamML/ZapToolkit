@@ -1,0 +1,607 @@
+/*
+ * The unit converter (mock-up docs/mockups/unit-converter.html; category bar: variant A of
+ * the screen « choix de la catégorie », D-069 § 1). The band (ToolBand) and the buttons come
+ * from components.css and shell.css; everything here starts with `unit-`.
+ */
+
+.unit-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 22px 28px 40px;
+}
+
+/*
+ * Choice of the category (D-069 § 1): the bar of tiles on a computer, the menu button on a
+ * phone, switched where the bottom bar of the site replaces the sidebar (900 px, D-049).
+ */
+.unit-picker-narrow {
+  display: none;
+}
+
+/*
+ * Category bar: twelve tiles on one line; narrower than its tiles, it scrolls sideways, fades
+ * on the side where tiles hide and shows a round button there (mock-up #s6).
+ */
+.unit-bar-frame {
+  position: relative;
+}
+
+.unit-bar.is-more-after {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent);
+}
+
+.unit-bar.is-more-before {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 72px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 72px), transparent);
+}
+
+.unit-bar.is-more-before.is-more-after {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 72px,
+    #000 calc(100% - 72px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 72px,
+    #000 calc(100% - 72px),
+    transparent
+  );
+}
+
+.unit-bar-more {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 50%;
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-lift);
+  color: var(--zap-ink);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.unit-bar-more.is-before {
+  left: 6px;
+}
+
+.unit-bar-more.is-after {
+  right: 6px;
+}
+
+.unit-bar-more:hover {
+  background: var(--zap-bg);
+}
+
+.unit-bar {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--zap-line);
+  border-radius: 14px;
+  background: var(--zap-surface);
+  scrollbar-width: none;
+}
+
+.unit-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.unit-bar-tab {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 58px;
+  padding: 6px 5px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--zap-muted);
+  font: 600 12px/1.1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.unit-bar-tab svg {
+  color: var(--zap-ink);
+}
+
+.unit-bar-tab:hover {
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+}
+
+.unit-bar-tab[aria-selected='true'] {
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+.unit-bar-tab[aria-selected='true'] svg {
+  color: var(--zap-on-accent);
+}
+
+.unit-bar-tab:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.unit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* « De » / ⇄ / « Vers » */
+.unit-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--zap-line);
+  border-radius: 16px;
+  background: var(--zap-surface);
+}
+
+.unit-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.unit-label {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.unit-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.unit-select select {
+  width: 100%;
+  height: 44px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  appearance: none;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14.5px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.unit-select svg {
+  position: absolute;
+  right: 12px;
+  color: var(--zap-muted);
+  pointer-events: none;
+}
+
+.unit-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.unit-input {
+  width: 100%;
+  height: 58px;
+  padding: 0 14px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 12px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 24px/1 var(--zap-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit-input::placeholder {
+  color: var(--zap-muted);
+}
+
+.unit-input:focus {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 1px;
+}
+
+.unit-field.has-copy .unit-input {
+  padding-right: 56px;
+}
+
+.unit-field .icon-button {
+  position: absolute;
+  right: 7px;
+  color: var(--zap-ink);
+}
+
+.unit-field .icon-button:disabled {
+  color: var(--zap-muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.unit-field.is-invalid .unit-input {
+  border: 2px solid var(--zap-danger);
+}
+
+.unit-swap {
+  margin-top: 85px;
+}
+
+.unit-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.unit-hint.is-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--zap-danger);
+  font-weight: 600;
+}
+
+.unit-hint.is-error svg {
+  flex: none;
+}
+
+.unit-formula {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 0;
+  padding: 0 4px;
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+.unit-formula svg {
+  flex: none;
+}
+
+.unit-formula strong {
+  color: var(--zap-ink);
+  font-weight: 600;
+}
+
+.unit-copy-error {
+  margin: -8px 0 0;
+  padding: 0 4px;
+  color: var(--zap-danger);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Every unit */
+.unit-all h2 {
+  margin: 6px 0 10px;
+  font: 700 18px/1.2 var(--zap-font-body);
+}
+
+.unit-list,
+.unit-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unit-list {
+  overflow: hidden;
+  border: 1px solid var(--zap-line);
+  border-radius: 16px;
+  background: var(--zap-surface);
+}
+
+.unit-group-item + .unit-group-item {
+  border-top: 1px solid var(--zap-line);
+}
+
+.unit-group {
+  margin: 0;
+  padding: 10px 16px 6px;
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.unit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 1px 6px 1px 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.unit-group-item > ul > .unit-row:first-child:not(:only-child),
+.unit-group-item > ul > .unit-row:first-child {
+  border-top: 0;
+}
+
+.unit-group + ul > .unit-row:first-child {
+  border-top: 1px solid var(--zap-line);
+}
+
+.unit-row:hover {
+  background: var(--zap-bg);
+}
+
+.unit-row.is-current {
+  background: var(--zap-tint);
+  box-shadow: inset 4px 0 0 var(--zap-ink);
+}
+
+.unit-row-pick {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--zap-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unit-row-pick:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.unit-row-name {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.unit-row-amount {
+  display: grid;
+  grid-template-columns: auto 64px;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.unit-row-value {
+  font: 600 15px/1.3 var(--zap-font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.unit-row-value.is-dash {
+  color: var(--zap-muted);
+}
+
+.unit-row-value.is-note {
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.unit-row-value sup {
+  font-size: 0.68em;
+  line-height: 0;
+}
+
+.unit-row-symbol {
+  color: var(--zap-muted);
+  font-size: 13.5px;
+}
+
+.unit-row .icon-button {
+  color: var(--zap-ink);
+}
+
+/* « Copié » in the button for 2 s (spec 2.1, point 6): the button widens to hold it. */
+.unit-field .icon-button:has(.unit-copied),
+.unit-row .icon-button:has(.unit-copied) {
+  gap: 4px;
+  width: auto;
+  padding: 0 10px;
+}
+
+.unit-field.has-copy:has(.unit-copied) .unit-input {
+  padding-right: 112px;
+}
+
+.unit-copied {
+  font: 600 13px/1 var(--zap-font-body);
+}
+
+.unit-row .icon-button:disabled {
+  color: var(--zap-muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Menu of the categories (phone): a button, a grid of the twelve under it. Bounded, so
+   that it keeps the proportions of a phone in a window just under 900 px. */
+.unit-menu {
+  position: relative;
+  max-width: 480px;
+}
+
+.unit-menu-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 12px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 700 16px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.unit-menu-button[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--zap-ink);
+}
+
+.unit-menu-button > svg {
+  margin-left: auto;
+  color: var(--zap-muted);
+}
+
+.unit-menu-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--zap-tint-violet);
+  color: var(--zap-ink);
+}
+
+.unit-menu-name {
+  min-width: 0;
+}
+
+/* Above the bottom bar of the site: the grid scrolls rather than slide under it. */
+.unit-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  max-height: calc(100dvh - var(--zap-mobile-nav) - 220px);
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 14px;
+  background: var(--zap-surface);
+  box-shadow: var(--zap-shadow-lift);
+  list-style: none;
+}
+
+.unit-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--zap-ink);
+  font: 600 13px/1.15 var(--zap-font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.unit-menu-item:hover {
+  background: var(--zap-bg);
+}
+
+.unit-menu-item:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.unit-menu-item[aria-checked='true'] {
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+/* Phone and narrow windows: the card stacks, values go under the unit names, never cut. */
+@media (max-width: 899px) {
+  .unit-picker-wide {
+    display: none;
+  }
+
+  .unit-picker-narrow {
+    display: block;
+  }
+
+  .unit-page {
+    gap: 14px;
+    padding: 14px 16px 24px;
+  }
+
+  .unit-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .unit-swap {
+    justify-self: center;
+    margin: 0;
+  }
+
+  .unit-swap svg {
+    transform: rotate(90deg);
+  }
+
+  .unit-input {
+    height: 52px;
+    font-size: 22px;
+  }
+
+  .unit-row-pick {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 6px 4px 6px 14px;
+  }
+
+  .unit-row-name {
+    color: var(--zap-muted);
+    font-size: 13.5px;
+  }
+
+  .unit-row-amount {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+  }
+
+  .unit-row-value {
+    text-align: left;
+  }
+}

@@ -297,6 +297,22 @@ input[type='file']:focus-visible + .button,
   outline-offset: 2px;
 }
 
+/* A name that would be cut keeps its line: the star drops its label (ToolBand, is-tight). */
+.tool-band.is-tight .favorite-toggle-band {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+.tool-band.is-tight .favorite-toggle-band .favorite-toggle-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* On a phone: no description, and the star alone (its label still names it). */
 @media (max-width: 899px) {
   .tool-band-inner {

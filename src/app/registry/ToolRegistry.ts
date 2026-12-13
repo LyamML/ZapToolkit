@@ -15,6 +15,8 @@ export interface ToolAlias {
   readonly description: LocalText;
   /** Tells the tool page which options to start with. */
   readonly preset: string;
+  /** Other words the search finds this page by (« kelvin », « psi »); none by default. */
+  readonly keywords?: readonly string[];
 }
 
 export interface ToolPageProps {
