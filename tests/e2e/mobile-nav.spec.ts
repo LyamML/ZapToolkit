@@ -134,6 +134,23 @@ test.describe('on a phone, the site’s bottom bar on every page (D-062 § 5)', 
     });
   }
 
+  test('the status line of the text tools stays above their bar of actions', async ({ page }) => {
+    for (const path of ['/data/json', '/data/convert', '/developer/convert', '/developer/encode']) {
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 740 });
+        await page.goto(path);
+        await closeDrawer(page);
+        const status = page.locator('.json-status').first();
+        await expect(status).toBeAttached();
+        const statusBox = await box(status);
+        const barBox = await box(page.locator('.json-bottom'));
+        expect(statusBox.bottom, `${path} at ${String(width)} px`).toBeLessThanOrEqual(
+          barBox.top + 1,
+        );
+      }
+    }
+  });
+
   test('a tool drawer opens right above the tool bar, both above the site’s bar', async ({
     page,
   }) => {

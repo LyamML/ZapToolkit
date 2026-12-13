@@ -1,6 +1,7 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
 import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
+import { encoder } from './encoder/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
 import { passwords } from './passwords/definition';
@@ -24,4 +25,5 @@ export const toolRegistry = new ToolRegistry([
   dateConverter,
   unitConverter,
   passwords,
+  encoder,
 ]);

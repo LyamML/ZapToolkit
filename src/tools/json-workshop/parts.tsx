@@ -103,18 +103,23 @@ export function SideSection({
   );
 }
 
-/** The state line under the work area. */
+/**
+ * The state line under the work area. `announce: false` keeps it quiet for screen readers,
+ * for a line that changes at each keystroke (encoder, spec § 4).
+ */
 export function StatusLine({
   text,
   bad = false,
   right,
+  announce = true,
 }: {
   readonly text: string;
   readonly bad?: boolean;
   readonly right?: string | undefined;
+  readonly announce?: boolean;
 }): React.JSX.Element {
   return (
-    <div className="json-status" role="status">
+    <div className="json-status" role={announce ? 'status' : undefined}>
       {text !== '' && <b className={bad ? 'is-bad' : undefined}>{text}</b>}
       {right !== undefined && <span className="json-status-right">{right}</span>}
     </div>
@@ -197,12 +202,15 @@ export function Banner({
   children,
   actions,
   alert = true,
+  icon = false,
 }: {
   readonly id?: string;
   readonly title?: string | undefined;
   readonly children: ReactNode;
   readonly actions?: ReactNode;
   readonly alert?: boolean;
+  /** An ⓘ before the text (encoder mock-up). */
+  readonly icon?: boolean;
 }): React.JSX.Element {
   return (
     <div
@@ -210,6 +218,7 @@ export function Banner({
       role={alert ? 'alert' : 'status'}
       id={id}
     >
+      {icon && <Icon name="info" size={18} />}
       {/* Two blocks: a screen reader reads the place, then the fault, not one run-on line. */}
       <div className="json-banner-text">
         {title !== undefined && (

@@ -40,6 +40,7 @@
     "@lezer/java": "1.2.2",
     "@lezer/javascript": "1.5.7",
     "@lezer/lr": "1.4.13",
+    "entities": "9.0.0",
     "fast-xml-parser": "5.12.1",
     "fflate": "^0.8.3",
     "json-p3": "3.0.3",

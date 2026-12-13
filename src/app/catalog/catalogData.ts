@@ -575,11 +575,12 @@ export const catalog = new Catalog([
         'encoder',
         { en: 'Encoder ⇄ decoder', fr: 'Encodeur ⇄ décodeur' },
         {
-          en: 'Base64, hexadecimal, binary, HTML entities.',
-          fr: 'Base64, hexadécimal, binaire, entités HTML.',
+          en: 'Base64, Base32, hex, URL, HTML entities and more, both ways.',
+          fr: 'Base64, Base32, hexadécimal, URL, entités HTML… dans les deux sens.',
         }, // provisional
         'binary',
-        'base64 base64-decode base32-encoder hex-encoder hex-decoder binary-converter ascii-converter octal-converter unicode-converter code-point-converter url-encoder url-decoder html-entities html-decode rot13 image-to-base64',
+        'encoder base64 base64-decode base32-encoder hex-encoder hex-decoder binary-converter ascii-converter octal-converter octal-decode unicode-converter code-point-converter code-points-decode url-encoder url-decoder html-entities html-decode rot13 image-to-base64 base64-to-image',
+        '/developer/encode',
       ),
       tool(
         'diff',

@@ -1065,15 +1065,21 @@
 
 /* A phone (the same width as useNarrow): the view in a list, settings in a drawer. */
 @media (max-width: 719px) {
+  /*
+   * The tool ends where the fixed bar of actions starts: its status line stays in sight.
+   * Without the help below, a margin keeps the end of the page clear of the bar; the help
+   * makes that room itself (92 px), so the space is not reserved twice.
+   */
   .json-tool.has-bottom,
   .json-tool:has(.json-bottom) {
-    padding-bottom: 68px;
+    height: calc(100dvh - 61px - var(--zap-mobile-nav) - 68px);
+    min-height: 420px;
+    margin-bottom: 68px;
   }
 
-  /* The help below makes the room for the bar (92 px): no second, empty one above it. */
   .json-tool.has-bottom:has(+ .json-help),
   .json-tool:has(.json-bottom):has(+ .json-help) {
-    padding-bottom: 0;
+    margin-bottom: 0;
   }
 
   .json-bar {

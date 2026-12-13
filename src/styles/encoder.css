@@ -1,0 +1,418 @@
+/*
+ * The encoder (mock-up docs/mockups/encoder.html, spec encoder.md). It reuses the frame of the
+ * JSON workshop (json-workshop.css: band, bar, panes, status line, drawer, bottom bar);
+ * what is its own starts with `enc-`.
+ */
+
+/* ---- Second bar: Format, direction, ⇄, then the options of the coding ---- */
+.enc-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Hex (four separators and Uppercase) fits one line beside the open sidebar at 1280 px. */
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 20px 8px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  background: var(--zap-surface);
+}
+
+.enc-format {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.enc-format-label,
+.enc-choice-label {
+  color: var(--zap-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.enc-format .json-select {
+  width: 216px;
+}
+
+.enc-bar > .json-seg {
+  min-width: 164px;
+}
+
+.enc-bar .json-seg label {
+  padding: 4px 12px;
+}
+
+.enc-swap {
+  flex: none;
+  width: 42px;
+  height: 42px;
+}
+
+.enc-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 2px;
+  background: var(--zap-line);
+}
+
+.enc-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.enc-choice .json-seg {
+  grid-auto-columns: auto;
+}
+
+.enc-choice .json-seg label {
+  padding: 4px 9px;
+}
+
+/* ---- The two panes ---- */
+.enc-text {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 400 14px / 1.65 var(--zap-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.enc-text:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.enc-text::selection {
+  background: var(--json-match-bg);
+}
+
+.enc-text[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+.enc-output.is-stale .enc-text,
+.enc-output.is-stale .json-code-text {
+  color: var(--zap-muted);
+}
+
+/* A long output, drawn by window, looks like a short one: no line numbers, same margins. */
+.enc-output .json-code.is-view {
+  font: 400 14px / 18px var(--zap-font-mono);
+}
+
+.enc-output .json-code-window {
+  grid-template-columns: max-content;
+  padding: 0 16px;
+}
+
+.enc-output .json-code-gutter {
+  display: none;
+}
+
+.enc-output .json-code-text {
+  padding: 0;
+}
+
+/* An invisible character, named (spec § 5): the name is drawn, never part of the text. */
+.enc-mark {
+  unicode-bidi: isolate;
+  padding: 0 3px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: var(--json-error-bg);
+  color: var(--zap-danger);
+  font-size: 0.78em;
+}
+
+.enc-mark::before {
+  content: attr(data-code);
+}
+
+.enc-notes {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--zap-line);
+  border-left: 4px solid var(--zap-ink);
+  background: var(--zap-surface);
+  font-size: 14px;
+  list-style: none;
+}
+
+/* An ⓘ before the text of a banner (mock-up): muted on a note, red on a fault. */
+.enc-tool .json-banner > svg,
+.enc-info > svg {
+  flex: none;
+  color: var(--zap-muted);
+}
+
+.enc-tool .json-banner:not(.is-note)[role='alert'] > svg {
+  color: var(--zap-danger);
+}
+
+/* The buttons go under the sentence when they do not fit beside it. */
+.enc-info {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.enc-info > p {
+  flex: 1 1 24ch;
+}
+
+.enc-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- The File tab: drop zone and file cards ---- */
+.enc-drop {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 16px;
+  padding: 24px 16px;
+  border: 2px dashed var(--zap-line-strong);
+  border-radius: 16px;
+  background: var(--zap-bg);
+  text-align: center;
+}
+
+.enc-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+}
+
+.enc-drop-title {
+  margin: 0;
+  font: 700 17px/1.3 var(--zap-font-body);
+}
+
+.enc-link {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.enc-link:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.enc-card-area {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.enc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--zap-line);
+  border-radius: 14px;
+  background: var(--zap-surface);
+}
+
+/* A checkerboard behind the image: its transparency shows. */
+.enc-preview {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  max-height: 260px;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+}
+
+.enc-preview.is-image {
+  background-color: light-dark(#ffffff, #23252c);
+  background-image:
+    linear-gradient(45deg, var(--zap-line) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--zap-line) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--zap-line) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--zap-line) 75%);
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-size: 16px 16px;
+}
+
+.enc-preview img {
+  max-width: 100%;
+  max-height: 228px;
+  object-fit: contain;
+}
+
+.enc-no-preview {
+  margin: 0;
+  font-size: 14px;
+}
+
+.enc-file-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.enc-file-name b {
+  font-size: 15px;
+}
+
+.enc-file-name span {
+  color: var(--zap-muted);
+  font-size: 13.5px;
+}
+
+.enc-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 28px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.enc-facts dt {
+  color: var(--zap-muted);
+}
+
+.enc-facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Phone: Format and ⇄, then the tabs and the direction; options in the drawer ---- */
+.enc-bar.is-narrow {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.enc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.enc-bar.is-narrow .enc-format {
+  flex: 1;
+  min-width: 0;
+}
+
+.enc-bar.is-narrow .enc-format .json-select {
+  width: 100%;
+}
+
+.enc-row > .enc-tabs {
+  flex: none;
+}
+
+.enc-row > .json-seg {
+  flex: 1;
+  min-width: 0;
+}
+
+.enc-bar.is-narrow .json-seg label {
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.enc-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 18px 18px;
+}
+
+.enc-drawer-body .enc-choice {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.enc-drawer-body .enc-choice .json-seg {
+  grid-auto-columns: 1fr;
+}
+
+@media (max-width: 719px) {
+  .enc-swap {
+    width: 44px;
+    height: 44px;
+  }
+
+  .enc-tabs .json-tab {
+    min-height: 38px;
+  }
+
+  /* The input is short, the output takes the rest (mock-up's mobile screen). */
+  .enc-split.json-split {
+    grid-template-rows: minmax(104px, 0.6fr) minmax(0, 1.4fr);
+  }
+
+  .enc-text {
+    padding: 10px 12px;
+    font-size: 13.5px;
+  }
+
+  /* No room for the big zone: the button and the example, side by side (mock-up, mobile). */
+  .enc-split.json-split:has(.enc-input .enc-drop) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .enc-split.json-split:has(.enc-input .enc-card) {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .enc-drop {
+    flex: none;
+    flex-flow: row wrap;
+    gap: 4px 8px;
+    margin: 10px;
+    padding: 10px;
+  }
+
+  .enc-drop-icon,
+  .enc-drop-title {
+    display: none;
+  }
+
+  .enc-preview {
+    min-height: 110px;
+  }
+}
