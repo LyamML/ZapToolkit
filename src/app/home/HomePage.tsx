@@ -22,9 +22,9 @@ interface HomePageProps {
 }
 
 /**
- * The home page, new track (canvas page « Accueil, nouvelle piste »): the drop zone, how
- * files stay on the device, quick access, the user's own files and favourites, the most
- * used tools, every family, a few family showcases and who makes Zap.
+ * The home page, new track (canvas page « Accueil, nouvelle piste »): the drop zone, quick
+ * access, the user's own files and favourites, how files stay on the device, the most used
+ * tools, every family, a few family showcases and who makes Zap.
  */
 export function HomePage({
   catalog,
@@ -37,12 +37,12 @@ export function HomePage({
   return (
     <div className="page page-wide home-page">
       <HomeHero toolCount={catalog.toolCount} onFiles={onFiles} />
-      <HowItWorks catalog={catalog} />
       <QuickAccess catalog={catalog} />
       <div className={settings.recentFiles ? 'personal' : 'personal is-single'}>
         {settings.recentFiles && <RecentFilesPanel catalog={catalog} history={history} now={now} />}
         <FavoritesSummary catalog={catalog} favorites={favorites} />
       </div>
+      <HowItWorks catalog={catalog} />
       <MostUsed catalog={catalog} />
       <FamilyGrid catalog={catalog} />
       {SHOWCASES.map((showcase, index) => {

@@ -112,6 +112,14 @@ describe('HomePage', () => {
       expect(within(band).getAllByRole('listitem')).toHaveLength(3 + 8);
       expect(within(band).getByText('Hide emails, phone numbers and names.')).toBeInTheDocument();
     });
+
+    it('comes after the user’s own files, right above the most used tools', () => {
+      renderHome();
+      const band = screen.getByRole('region', { name: 'Your files stay on your device.' });
+
+      expect(band.nextElementSibling).toBe(screen.getByRole('region', { name: 'Most used' }));
+      expect(band.previousElementSibling).toHaveClass('personal');
+    });
   });
 
   describe('recent files', () => {
