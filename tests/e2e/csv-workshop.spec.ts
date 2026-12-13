@@ -62,8 +62,10 @@ test('opens the example, sorts, filters and saves it as received (nominal)', asy
 
   await expect(page.getByRole('heading', { level: 1, name: 'CSV workshop' })).toBeVisible();
   await openExample(page);
-  await expect(page.getByText('commandes-exemple.csv')).toBeVisible();
-  await expect(page.getByText(isMobile ? '32 × 7' : '32 rows × 7 columns')).toBeVisible();
+  await expect(page.getByText('commandes-exemple.csv', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(isMobile ? '32 × 7' : '32 rows × 7 columns', { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Sort by montant' }).click();
   await expect(page.getByRole('columnheader', { name: /montant/ })).toHaveAttribute(
@@ -184,4 +186,34 @@ test('on a phone, Save sits on the bottom bar and the panel is a drawer (mock-up
   await expect(drawer.getByRole('region', { name: 'Column “date”' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
+});
+
+test('on a phone, the status line and the Check tab with its count stay in sight', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'Phone layout only');
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/data/csv');
+    await expect(page.getByText('or paste a file or a table with')).toBeHidden();
+    await openExample(page);
+    await expect(page.getByText('32 rows of 32 shown')).toBeInViewport();
+    const check = page.getByRole('tab', { name: 'Check, 2 problems' });
+    await expect(check).toBeInViewport({ ratio: 1 });
+    await expect(check.locator('.csv-badge')).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('the type under a header is read whole', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop layout');
+  await page.goto('/data/csv');
+  await openExample(page);
+  const type = page.getByText('Number · 1 out of type');
+  await expect(type).toBeVisible();
+  const cut = await type.evaluate((element) => {
+    const box = element as unknown as { scrollWidth: number; clientWidth: number };
+    return box.scrollWidth > box.clientWidth;
+  });
+  expect(cut).toBe(false);
 });
