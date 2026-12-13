@@ -10,7 +10,8 @@
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
+  /* Hex (four separators and Uppercase) fits one line beside the open sidebar at 1280 px. */
+  gap: 10px;
   min-height: 60px;
   padding: 8px 20px 8px 16px;
   border-bottom: 1px solid var(--zap-line);
@@ -66,7 +67,7 @@
 }
 
 .enc-choice .json-seg label {
-  padding: 4px 10px;
+  padding: 4px 9px;
 }
 
 /* ---- The two panes ---- */
@@ -105,6 +106,24 @@
   color: var(--zap-muted);
 }
 
+/* A long output, drawn by window, looks like a short one: no line numbers, same margins. */
+.enc-output .json-code.is-view {
+  font: 400 14px / 18px var(--zap-font-mono);
+}
+
+.enc-output .json-code-window {
+  grid-template-columns: max-content;
+  padding: 0 16px;
+}
+
+.enc-output .json-code-gutter {
+  display: none;
+}
+
+.enc-output .json-code-text {
+  padding: 0;
+}
+
 /* An invisible character, named (spec § 5): the name is drawn, never part of the text. */
 .enc-mark {
   unicode-bidi: isolate;
@@ -131,8 +150,25 @@
   list-style: none;
 }
 
+/* An ⓘ before the text of a banner (mock-up): muted on a note, red on a fault. */
+.enc-tool .json-banner > svg,
+.enc-info > svg {
+  flex: none;
+  color: var(--zap-muted);
+}
+
+.enc-tool .json-banner:not(.is-note)[role='alert'] > svg {
+  color: var(--zap-danger);
+}
+
+/* The buttons go under the sentence when they do not fit beside it. */
 .enc-info {
   flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.enc-info > p {
+  flex: 1 1 24ch;
 }
 
 .enc-info-actions {
@@ -309,6 +345,12 @@
 
 .enc-row > .json-seg {
   flex: 1;
+  min-width: 0;
+}
+
+.enc-bar.is-narrow .json-seg label {
+  min-width: 0;
+  padding: 4px 8px;
 }
 
 .enc-drawer-body {

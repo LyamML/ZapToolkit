@@ -141,8 +141,10 @@ const en = {
         ? `Note: ${names} isn’t a known entity, kept as it is.`
         : `Note: ${names}${more > 0 ? ` and ${String(more)} more` : ''} aren’t known entities, kept as they are.`,
     dataUriNotBase64: 'This data URI isn’t in Base64.',
-    declaredType: (declared: string, detected: string) =>
-      `Labelled ${declared}, read as ${detected}.`,
+    declaredType: (declared: string, detected: string | undefined) =>
+      detected === undefined
+        ? `Labelled ${declared}, but the bytes are not of that type.`
+        : `Labelled ${declared}, read as ${detected}.`,
     loneSurrogates: (count: number) =>
       `Note: ${String(count)} lone half ${plural(count, 'character was', 'characters were')} replaced by “\u{fffd}”.`,
   },
@@ -182,7 +184,7 @@ const CHARACTER_OF_EN: Readonly<Record<CodecId, string>> = {
   binary: 'a binary digit',
   octal: 'an octal digit',
   decimal: 'a decimal digit',
-  'code-points': 'part of a code point',
+  'code-points': 'a hex digit',
   escapes: 'part of an escape',
   url: 'part of a URL',
   html: 'part of an entity',
@@ -196,7 +198,7 @@ const CHARACTER_OF_FR: Readonly<Record<CodecId, string>> = {
   binary: 'ce n’est pas un chiffre binaire',
   octal: 'ce n’est pas un chiffre octal',
   decimal: 'ce n’est pas un chiffre',
-  'code-points': 'il ne va pas dans un point de code',
+  'code-points': 'ce n’est pas un chiffre hexadécimal',
   escapes: 'il ne va pas dans un échappement',
   url: 'il ne va pas dans une URL',
   html: 'il ne va pas dans une entité',
@@ -336,7 +338,10 @@ const fr: EncoderTexts = {
         ? `À noter\u00a0: ${names} n’est pas une entité connue, gardée telle quelle.`
         : `À noter\u00a0: ${names}${more > 0 ? ` et ${String(more)} autres` : ''} ne sont pas des entités connues, gardées telles quelles.`,
     dataUriNotBase64: 'Cette data URI n’est pas en Base64.',
-    declaredType: (declared, detected) => `Annoncé comme ${declared}, lu comme ${detected}.`,
+    declaredType: (declared, detected) =>
+      detected === undefined
+        ? `Annoncé comme ${declared}, mais les octets ne sont pas de ce type.`
+        : `Annoncé comme ${declared}, lu comme ${detected}.`,
     loneSurrogates: (count) =>
       `À noter\u00a0: ${plural(count, 'un demi-caractère isolé a été remplacé', `${String(count)} demi-caractères isolés ont été remplacés`)} par «\u00a0\u{fffd}\u00a0».`,
   },

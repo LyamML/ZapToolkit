@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from 'react';
 
 import { useLocale } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
@@ -50,6 +59,8 @@ export const EXAMPLE_FILE = { path: '/exemples/logo-zap.png', name: 'logo-zap.pn
 
 const GROUPS: readonly CodecGroup[] = ['bytes', 'characters', 'web', 'letters'];
 
+const TABS: readonly EncoderTab[] = ['text', 'file'];
+
 /** The bytes of a file, without any request: read by the browser. */
 async function readFile(file: File): Promise<EncoderFile> {
   return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), type: file.type };
@@ -60,9 +71,12 @@ function codingName(codec: CodecId, t: EncoderTexts): string {
   return t.paneNames[codec] ?? t.codecs[codec];
 }
 
-/** What Copy and Save act on: the output shown, or nothing. */
+/**
+ * What Copy and Save act on: the output shown, or nothing. The text to copy is made at the
+ * click: the Base64 of a decoded file of 20 MB is not written again at each render.
+ */
 interface Shown {
-  readonly copy: string | undefined;
+  readonly copy: (() => string) | undefined;
   readonly save: (() => void) | undefined;
 }
 
@@ -72,7 +86,7 @@ function shownOf(state: EncoderState): Shown {
   if (output.kind === 'file') {
     const extension = output.detected?.extension ?? 'bin';
     return {
-      copy: Base64Codec.write(output.bytes, false),
+      copy: () => Base64Codec.write(output.bytes, false),
       save: () => {
         saveFile(
           output.bytes,
@@ -85,7 +99,7 @@ function shownOf(state: EncoderState): Shown {
   const text = output.kind === 'text' ? output.text : output.hex;
   const name = output.direction === 'encode' ? 'encode.txt' : 'decode.txt';
   return {
-    copy: text,
+    copy: () => text,
     save: () => {
       saveFile(new TextEncoder().encode(text), name, 'text/plain;charset=utf-8');
     },
@@ -115,6 +129,11 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
   const drawerTitle = `${baseId}-drawer-title`;
   const faultId = `${baseId}-fault`;
   const panelId = `${baseId}-panel`;
+  const tabRefs = useRef(new Map<EncoderTab, HTMLButtonElement>());
+  const chooseInput = useRef<HTMLInputElement>(null);
+  const chooseOtherInput = useRef<HTMLInputElement>(null);
+  /** Where the focus goes once the file chosen, or removed, is on screen. */
+  const focusAfterFile = useRef<'card' | 'drop' | undefined>(undefined);
 
   useEffect(
     () => () => {
@@ -170,7 +189,11 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
 
   function openFiles(files: readonly File[]): void {
     const first = files[0];
-    if (first === undefined) return;
+    // Told by its size first: a file past the limit is never read (E4, E5).
+    if (first === undefined || !session.acceptsFileOf(first.size)) {
+      focusAfterFile.current = undefined;
+      return;
+    }
     void readFile(first).then((file) => {
       session.openFile(file);
     });
@@ -179,10 +202,13 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
   function onFileInput(event: ChangeEvent<HTMLInputElement>): void {
     const files = [...(event.target.files ?? [])];
     event.target.value = '';
+    // Only the File tab of an encoding swaps the button for a card.
+    if (fileEncode) focusAfterFile.current = 'card';
     openFiles(files);
   }
 
   function loadExampleFile(): void {
+    focusAfterFile.current = 'card';
     void fetch(EXAMPLE_FILE.path)
       .then((response) => response.arrayBuffer())
       .then((buffer) => {
@@ -193,6 +219,32 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
         });
       });
   }
+
+  // The file chosen replaces the drop zone, « Retirer » brings it back: the focus follows.
+  useEffect(() => {
+    const target = focusAfterFile.current;
+    if (target === undefined) return;
+    const element = target === 'card' ? chooseOtherInput.current : chooseInput.current;
+    if (element === null) return;
+    focusAfterFile.current = undefined;
+    element.focus();
+  }, [state.file]);
+
+  // Base64 to image opens on the data URI of the example image (screen 6 of the mock-up).
+  useEffect(() => {
+    const start = presetOf(alias.preset);
+    if (start?.tab !== 'file' || start.direction !== 'decode') return undefined;
+    let live = true;
+    fetch(EXAMPLE_FILE.path)
+      .then((response) => response.arrayBuffer())
+      .then((buffer) => {
+        if (live) session.loadPastedExample(new Uint8Array(buffer));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [alias.preset, session]);
 
   const drop = useFileDrop(openFiles, false);
   const closeDrawer = useCallback(() => {
@@ -316,16 +368,40 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
     </button>
   );
 
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>): void {
+    const index = TABS.indexOf(tab);
+    const next =
+      event.key === 'ArrowRight'
+        ? TABS[(index + 1) % TABS.length]
+        : event.key === 'ArrowLeft'
+          ? TABS[(index - 1 + TABS.length) % TABS.length]
+          : event.key === 'Home'
+            ? TABS[0]
+            : event.key === 'End'
+              ? TABS[TABS.length - 1]
+              : undefined;
+    if (next === undefined) return;
+    event.preventDefault();
+    session.setTab(next);
+    tabRefs.current.get(next)?.focus();
+  }
+
   const tabs = (
     <div className="json-tabs enc-tabs" role="tablist" aria-label={t.tabs}>
-      {(['text', 'file'] as const).map((value: EncoderTab) => (
+      {TABS.map((value) => (
         <button
           key={value}
+          ref={(element) => {
+            if (element === null) tabRefs.current.delete(value);
+            else tabRefs.current.set(value, element);
+          }}
           type="button"
           role="tab"
           className="json-tab"
           aria-selected={tab === value}
           aria-controls={panelId}
+          tabIndex={tab === value ? 0 : -1}
+          onKeyDown={onTabKey}
           onClick={() => {
             session.setTab(value);
           }}
@@ -355,7 +431,12 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
     state.file === undefined ? null : (
       <>
         <label className="icon-button json-open" aria-label={t.chooseOther}>
-          <input type="file" className="visually-hidden" onChange={onFileInput} />
+          <input
+            ref={chooseOtherInput}
+            type="file"
+            className="visually-hidden"
+            onChange={onFileInput}
+          />
           <Icon name="folder" size={18} />
         </label>
         <button
@@ -363,6 +444,7 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
           className="icon-button"
           aria-label={t.removeFile}
           onClick={() => {
+            focusAfterFile.current = 'drop';
             session.clear();
           }}
         >
@@ -397,7 +479,7 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
         </span>
         <p className="enc-drop-title">{t.dropFile}</p>
         <label className="btn btn-ink json-open">
-          <input type="file" className="visually-hidden" onChange={onFileInput} />
+          <input ref={chooseInput} type="file" className="visually-hidden" onChange={onFileInput} />
           {t.chooseFile}
         </label>
         <button type="button" className="enc-link" onClick={loadExampleFile}>
@@ -466,6 +548,7 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
           </div>
           {inputNotice !== undefined && (
             <Banner
+              icon
               actions={
                 inputNotice.code === 'not-utf8-file' && codec === 'base64' ? (
                   <button
@@ -506,6 +589,7 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
           </div>
           {fault !== undefined && (
             <Banner
+              icon
               id={faultId}
               actions={
                 range === undefined ? undefined : (
@@ -524,9 +608,12 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
               {faultLine}
             </Banner>
           )}
-          {outputNotice !== undefined && <Banner>{noticeText(outputNotice, t, locale)}</Banner>}
+          {outputNotice !== undefined && (
+            <Banner icon>{noticeText(outputNotice, t, locale)}</Banner>
+          )}
           {notUtf8 !== undefined && (
             <div className="conv-info-banner enc-info" role="status">
+              <Icon name="info" size={18} />
               <p>{t.notUtf8(notUtf8.byte)}</p>
               <div className="enc-info-actions">
                 <button
@@ -566,7 +653,7 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
           {outputBody}
         </div>
       </div>
-      <StatusLine text={statusLine.text} bad={statusLine.bad} />
+      <StatusLine text={statusLine.text} bad={statusLine.bad} announce={false} />
     </div>
   );
 
@@ -604,7 +691,7 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
                 className="btn btn-ghost btn-small"
                 disabled={shown.copy === undefined}
                 onClick={() => {
-                  if (shown.copy !== undefined) copy(shown.copy);
+                  if (shown.copy !== undefined) copy(shown.copy());
                 }}
               >
                 <Icon name={status === t.copied ? 'check' : 'copy'} size={18} />
@@ -656,25 +743,26 @@ export function Encoder({ alias, session }: EncoderProps): React.JSX.Element {
         </div>
         {narrow && (
           <div className="json-bottom">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              aria-expanded={drawerShown}
-              aria-controls={drawerId}
-              disabled={!withOptions}
-              onClick={() => {
-                setDrawerOpen((open) => !open);
-              }}
-            >
-              <Icon name="sliders" size={18} />
-              {t.options}
-            </button>
+            {withOptions && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon-on-phone"
+                aria-expanded={drawerShown}
+                aria-controls={drawerId}
+                onClick={() => {
+                  setDrawerOpen((open) => !open);
+                }}
+              >
+                <Icon name="sliders" size={18} />
+                <span className="btn-label">{t.options}</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-accent"
               disabled={shown.copy === undefined}
               onClick={() => {
-                if (shown.copy !== undefined) copy(shown.copy);
+                if (shown.copy !== undefined) copy(shown.copy());
               }}
             >
               <Icon name={status === t.copied ? 'check' : 'copy'} size={18} />

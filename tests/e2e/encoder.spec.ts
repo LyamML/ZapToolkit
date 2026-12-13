@@ -99,7 +99,34 @@ test('decodes by taking the output as input, and Ctrl Z brings the text back (A2
   await expect(output(page, 'Text')).toHaveValue('Café crème à 2 € ✓');
   await input(page, 'Hexadecimal').focus();
   await page.keyboard.press('Control+z');
-  await expect(input(page, 'Hexadecimal')).toHaveValue('Café crème à 2 € ✓');
+  // The text and its direction come back together: the hex of the example again.
+  await expect(input(page, 'Text')).toHaveValue('Café crème à 2 € ✓');
+  await expect(page.getByRole('radio', { name: 'Encode' })).toBeChecked();
+  await expect(output(page, 'Hexadecimal')).toHaveValue(/^43 61 66 c3 a9/u);
+});
+
+test('keeps the options of a coding on one line beside an open sidebar (§ 3)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Wide screen only');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const path of ['/developer/encode/hex', '/developer/encode/url']) {
+    await page.goto(path);
+    await expect(page.getByRole('navigation').first()).toBeVisible();
+    const bar = page.locator('.enc-bar');
+    await expect(bar.locator('.enc-choice')).toBeVisible();
+    // Written as page code: the end-to-end tests are typed without the DOM library.
+    const middles = await bar.evaluate((element) => {
+      type Box = { getBoundingClientRect(): { top: number; height: number } };
+      const children = (element as unknown as { children: ArrayLike<Box> }).children;
+      return Array.from(children, (child) => {
+        const rect = child.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      });
+    });
+    expect(Math.max(...middles) - Math.min(...middles), path).toBeLessThanOrEqual(2);
+  }
 });
 
 test('places a fault and shows it in the input (E2)', async ({ page }) => {
@@ -188,14 +215,69 @@ test('on a phone, the settings are a modal drawer and nothing runs past the edge
   await expect(drawer).toBeHidden();
   await expect(settings).toBeFocused();
 
-  for (const width of [375, 320]) {
-    await page.setViewportSize({ width, height: 700 });
-    const pageWidth = await page.evaluate(
-      () =>
-        (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } })
-          .document.documentElement.scrollWidth,
-    );
-    expect(pageWidth).toBeLessThanOrEqual(width);
+  for (const path of [
+    '/developer/encode/hex',
+    '/developer/encode/url',
+    '/developer/encode/base64-to-image',
+  ]) {
+    await page.goto(path);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      const pageWidth = await page.evaluate(
+        () =>
+          (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } })
+            .document.documentElement.scrollWidth,
+      );
+      expect(pageWidth, `${path} at ${String(width)} px`).toBeLessThanOrEqual(width);
+    }
   }
-  await expect(page.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Copy/u })).toBeVisible();
+});
+
+test.describe('in French', () => {
+  test.use({ locale: 'fr-FR' });
+
+  test('on a phone, nothing runs past the edge at 320 px', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Phone layout only');
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const path of [
+      '/developer/encode/hex',
+      '/developer/encode/url',
+      '/developer/encode/image-to-base64',
+      '/developer/encode/base64-to-image',
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const wide = await page.evaluate(() => {
+        type Node = {
+          className: unknown;
+          tagName: string;
+          getBoundingClientRect(): { right: number };
+        };
+        const view = globalThis as unknown as {
+          document: {
+            documentElement: { scrollWidth: number };
+            querySelectorAll(selector: string): ArrayLike<Node>;
+          };
+        };
+        const past = Array.from(view.document.querySelectorAll('main *'))
+          .filter((node) => node.getBoundingClientRect().right > 320.5)
+          .map((node) => `${node.tagName}.${String(node.className)}`);
+        return { width: view.document.documentElement.scrollWidth, past: past.slice(0, 5) };
+      });
+      expect(wide, path).toEqual({ width: 320, past: [] });
+    }
+  });
+});
+
+test('on a phone, the status line stays above the bar of actions', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone layout only');
+  await page.goto('/developer/encode');
+  const status = page.getByText('25 bytes → 36 characters');
+  await expect(status).toBeVisible();
+  const line = await status.boundingBox();
+  const bar = await page.locator('.json-bottom').boundingBox();
+  expect(line).not.toBeNull();
+  expect(bar).not.toBeNull();
+  if (line !== null && bar !== null) expect(line.y + line.height).toBeLessThanOrEqual(bar.y);
 });

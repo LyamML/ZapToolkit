@@ -1,5 +1,5 @@
 import {
-  SEPARATORS,
+  separatorsOf,
   type CodecId,
   type CodecOptionsById,
   type Direction,
@@ -78,15 +78,16 @@ export function CodecOptions({
             }}
           />
         )}
-        <Check
-          label={t.urlSafe}
-          // A data URI keeps the standard alphabet: what CSS and HTML read.
-          checked={urlSafe && !(tab === 'file' && dataUri)}
-          disabled={tab === 'file' && dataUri}
-          onChange={(checked) => {
-            session.setOptions('base64', { urlSafe: checked });
-          }}
-        />
+        {/* A data URI keeps the standard alphabet, what CSS and HTML read: no choice. */}
+        {!(tab === 'file' && dataUri) && (
+          <Check
+            label={t.urlSafe}
+            checked={urlSafe}
+            onChange={(checked) => {
+              session.setOptions('base64', { urlSafe: checked });
+            }}
+          />
+        )}
       </>
     );
   }
@@ -96,7 +97,7 @@ export function CodecOptions({
       <>
         <Choice<Separator>
           label={t.separator}
-          options={SEPARATORS.map((value) => ({ value, label: t.separators[value] }))}
+          options={separatorsOf(codec).map((value) => ({ value, label: t.separators[value] }))}
           value={options[radix].separator}
           onChange={(separator) => {
             session.setOptions(radix, { separator });

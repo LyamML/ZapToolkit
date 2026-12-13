@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 
@@ -6,6 +6,7 @@ import type { Locale } from '../../app/i18n/Locale';
 import { LocaleContext } from '../../app/i18n/LocaleContext';
 import type { ToolAlias } from '../../app/registry/ToolRegistry';
 import { forgedPng } from '../../engines/image/forgedFiles';
+import { Base64Codec } from '../../engines/encoding/Base64';
 import { saveFile } from '../../ui/saveFile';
 import { DEFAULT_START, ENCODER_ALIASES, presetOf } from './aliases';
 import { Encoder } from './Encoder';
@@ -219,9 +220,71 @@ describe('Encoder', () => {
     await waitFor(() => {
       expect(field(/^Data URI$/).value).toMatch(/^data:image\/png;base64,iVBORw0KGgo/u);
     });
-    expect(screen.getByRole('checkbox', { name: 'URL-safe (base64url)' })).toBeDisabled();
+    // A data URI keeps the standard alphabet: the choice is not offered.
+    expect(screen.queryByRole('checkbox', { name: 'URL-safe (base64url)' })).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: 'Data URI' }));
+    expect(screen.getByRole('checkbox', { name: 'URL-safe (base64url)' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Remove the file' }));
     expect(await screen.findByText('Drop a file')).toBeInTheDocument();
+  });
+
+  it('moves the focus to what replaces the button pressed (file chosen, removed)', async () => {
+    vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
+    const { user } = setUp({ slug: 'image-to-base64' });
+    const file = new File([forgedPng([])], 'logo.png', { type: 'image/png' });
+    await user.upload(screen.getByLabelText('Choose a file'), file);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Choose another file').querySelector('input')).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Remove the file' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Choose a file')).toHaveFocus();
+    });
+  });
+
+  it('refuses a file too large by its size, without reading it (E5)', async () => {
+    const { user } = setUp({ slug: 'image-to-base64' });
+    const file = new File([new Uint8Array(8)], 'huge.bin');
+    Object.defineProperty(file, 'size', { value: 31 * 1024 * 1024 });
+    const read = vi.spyOn(file, 'arrayBuffer');
+    await user.upload(screen.getByLabelText('Choose a file'), file);
+    expect(
+      await screen.findByText('This file weighs 31 MB: Zap stops at 20 MB.'),
+    ).toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('writes the Base64 of a decoded file only when Copy is pressed', async () => {
+    vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
+    const { user, session } = setUp({ slug: 'base64-to-image' });
+    fireEvent.change(field(/^Base64 or data URI$/), {
+      target: { value: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAAD' },
+    });
+    expect(await screen.findByText('PNG image')).toBeInTheDocument();
+    const write = vi.spyOn(Base64Codec, 'write');
+    act(() => {
+      session.dismissNotice();
+    });
+    expect(write).not.toHaveBeenCalled();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(screen.getByRole('button', { name: 'Copy the bare Base64' }));
+    expect(writeText).toHaveBeenCalledWith('iVBORw0KGgoAAAANSUhEUgAAAAIAAAAD');
+    expect(write).toHaveBeenCalledTimes(1);
+    write.mockRestore();
+  });
+
+  it('opens Base64 to image on the data URI of the example image (screen 6)', async () => {
+    vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() });
+    const png = forgedPng([]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(png))),
+    );
+    setUp({ slug: 'base64-to-image' });
+    await waitFor(() => {
+      expect(field(/^Base64 or data URI$/).value).toMatch(/^data:image\/png;base64,iVBORw0KGgo/u);
+    });
+    expect(await screen.findByText('PNG image')).toBeInTheDocument();
   });
 
   it('decodes HTML entities to text, never to markup (§ 5)', async () => {
@@ -291,6 +354,55 @@ describe('Encoder', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Try an example' }));
     expect(field(/^Text$/)).toHaveValue('Café crème à 2 € ✓');
+  });
+
+  it('moves between the Text and File tabs with the arrow keys, one tab stop', async () => {
+    const { user } = setUp();
+    const text = screen.getByRole('tab', { name: 'Text' });
+    const file = screen.getByRole('tab', { name: 'File' });
+    expect(text).toHaveAttribute('tabindex', '0');
+    expect(file).toHaveAttribute('tabindex', '-1');
+    text.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(file).toHaveFocus();
+    expect(file).toHaveAttribute('aria-selected', 'true');
+    expect(file).toHaveAttribute('tabindex', '0');
+    await user.keyboard('{Home}');
+    expect(text).toHaveFocus();
+    expect(text).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('does not announce the status line at each keystroke', async () => {
+    setUp();
+    const line = await screen.findByText('25 bytes → 36 characters');
+    expect(line.closest('[role="status"], [aria-live]')).toBeNull();
+  });
+
+  it('marks its banners with an icon, and names the faulty code point digit', async () => {
+    setUp({ slug: 'code-points-decode' });
+    fireEvent.change(field(/^Code points$/), { target: { value: 'U+0041 U+00é9' } });
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent('“é” at position 12 isn’t a hex digit.');
+    expect(banner.querySelector('svg')).not.toBeNull();
+  });
+
+  it('names the faulty code point digit in French', async () => {
+    setUp({ slug: 'code-points-decode', locale: 'fr' });
+    fireEvent.change(field(/^Points de code$/), { target: { value: 'U+0041 U+00é9' } });
+    expect((await screen.findByRole('alert')).querySelector('p')?.textContent).toBe(
+      'Caractère «\u00a0é\u00a0» à la position 12\u00a0: ce n’est pas un chiffre hexadécimal.',
+    );
+  });
+
+  it('shows Settings as an icon on a phone, and not at all for a coding without options', () => {
+    narrowScreen();
+    setUp({ slug: 'hex-encoder' });
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    expect(settings).toHaveClass('btn-icon-on-phone');
+    expect(within(settings).getByText('Settings')).toHaveClass('btn-label');
+    cleanup();
+    setUp({ slug: 'base32-encoder' });
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
   it('puts the options in a modal drawer on a phone', async () => {

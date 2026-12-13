@@ -1,3 +1,4 @@
+import { Base64Codec } from '../../engines/encoding/Base64';
 import { EncodingEngine } from '../../engines/encoding/EncodingEngine';
 import { EncodingExamples } from '../../engines/encoding/EncodingExamples';
 import {
@@ -137,6 +138,28 @@ export function swapPlan(state: EncoderState): SwapPlan {
   return { kind: 'direction' };
 }
 
+/** The Text tab on one side of a replacement Ctrl Z can undo (swap, example). */
+interface ReplacedSide {
+  readonly text: string;
+  readonly codec: CodecId;
+  readonly direction: Direction;
+  readonly example: boolean;
+}
+
+function sideOf(state: EncoderState): ReplacedSide {
+  const { text, codec, direction, example } = state;
+  return { text, codec, direction, example };
+}
+
+function isSide(state: EncoderState, side: ReplacedSide): boolean {
+  return (
+    state.tab === 'text' &&
+    state.text === side.text &&
+    state.codec === side.codec &&
+    state.direction === side.direction
+  );
+}
+
 function failureOf(error: unknown): EncodingFailure {
   return error instanceof EncodingWorkerError ? error.failure : { code: 'worker-failed' };
 }
@@ -156,6 +179,8 @@ export class EncoderSession implements Store<EncoderState> {
   private disposed = false;
   private started = false;
   private beforeReplace: ((text: string) => void) | undefined;
+  /** The last swap or example, so that Ctrl Z and Ctrl Y bring its whole state back too. */
+  private replaced: { readonly before: ReplacedSide; readonly after: ReplacedSide } | undefined;
 
   constructor(
     private readonly worker: EncodingRequester,
@@ -214,6 +239,7 @@ export class EncoderSession implements Store<EncoderState> {
   /** Typing in the input of the tab shown: computed after a pause. */
   setText(text: string): void {
     const { state } = this;
+    if (this.undoesReplace(text)) return;
     if (state.tab === 'file') {
       if (text === state.pasted) return;
       this.update({ pasted: text, notice: undefined, pending: true });
@@ -281,11 +307,60 @@ export class EncoderSession implements Store<EncoderState> {
       // From a file to its Base64: the text field is not on screen yet, nothing to undo.
       this.update({ direction, pasted: plan.text, notice: undefined });
     } else {
-      const example = state.example;
-      this.beforeReplace?.(plan.text);
-      this.update({ direction, text: plan.text, example, notice: undefined });
+      this.replaceText({ direction, text: plan.text, example: state.example, notice: undefined });
     }
+    this.followPlusRule(state, direction);
     this.compute();
+  }
+
+  /**
+   * From the URL coding to its decoding, `+` is read as it was written: a space after Form,
+   * itself after the other modes, which leave a `+` as it is (exact way back).
+   */
+  private followPlusRule(before: EncoderState, direction: Direction): void {
+    if (before.codec !== 'url' || before.tab !== 'text' || direction !== 'decode') return;
+    const { url } = this.state.options;
+    const plusIsSpace = url.mode === 'form';
+    if (url.plusIsSpace !== plusIsSpace) {
+      this.update({ options: { ...this.state.options, url: { ...url, plusIsSpace } } });
+    }
+  }
+
+  /**
+   * The text of the Text tab replaced as one edit of the browser (swap, example), with what
+   * else changes: Ctrl Z then gives back the text, the coding and the direction together.
+   */
+  private replaceText(change: Partial<EncoderState> & { readonly text: string }): void {
+    const before = sideOf(this.state);
+    this.replaced = undefined;
+    this.beforeReplace?.(change.text);
+    this.update(change);
+    this.replaced = { before, after: sideOf(this.state) };
+  }
+
+  /**
+   * Ctrl Z right after a swap or an example gives the field its old text: the old coding and
+   * direction come back with it, and Ctrl Y gives the replacement again. Any other text is
+   * typing.
+   */
+  private undoesReplace(text: string): boolean {
+    const { replaced, state } = this;
+    if (replaced === undefined) return false;
+    const [from, to] = isSide(state, replaced.after)
+      ? [replaced.after, replaced.before]
+      : isSide(state, replaced.before)
+        ? [replaced.before, replaced.after]
+        : [undefined, undefined];
+    if (from === undefined || text !== to.text || from.text === to.text) return false;
+    this.update({
+      text,
+      codec: to.codec,
+      direction: to.direction,
+      example: to.example,
+      notice: undefined,
+    });
+    this.compute();
+    return true;
   }
 
   /** « Effacer », « Retirer » (A4): the input of the tab shown, emptied. */
@@ -306,11 +381,42 @@ export class EncoderSession implements Store<EncoderState> {
 
   /** The example of the coding and direction shown, in place of the text (help, A1). */
   loadExample(): void {
-    const { codec, direction } = this.state;
+    const { codec, direction, tab } = this.state;
     const text = this.exampleOf(codec, direction);
-    this.beforeReplace?.(text);
-    this.update({ tab: 'text', text, example: true, notice: undefined });
+    if (tab === 'text') {
+      this.replaceText({ text, example: true, notice: undefined });
+    } else {
+      // The field on screen holds the pasted Base64, not this text: nothing to undo there.
+      this.update({ tab: 'text', text, example: true, notice: undefined });
+    }
     this.compute();
+  }
+
+  /**
+   * The File tab of a decoding opens on the data URI of the example image (screen 6 of the
+   * mock-up), once its bytes are fetched; whatever was pasted meanwhile stays.
+   */
+  loadPastedExample(bytes: Uint8Array): void {
+    const { tab, direction, pasted } = this.state;
+    if (tab !== 'file' || direction !== 'decode' || pasted !== '') return;
+    const type = FileSignature.detect(bytes)?.mime ?? 'application/octet-stream';
+    this.update({ pasted: `data:${type};base64,${Base64Codec.write(bytes, false)}` });
+    this.compute();
+  }
+
+  /**
+   * Whether a file of this size can be taken by the tab shown (E4, E5): told by its size,
+   * before any byte is read; a file too large is refused with its notice.
+   */
+  acceptsFileOf(bytes: number): boolean {
+    const { tab, direction } = this.state;
+    const limit =
+      tab === 'file' && direction === 'encode'
+        ? ENCODING_LIMITS.maxFileBytes
+        : ENCODING_LIMITS.maxTextBytes;
+    if (bytes <= limit) return true;
+    this.update({ notice: { code: 'too-large', bytes, limit, file: true } });
+    return false;
   }
 
   /** Another alias of the page: its coding, direction and tab, its example if the text is one. */

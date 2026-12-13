@@ -348,4 +348,112 @@ describe('EncoderSession', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
+
+  it('reads `+` back as itself after the whole-address mode, as a space after Form (A2)', async () => {
+    const encoder = session(presetOf('url:encode') ?? DEFAULT_START);
+    await settle();
+    encoder.setText('a+b c');
+    encoder.setOptions('url', { mode: 'uri' });
+    await settle();
+    expect(outputText(encoder.getState())).toBe('a+b%20c');
+    encoder.swap();
+    await settle();
+    expect(outputText(encoder.getState())).toBe('a+b c');
+    encoder.swap();
+    encoder.setOptions('url', { mode: 'form' });
+    await settle();
+    expect(outputText(encoder.getState())).toBe('a%2Bb+c');
+    encoder.swap();
+    await settle();
+    expect(outputText(encoder.getState())).toBe('a+b c');
+  });
+
+  it('brings the direction back with the text when a swap is undone, and again on redo', async () => {
+    const encoder = session();
+    await settle();
+    encoder.swap();
+    await settle();
+    expect(encoder.getState()).toMatchObject({ direction: 'decode', text: EXAMPLE_B64 });
+    // Ctrl Z in the field gives the old text back to the session.
+    encoder.setText(EXAMPLE);
+    expect(encoder.getState()).toMatchObject({ direction: 'encode', text: EXAMPLE });
+    await settle();
+    expect(outputText(encoder.getState())).toBe(EXAMPLE_B64);
+    // Ctrl Y (or Ctrl Shift Z) gives the swap again.
+    encoder.setText(EXAMPLE_B64);
+    expect(encoder.getState()).toMatchObject({ direction: 'decode', text: EXAMPLE_B64 });
+    await settle();
+    expect(outputText(encoder.getState())).toBe(EXAMPLE);
+  });
+
+  it('brings the tab, coding and direction back when the example from the help is undone', async () => {
+    const encoder = session(presetOf('hex:decode') ?? DEFAULT_START);
+    await settle();
+    encoder.setText('41 42');
+    await settle();
+    const replaced: string[] = [];
+    encoder.onReplace((text) => replaced.push(text));
+    encoder.loadExample();
+    expect(replaced).toEqual([encoder.getState().text]);
+    // Ctrl Z in the field: the text typed before, in the same coding and direction.
+    encoder.setText('41 42');
+    expect(encoder.getState()).toMatchObject({
+      tab: 'text',
+      codec: 'hex',
+      direction: 'decode',
+      text: '41 42',
+      example: false,
+    });
+  });
+
+  it('does not write the example over the pasted Base64 of the File tab', async () => {
+    const encoder = session(presetOf('base64:decode:file') ?? DEFAULT_START);
+    await settle();
+    encoder.setText('AAEC');
+    const replaced: string[] = [];
+    encoder.onReplace((text) => replaced.push(text));
+    encoder.loadExample();
+    // The text field shown before was the pasted Base64: no edit of it to undo.
+    expect(replaced).toEqual([]);
+    expect(encoder.getState()).toMatchObject({ tab: 'text', pasted: 'AAEC' });
+  });
+
+  it('opens the File tab of a decoding on the data URI of the example image (screen 6)', async () => {
+    const encoder = session(presetOf('base64:decode:file') ?? DEFAULT_START);
+    await settle();
+    const png = forgedPng([]);
+    encoder.loadPastedExample(png);
+    await settle();
+    const state = encoder.getState();
+    expect(state.pasted).toMatch(/^data:image\/png;base64,iVBORw0KGgo/u);
+    expect(state.output).toMatchObject({ kind: 'file', detected: { kind: 'png' } });
+    // Something pasted already stays: the example never writes over it.
+    encoder.setText('AAEC');
+    encoder.loadPastedExample(png);
+    expect(encoder.getState().pasted).toBe('AAEC');
+  });
+
+  it('refuses a file past its limit by its size, before reading it (E4, E5)', () => {
+    const encoder = session(presetOf('base64:encode:file') ?? DEFAULT_START);
+    expect(encoder.acceptsFileOf(20 * 1024 * 1024)).toBe(true);
+    expect(encoder.acceptsFileOf(20 * 1024 * 1024 + 1)).toBe(false);
+    expect(encoder.getState().notice).toMatchObject({
+      code: 'too-large',
+      bytes: 20 * 1024 * 1024 + 1,
+      limit: 20 * 1024 * 1024,
+      file: true,
+    });
+    encoder.setTab('text');
+    expect(encoder.acceptsFileOf(11 * 1024 * 1024)).toBe(false);
+    expect(encoder.getState().notice).toMatchObject({ limit: 10 * 1024 * 1024 });
+  });
+
+  it('keeps the direction when the same text is typed after other edits', async () => {
+    const encoder = session();
+    await settle();
+    encoder.swap();
+    encoder.setText('Zm8=');
+    await settle();
+    expect(encoder.getState().direction).toBe('decode');
+  });
 });
