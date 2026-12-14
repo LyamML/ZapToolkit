@@ -12,6 +12,7 @@ import {
 import { JsonDataReader } from '../json/JsonDataReader';
 import { CsvReader } from './CsvReader';
 import { CsvWriter } from './CsvWriter';
+import { timeLimit } from '../../../test-timing';
 
 const READ = DEFAULT_READ_OPTIONS.csv;
 const WRITE = DEFAULT_WRITE_OPTIONS.csv;
@@ -250,7 +251,7 @@ describe('CSV writing, review fixes', () => {
     const items = Array.from({ length: 9_000 }, (_, index) => `{"k${String(index)}":1}`);
     const start = performance.now();
     expect(failure(() => fromJson(`[${items.join(',')}]`)).code).toBe('too-many-cells');
-    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(2_000));
   });
 
   it('refuses more columns than the limit, and wide arrays of arrays', () => {

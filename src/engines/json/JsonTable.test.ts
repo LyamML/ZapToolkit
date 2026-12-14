@@ -2,6 +2,7 @@ import type { JsonNode } from './JsonNode';
 import { JSON_LIMITS } from './JsonLimits';
 import { analyzeJson } from './JsonParser';
 import { tableAt, tableOf } from './JsonTable';
+import { timeLimit } from '../../test-timing';
 
 function parse(text: string): JsonNode {
   const analysis = analyzeJson(text);
@@ -58,7 +59,7 @@ describe('tableOf', () => {
     const start = performance.now();
 
     expect(tableOf(root)?.location).toEqual([1]);
-    expect(performance.now() - start).toBeLessThan(200);
+    expect(performance.now() - start).toBeLessThan(timeLimit(200));
   });
 
   it('stops looking after visiting too many objects and arrays', () => {

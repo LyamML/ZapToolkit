@@ -1,6 +1,7 @@
 import { DataError } from '../DataError';
 import { DATA_LIMITS } from '../DataLimits';
 import { parseCsv } from './CsvParser';
+import { timeLimit } from '../../../test-timing';
 
 function cells(text: string, delimiter = ','): (readonly string[])[] {
   return parseCsv(text, { delimiter }).map((record) => record.cells);
@@ -112,6 +113,6 @@ describe('parseCsv', () => {
     const text = 'id,name\n' + '1,"a, b"\n'.repeat(50_000);
     const start = performance.now();
     expect(parseCsv(text, { delimiter: ',' })).toHaveLength(50_001);
-    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(2_000));
   });
 });

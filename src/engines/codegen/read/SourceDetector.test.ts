@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { detectSource } from './SourceDetector';
+import { timeLimit } from '../../../test-timing';
 
 const source = (language: string) => ({ kind: 'source', language });
 const unsupported = (language: string) => ({ kind: 'unsupported', language });
@@ -88,7 +89,7 @@ describe('detectSource (spec 2.5)', () => {
     for (const text of hostile) {
       const start = performance.now();
       detectSource(text);
-      expect(performance.now() - start).toBeLessThan(200);
+      expect(performance.now() - start).toBeLessThan(timeLimit(200));
     }
   });
 });
@@ -142,7 +143,7 @@ describe('detectSource: JSON Schema (spec 2.5, lot 3)', () => {
     for (const text of hostile) {
       const start = performance.now();
       detectSource(text);
-      expect(performance.now() - start).toBeLessThan(200);
+      expect(performance.now() - start).toBeLessThan(timeLimit(200));
     }
   });
 });

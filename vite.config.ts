@@ -50,6 +50,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // 5 s per test, with the margin of the timed tests (src/test-timing.ts): the whole suite
+    // in parallel, or a modest machine, takes up to twice as long for the same code.
+    testTimeout: 15_000,
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',

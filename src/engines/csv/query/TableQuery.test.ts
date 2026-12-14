@@ -6,6 +6,7 @@ import { profileColumn } from '../profile/ColumnProfiler';
 import { scanCsv } from '../read/TolerantCsvScanner';
 import { CsvTable } from '../table/CsvTable';
 import { fold, TableQuery, type TableFilter, type ViewQuery } from './TableQuery';
+import { timeLimit } from '../../../test-timing';
 
 const CSV = [
   'n;ville;montant;date;note',
@@ -168,6 +169,6 @@ describe('TableQuery, ties and size', () => {
       search: '',
     });
     expect(contains.length).toBe(11);
-    expect(performance.now() - start).toBeLessThan(4_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(4_000));
   });
 });

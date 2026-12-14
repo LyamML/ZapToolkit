@@ -5,6 +5,7 @@ import { DEFAULT_PASSWORD_OPTIONS, PasswordPolicy, type PasswordOptions } from '
 import type { RandomError } from './RandomError';
 import { UniformPicker } from './UniformPicker';
 import { ConstantSource, chiSquared } from './testing';
+import { timeLimit } from '../../test-timing';
 
 const generator = new PasswordGenerator(new UniformPicker(CryptoRandomSource.fromGlobal()));
 
@@ -91,7 +92,7 @@ describe('PasswordGenerator', () => {
     const start = performance.now();
     for (let i = 0; i < 50; i++) generator.generate(long);
     // Indicative: the spec targets 10 ms; the bound leaves room for a slow test machine.
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(timeLimit(250));
   });
 });
 

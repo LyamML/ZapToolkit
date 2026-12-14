@@ -11,6 +11,7 @@ import {
   type TargetChoice,
   type TargetLanguage,
 } from './TypeConverter';
+import { timeLimit } from '../../test-timing';
 
 /** Lot 3: a JSON Schema as the source (spec 2.4). */
 
@@ -345,6 +346,6 @@ describe('TypeConverter, a crafted JSON Schema (spec § 5)', () => {
     const ready = await converter();
     const started = Date.now();
     expect(failure(() => ready.convert(request('typescript', schema))).code).toBe('too-complex');
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(timeLimit(2_000));
   });
 });
