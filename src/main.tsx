@@ -22,6 +22,7 @@ import './styles/json-workshop.css';
 import './styles/type-converter.css';
 import './styles/data-formats.css';
 import './styles/date-converter.css';
+import './styles/date-time-picker.css';
 import './styles/encoder.css';
 import './styles/csv-workshop.css';
 import './styles/pdf-editor.css';

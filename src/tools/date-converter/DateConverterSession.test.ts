@@ -137,21 +137,75 @@ describe('DateConverterSession', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  describe('Discord style', () => {
-    it('is f until the user or a pasted tag with a style says otherwise, then kept (13)', () => {
+  describe('integrations (D-072 § 1)', () => {
+    it('opens on Discord, keeps the platform chosen', () => {
       const { session } = setUp();
-      expect(session.discordStyle()).toBe('f');
-      session.setDiscordStyle('D');
+      expect(session.getState().integration).toBe('discord');
+      session.setIntegration('slack');
       session.setText('1700000000');
-      expect(session.discordStyle()).toBe('D');
+      expect(session.getState().integration).toBe('slack');
+    });
+
+    it('keeps a style per platform, f until the user says otherwise', () => {
+      const { session } = setUp();
+      expect(session.tagStyle('telegram')).toBe('f');
+      session.setTagStyle('telegram', 'R');
+      session.setTagStyle('slack', 'd');
+      expect(session.tagStyle('telegram')).toBe('R');
+      expect(session.tagStyle('slack')).toBe('d');
+      expect(session.tagStyle('discord')).toBe('f');
+    });
+
+    it('changing a style or a platform does not read the field again', () => {
+      const { session } = setUp();
+      const before = session.getState().outcome;
+      const listener = vi.fn();
+      session.subscribe(listener);
+      session.setIntegration('html');
+      session.setTagStyle('slack', 'R');
+      expect(session.getState().outcome).toBe(before);
+      expect(listener).toHaveBeenCalledTimes(2);
+      session.setIntegration('html');
+      session.setTagStyle('slack', 'R');
+      expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the Discord style until a pasted tag with a style says otherwise (13)', () => {
+      const { session } = setUp();
+      session.setTagStyle('discord', 'D');
+      session.setText('1700000000');
+      expect(session.tagStyle('discord')).toBe('D');
       session.setNow();
-      expect(session.discordStyle()).toBe('D');
+      expect(session.tagStyle('discord')).toBe('D');
       session.setText('<t:1765497600>');
-      expect(session.discordStyle()).toBe('D');
+      expect(session.tagStyle('discord')).toBe('D');
       session.setText('<t:1765497600:R>');
-      expect(session.discordStyle()).toBe('R');
+      expect(session.tagStyle('discord')).toBe('R');
       session.setText('1700000000');
-      expect(session.discordStyle()).toBe('R');
+      expect(session.tagStyle('discord')).toBe('R');
+    });
+
+    it('shows Discord and its style when a new Discord tag is pasted', () => {
+      const { session } = setUp();
+      session.setIntegration('telegram');
+      session.setText('1700000000');
+      expect(session.getState().integration).toBe('telegram');
+      session.setText('<t:1:R>');
+      expect(session.getState().integration).toBe('discord');
+      expect(session.tagStyle('discord')).toBe('R');
+      // Another tag pasted over the first one, with no empty field in between.
+      session.setIntegration('telegram');
+      session.setText('<t:2:D>');
+      expect(session.getState().integration).toBe('discord');
+      expect(session.tagStyle('discord')).toBe('D');
+      // The same tag edited around (spaces): the tab chosen since stays.
+      session.setIntegration('slack');
+      session.setText(' <t:2:D> ');
+      expect(session.getState().integration).toBe('slack');
+      // A new tag without a style shows Discord and keeps its style (13).
+      session.setText('<t:3>');
+      expect(session.getState().integration).toBe('discord');
+      expect(session.tagStyle('discord')).toBe('D');
     });
   });
 

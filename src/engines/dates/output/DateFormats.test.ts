@@ -1,5 +1,6 @@
 import { TEMPORAL_IMPLEMENTATIONS } from '../../../test-temporal';
 import { DateFormats } from './DateFormats';
+import { DateTags } from './DateTags';
 
 /** ICU puts a narrow no-break space before AM / PM in some builds, a plain one in others. */
 const plain = (text: string): string => text.replace(/\u202f/g, ' ');
@@ -37,9 +38,18 @@ describe.each(TEMPORAL_IMPLEMENTATIONS)('with the $name Temporal', ({ api: Tempo
       expect(DateFormats.full(old, 'UTC', 'fr')).toMatch(/av\. J\.-C\./);
       expect(DateFormats.full(old, 'UTC', 'en')).toMatch(/BC/);
       expect(DateFormats.readingParts(old, 'UTC', 'en').date).toMatch(/BC/);
-      expect(DateFormats.discordPreview(old, 'd', ARRIVAL, 'UTC', 'en')).toMatch(/BC/);
-      expect(DateFormats.discordPreview(old, 't', ARRIVAL, 'UTC', 'en')).toMatch(/12:00/);
-      expect(DateFormats.discordPreview(old, 'D', ARRIVAL, 'UTC', 'fr')).toMatch(/mars/);
+      expect(
+        DateTags.write('discord', 'd', { instant: old, now: ARRIVAL, zone: 'UTC', locale: 'en' })
+          .preview,
+      ).toMatch(/BC/);
+      expect(
+        DateTags.write('discord', 't', { instant: old, now: ARRIVAL, zone: 'UTC', locale: 'en' })
+          .preview,
+      ).toMatch(/12:00/);
+      expect(
+        DateTags.write('discord', 'D', { instant: old, now: ARRIVAL, zone: 'UTC', locale: 'fr' })
+          .preview,
+      ).toMatch(/mars/);
     });
 
     it('writes the timestamps, with decimals only when there are some', () => {
@@ -146,18 +156,42 @@ describe.each(TEMPORAL_IMPLEMENTATIONS)('with the $name Temporal', ({ api: Tempo
 
   describe('DateFormats: Discord (D-069 § 2)', () => {
     it('writes the tag in whole seconds, rounded down', () => {
-      expect(DateFormats.discordTag(PASTED, 'f')).toBe('<t:1700000000:f>');
-      expect(DateFormats.discordTag(PASTED, 'R')).toBe('<t:1700000000:R>');
+      expect(
+        DateTags.write('discord', 'f', { instant: PASTED, now: ARRIVAL, zone: PARIS, locale: 'fr' })
+          .tag,
+      ).toBe('<t:1700000000:f>');
+      expect(
+        DateTags.write('discord', 'R', { instant: PASTED, now: ARRIVAL, zone: PARIS, locale: 'fr' })
+          .tag,
+      ).toBe('<t:1700000000:R>');
       const half = Temporal.Instant.fromEpochNanoseconds(1_700_000_000_900_000_000n);
-      expect(DateFormats.discordTag(half, 'f')).toBe('<t:1700000000:f>');
+      expect(
+        DateTags.write('discord', 'f', { instant: half, now: ARRIVAL, zone: PARIS, locale: 'fr' })
+          .tag,
+      ).toBe('<t:1700000000:f>');
       const before = Temporal.Instant.fromEpochNanoseconds(-1_500_000_000n);
-      expect(DateFormats.discordTag(before, 't')).toBe('<t:-2:t>');
-      expect(DateFormats.discordTag(instant('1969-12-31T23:59:59Z'), 't')).toBe('<t:-1:t>');
+      expect(
+        DateTags.write('discord', 't', { instant: before, now: ARRIVAL, zone: PARIS, locale: 'fr' })
+          .tag,
+      ).toBe('<t:-2:t>');
+      expect(
+        DateTags.write('discord', 't', {
+          instant: instant('1969-12-31T23:59:59Z'),
+          now: ARRIVAL,
+          zone: PARIS,
+          locale: 'fr',
+        }).tag,
+      ).toBe('<t:-1:t>');
     });
 
     it('previews each style in the language and zone of the page', () => {
       const preview = (style: 't' | 'T' | 'd' | 'D' | 'f' | 'F' | 'R'): string =>
-        DateFormats.discordPreview(PASTED, style, ARRIVAL, PARIS, 'fr');
+        DateTags.write('discord', style, {
+          instant: PASTED,
+          now: ARRIVAL,
+          zone: PARIS,
+          locale: 'fr',
+        }).preview;
       expect(preview('t')).toBe('23:13');
       expect(preview('T')).toBe('23:13:20');
       expect(preview('d')).toBe('14/11/2023');
@@ -165,9 +199,16 @@ describe.each(TEMPORAL_IMPLEMENTATIONS)('with the $name Temporal', ({ api: Tempo
       expect(preview('f')).toBe('14 novembre 2023 à 23:13');
       expect(preview('F')).toBe('mardi 14 novembre 2023 à 23:13');
       expect(preview('R')).toBe('il y a 3 ans');
-      expect(plain(DateFormats.discordPreview(PASTED, 'f', ARRIVAL, PARIS, 'en'))).toBe(
-        'November 14, 2023 at 11:13 PM',
-      );
+      expect(
+        plain(
+          DateTags.write('discord', 'f', {
+            instant: PASTED,
+            now: ARRIVAL,
+            zone: PARIS,
+            locale: 'en',
+          }).preview,
+        ),
+      ).toBe('November 14, 2023 at 11:13 PM');
     });
   });
 
@@ -202,7 +243,12 @@ describe.each(TEMPORAL_IMPLEMENTATIONS)('with the $name Temporal', ({ api: Tempo
               DateFormats.short(at, zone, locale);
               DateFormats.readingParts(at, zone, locale);
               for (const style of ['t', 'T', 'd', 'D', 'f', 'F', 'R'] as const) {
-                DateFormats.discordPreview(at, style, NOW, zone, locale);
+                DateTags.write('discord', style, {
+                  instant: at,
+                  now: NOW,
+                  zone: zone,
+                  locale: locale,
+                });
               }
             }).not.toThrow();
           }
@@ -219,10 +265,19 @@ describe.each(TEMPORAL_IMPLEMENTATIONS)('with the $name Temporal', ({ api: Tempo
 
     it('writes no era in front of a time alone', () => {
       const old = instant('-000044-03-15T12:00:00Z');
-      expect(DateFormats.discordPreview(old, 't', NOW, 'UTC', 'fr')).toBe('12:00');
-      expect(DateFormats.discordPreview(old, 'T', NOW, 'UTC', 'fr')).toBe('12:00:00');
+      expect(
+        DateTags.write('discord', 't', { instant: old, now: NOW, zone: 'UTC', locale: 'fr' })
+          .preview,
+      ).toBe('12:00');
+      expect(
+        DateTags.write('discord', 'T', { instant: old, now: NOW, zone: 'UTC', locale: 'fr' })
+          .preview,
+      ).toBe('12:00:00');
       expect(DateFormats.readingParts(old, 'UTC', 'fr').time).toBe('12:00');
-      expect(DateFormats.discordPreview(old, 'D', NOW, 'UTC', 'fr')).toMatch(/av\. J\.-C\./);
+      expect(
+        DateTags.write('discord', 'D', { instant: old, now: NOW, zone: 'UTC', locale: 'fr' })
+          .preview,
+      ).toMatch(/av\. J\.-C\./);
     });
   });
 
