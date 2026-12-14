@@ -592,6 +592,7 @@ export const catalog = new Catalog([
         }, // provisional
         'copy',
         'diff-checker text-diff markdown-diff json-diff file-compare',
+        '/developer/diff',
       ),
       tool(
         'regex-tester',

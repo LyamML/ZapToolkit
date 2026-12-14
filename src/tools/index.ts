@@ -3,6 +3,7 @@ import { caseConverter } from './case-converter/definition';
 import { csvWorkshop } from './csv-workshop/definition';
 import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
+import { diff } from './diff/definition';
 import { encoder } from './encoder/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
@@ -38,4 +39,5 @@ export const toolRegistry = new ToolRegistry([
   hashes,
   caseConverter,
   semver,
+  diff,
 ]);
