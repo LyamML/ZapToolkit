@@ -12,6 +12,7 @@ import { pdfEditor } from './pdf-editor/definition';
 import { pdfOrganizer } from './pdf-organizer/definition';
 import { pdfRedact } from './pdf-redact/definition';
 import { qrCodes } from './qr-codes/definition';
+import { regexTester } from './regex-tester/definition';
 import { typeConverter } from './type-converter/definition';
 import { uniqueIds } from './unique-ids/definition';
 import { unitConverter } from './unit-converter/definition';
@@ -34,4 +35,5 @@ export const toolRegistry = new ToolRegistry([
   uniqueIds,
   jwt,
   hashes,
+  regexTester,
 ]);

@@ -602,6 +602,7 @@ export const catalog = new Catalog([
         }, // provisional
         'regex',
         'regex-tester regex-library regex-escape regex-splitter regex-match-extractor',
+        '/developer/regex',
       ),
       tool(
         'code-formatter',

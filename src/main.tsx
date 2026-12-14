@@ -17,6 +17,7 @@ import './styles/passwords.css';
 import './styles/unique-ids.css';
 import './styles/jwt.css';
 import './styles/hashes.css';
+import './styles/regex-tester.css';
 import './styles/image-optimizer.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';
