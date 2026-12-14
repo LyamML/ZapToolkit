@@ -838,9 +838,13 @@ export const catalog = new Catalog([
       tool(
         'number-bases',
         { en: 'Number bases', fr: 'Bases numériques' }, // provisional
-        { en: 'Decimal, binary, octal, hexadecimal.', fr: 'Décimal, binaire, octal, hexadécimal.' }, // provisional
+        {
+          en: 'Binary, octal, decimal, hexadecimal or any base, with the bits.',
+          fr: 'Binaire, octal, décimal, hexadécimal ou toute base, avec les bits.',
+        }, // provisional
         'code',
-        'number-base-converter',
+        'number-base-converter binary-to-decimal octal-to-decimal hex-to-decimal twos-complement-calculator',
+        '/developer/number-bases',
       ),
       tool(
         'slug-generator',
