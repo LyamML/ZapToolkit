@@ -18,6 +18,7 @@ import './styles/unique-ids.css';
 import './styles/jwt.css';
 import './styles/hashes.css';
 import './styles/case-converter.css';
+import './styles/semver.css';
 import './styles/image-optimizer.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';

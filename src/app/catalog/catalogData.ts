@@ -702,7 +702,8 @@ export const catalog = new Catalog([
         { en: 'Semantic versions', fr: 'Versions sémantiques' },
         { en: 'Compare versions, test a range.', fr: 'Comparer des versions, tester une plage.' }, // provisional
         'code',
-        'semver-calculator semver-parser',
+        'semver-calculator semver-parser semver-range-checker',
+        '/developer/semver',
       ),
       tool(
         'totp-generator',

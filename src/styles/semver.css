@@ -1,0 +1,531 @@
+/* Semantic versions: one column, a choice of mode, the input, then what comes of it. */
+
+.semver {
+  display: flex;
+  flex-direction: column;
+}
+
+.semver-work {
+  padding: 24px 32px 28px;
+}
+
+.semver-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+/* The three modes, as the kinds of the unique ID tool. */
+.semver-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  max-width: 560px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 13px;
+  background: var(--zap-surface);
+}
+
+.semver-modes label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--zap-muted);
+  font: 600 14.5px/1.2 var(--zap-font-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.semver-modes label:hover {
+  color: var(--zap-ink);
+}
+
+.semver-modes input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.semver-modes label:has(input:checked) {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.semver-modes label:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.semver-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.semver-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.semver-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.semver-card h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.semver-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.semver-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px/1.5 var(--zap-font-mono);
+  resize: vertical;
+}
+
+.semver-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.semver-field[aria-invalid='true'] {
+  border-color: var(--zap-danger);
+}
+
+.semver-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.semver-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.semver-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.semver-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.semver-key label {
+  font: 700 14px/1.2 var(--zap-font-body);
+}
+
+.semver-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  font: 600 14px/1.3 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.semver-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--zap-ink);
+}
+
+.semver-check small {
+  display: block;
+  margin-top: 2px;
+  color: var(--zap-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.semver-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.semver-select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.semver-select select {
+  height: 36px;
+  padding: 0 32px 0 10px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 9px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 13px var(--zap-font-body);
+  appearance: none;
+}
+
+.semver-select-box svg {
+  position: absolute;
+  right: 10px;
+  color: var(--zap-muted);
+  pointer-events: none;
+}
+
+.semver-summary {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+/* A version per row, with what is worth knowing about it. */
+.semver-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semver-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--zap-line);
+  border-radius: 8px;
+}
+
+.semver-list li:first-child {
+  border-top: 0;
+}
+
+.semver-list code,
+.semver-invalid code,
+.semver-parts code,
+.semver-bumps code,
+.semver-normal code,
+.semver-terms code {
+  font: 500 14px/1.5 var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.semver-list li.is-allowed {
+  background: color-mix(in srgb, var(--zap-ok) 12%, transparent);
+}
+
+.semver-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.semver-list li.is-allowed .semver-verdict {
+  color: var(--zap-ok);
+}
+
+.semver-list li.is-refused .semver-verdict {
+  color: var(--zap-muted);
+}
+
+.semver-list li.is-invalid .semver-verdict {
+  color: var(--zap-danger);
+}
+
+.semver-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--zap-line);
+  color: var(--zap-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.semver-tag.is-high {
+  background: color-mix(in srgb, var(--zap-ok) 16%, transparent);
+  color: var(--zap-ok);
+}
+
+.semver-tag.is-soft {
+  background: color-mix(in srgb, var(--zap-accent-text) 12%, transparent);
+  color: var(--zap-accent-text);
+}
+
+.semver-invalid {
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.semver-invalid h3 {
+  margin: 0 0 6px;
+  font: 700 14px/1.2 var(--zap-font-body);
+}
+
+.semver-invalid ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semver-invalid li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.semver-invalid li span {
+  color: var(--zap-danger);
+  font-size: 13.5px;
+}
+
+/* The parts of a version, one line each. */
+.semver-parts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.semver-parts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.semver-parts > div:first-child {
+  border-top: 0;
+}
+
+.semver-parts dt {
+  flex: none;
+  width: 110px;
+  color: var(--zap-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.semver-parts dd {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.semver-parts dd code {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--zap-line);
+}
+
+.semver-parts small,
+.semver-none {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.semver-bumps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semver-bumps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.semver-bumps li:first-child {
+  border-top: 0;
+}
+
+.semver-bumps li div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.semver-bumps strong {
+  font: 700 14.5px/1.2 var(--zap-font-body);
+}
+
+.semver-bumps small {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.semver-normal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13.5px;
+}
+
+.semver-normal code {
+  color: var(--zap-ink);
+  font-weight: 700;
+}
+
+.semver-sets,
+.semver-terms {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semver-sets {
+  gap: 12px;
+}
+
+.semver-sets > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.semver-sets > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.semver-sets > li > strong {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.semver-terms {
+  gap: 4px;
+  font-weight: 400;
+}
+
+.semver-terms li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.semver-terms small {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.semver-terms svg {
+  flex: none;
+  color: var(--zap-muted);
+}
+
+.semver-help {
+  width: 100%;
+  max-width: 1044px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 719px) {
+  .semver-work {
+    padding: 14px 14px 24px;
+  }
+
+  .semver-col {
+    gap: 12px;
+  }
+
+  .semver-modes {
+    max-width: none;
+  }
+
+  .semver-modes label {
+    padding: 0 4px;
+    font-size: 13.5px;
+  }
+
+  .semver-card {
+    padding: 14px;
+  }
+
+  .semver-bumps li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .semver-bumps li button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .semver-parts dt {
+    width: 100%;
+  }
+
+  .semver-help {
+    padding: 0 14px 24px;
+  }
+}
