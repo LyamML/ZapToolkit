@@ -14,6 +14,7 @@ import './styles/settings.css';
 import './styles/organizer.css';
 import './styles/qr-codes.css';
 import './styles/passwords.css';
+import './styles/unique-ids.css';
 import './styles/image-optimizer.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';
