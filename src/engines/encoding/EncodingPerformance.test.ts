@@ -1,9 +1,11 @@
 import { EncodingEngine } from './EncodingEngine';
 import { DEFAULT_OPTIONS, type CodecId, type CodecRequest } from './EncodingTypes';
+import { timeLimit } from '../../test-timing';
 
 /*
- * 10 MB inputs, the largest the page takes (spec § 7: 5 s at most). The budget is wide (3 s)
- * so a busy machine does not fail the test; the aim is well under 2 s.
+ * 10 MB inputs, the largest the page takes (spec § 7: 5 s at most). The budget is wide (3 s,
+ * times the margin of the run: src/test-timing.ts) so a busy machine does not fail the test;
+ * the aim is well under 2 s.
  */
 const MB = 1024 * 1024;
 const BUDGET = 3000;
@@ -69,7 +71,7 @@ describe('10 MB inputs stay well under the time limit', () => {
     (_, codec, text) => {
       const { kind, ms } = decode(codec, text);
       expect(kind).not.toBe('fault');
-      expect(ms).toBeLessThan(BUDGET);
+      expect(ms).toBeLessThan(timeLimit(BUDGET));
     },
     60_000,
   );
@@ -77,13 +79,13 @@ describe('10 MB inputs stay well under the time limit', () => {
   it('shows 7 MB of bytes that are not UTF-8 in hexadecimal', () => {
     const { kind, ms } = decode('base64', sized('//79'));
     expect(kind).toBe('not-utf8');
-    expect(ms).toBeLessThan(BUDGET);
+    expect(ms).toBeLessThan(timeLimit(BUDGET));
   }, 60_000);
 
   it('reads a data URI in percent coding', () => {
     const { kind, ms } = decode('base64', `data:text/plain,${sized('%41b')}`, 'file');
     expect(kind).toBe('file');
-    expect(ms).toBeLessThan(BUDGET);
+    expect(ms).toBeLessThan(timeLimit(BUDGET));
   }, 60_000);
 
   it.each(['hex', 'decimal', 'code-points', 'escapes', 'url', 'html', 'base32', 'base64'] as const)(
@@ -91,7 +93,7 @@ describe('10 MB inputs stay well under the time limit', () => {
     (codec) => {
       const { kind, ms } = encode(codec, accented);
       expect(kind).toBe('text');
-      expect(ms).toBeLessThan(BUDGET);
+      expect(ms).toBeLessThan(timeLimit(BUDGET));
     },
     60_000,
   );
@@ -106,6 +108,6 @@ describe('10 MB inputs stay well under the time limit', () => {
       target: 'text',
     });
     expect(result.kind).toBe('text');
-    expect(performance.now() - started).toBeLessThan(BUDGET);
+    expect(performance.now() - started).toBeLessThan(timeLimit(BUDGET));
   }, 60_000);
 });

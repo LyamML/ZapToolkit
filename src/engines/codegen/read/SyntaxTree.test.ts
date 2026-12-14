@@ -2,6 +2,7 @@ import { parser } from '@lezer/java';
 import { describe, expect, it } from 'vitest';
 
 import { children, firstError, stringValue } from './SyntaxTree';
+import { timeLimit } from '../../../test-timing';
 
 describe('stringValue', () => {
   it('reads the escapes of Java and TypeScript strings', () => {
@@ -14,7 +15,7 @@ describe('stringValue', () => {
   it('reads a long string of escapes in linear time', () => {
     const start = performance.now();
     expect(stringValue(`"${'\\'.repeat(100_000)}"`)).toHaveLength(50_000);
-    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(1_000));
   });
 });
 

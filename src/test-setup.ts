@@ -20,8 +20,8 @@ if (typeof HTMLDialogElement !== 'undefined' && !('showModal' in HTMLDialogEleme
   });
 }
 
-// Node 24 (the project's version, `.nvmrc`) has no Temporal: the polyfill the browsers
-// without it load stands in, the same one (D-069).
+// Node 26 (the project's version, `.nvmrc`) has Temporal, older ones do not: there the
+// polyfill the browsers without it load stands in, the same one (D-069).
 if (!('Temporal' in globalThis)) {
   const { Temporal } = await import('temporal-polyfill/implementation');
   Object.assign(globalThis, { Temporal });

@@ -109,11 +109,16 @@
 .feat-card {
   display: grid;
   flex: 1;
+  /* One column no wider than the card: an "auto" column would take the width of the
+     longest word of the title, and the text would spill under the edge. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 160px auto;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--zap-line);
   border-radius: var(--zap-radius-md);
+  /* The title follows the width of the card, not of the window. */
+  container-type: inline-size;
   background: var(--zap-surface);
   color: inherit;
   text-decoration: none;
@@ -204,8 +209,13 @@
 }
 
 .feat-body strong {
-  font: 800 clamp(24px, 1.9vw, 30px) / 1.08 var(--zap-font-display);
+  /* A long word ("Convertisseur") must fit: the size follows the card, and a word still
+     too wide is cut with a hyphen rather than spill out. */
+  max-width: 100%;
+  font: 800 clamp(20px, 7cqi - 3px, 30px) / 1.08 var(--zap-font-display);
   letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .feat-body > span:not(.tool-icon) {
@@ -372,6 +382,8 @@ a.cat-card:hover {
 }
 
 .cat-card-text strong {
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.2;

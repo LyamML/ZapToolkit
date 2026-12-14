@@ -652,6 +652,7 @@ export const catalog = new Catalog([
         }, // provisional
         'code',
         'hash-generator file-hash',
+        '/developer/hashes',
       ),
       tool(
         'http-request-generator',
@@ -666,9 +667,13 @@ export const catalog = new Catalog([
       tool(
         'unique-ids',
         { en: 'Unique IDs', fr: 'Identifiants uniques' },
-        { en: 'UUID and Nano ID, one or a thousand.', fr: 'UUID et Nano ID, un ou mille.' }, // provisional
-        'code',
+        {
+          en: 'UUID, ULID and Nano ID, one or a thousand.',
+          fr: 'UUID, ULID et Nano ID, un ou mille.',
+        }, // provisional
+        'hash',
         'uuid-generator nanoid-generator',
+        '/developer/unique-ids',
       ),
       tool(
         'character-inspector',
@@ -687,8 +692,9 @@ export const catalog = new Catalog([
           en: 'Read the content and expiry of a token.',
           fr: 'Lire le contenu et l’expiration d’un jeton.',
         }, // provisional
-        'code',
+        'lock',
         'jwt-decoder jwt-inspect',
+        '/developer/jwt',
       ),
       tool(
         'semver',

@@ -7,6 +7,7 @@ import { TYPESCRIPT_DEFAULTS, TypeScriptEmitter } from '../TypeScriptEmitter';
 import { SOURCE_READ_DEFAULTS, SourceReadError, type SourceReadOptions } from './Declarations';
 import { JavaDeclarationReader } from './JavaDeclarationReader';
 import { analyzeJson } from '../../json/JsonParser';
+import { timeLimit } from '../../../test-timing';
 
 const LIMITS = { maxDepth: 64, maxClasses: 500, maxFields: 2_000 };
 
@@ -502,7 +503,7 @@ describe('JavaDeclarationReader (spec 2.2)', () => {
     );
     const start = performance.now();
     expect(read(classes.join('\n')).model.shapes).toHaveLength(400);
-    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(2_000));
   });
 
   it('goes there and back: Java, example JSON, then types again', () => {

@@ -7,6 +7,7 @@ import { DEFAULT_WRITE_OPTIONS, type YamlWriteOptions } from '../DataOptions';
 import { JsonDataReader } from '../json/JsonDataReader';
 import { jsonNumberText, YamlReader } from './YamlReader';
 import { doubleQuoted, isPlainSafe, YamlWriter } from './YamlWriter';
+import { timeLimit } from '../../../test-timing';
 
 function failure(run: () => unknown): DataError {
   try {
@@ -159,7 +160,7 @@ describe('YamlReader', () => {
     }
     const start = performance.now();
     expect(failure(() => read(lines.join('\n'))).code).toBe('alias-limit');
-    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(1_000));
   });
 
   it('refuses thousands of anchors before the parser slows down', () => {
@@ -168,7 +169,7 @@ describe('YamlReader', () => {
     const error = failure(() => read(text));
     expect(error.code).toBe('anchor-limit');
     expect(error.details).toMatchObject({ limit: 1000 });
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(timeLimit(500));
   });
 
   it('does not take a & inside a word or an address for an anchor', () => {
@@ -385,7 +386,7 @@ describe('YAML, review fixes', () => {
       `b: [${Array<string>(99).fill('*a').join(',')}]\n`;
     const start = performance.now();
     expect(failure(() => read(source)).code).toBe('alias-limit');
-    expect(performance.now() - start).toBeLessThan(5_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(5_000));
   });
 
   it('still reads a large list of empty containers written out', () => {
@@ -398,7 +399,7 @@ describe('YAML, review fixes', () => {
     const start = performance.now();
     write(`{"t":${text}}`);
     write(`{"t":${JSON.stringify('\n'.repeat(320_000))}}`);
-    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(2_000));
   });
 
   it('writes keys past 1 024 characters as explicit keys the reader reads back', () => {

@@ -5,12 +5,15 @@ import { dateConverter } from './date-converter/definition';
 import { encoder } from './encoder/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
+import { jwt } from './jwt/definition';
+import { hashes } from './hashes/definition';
 import { passwords } from './passwords/definition';
 import { pdfEditor } from './pdf-editor/definition';
 import { pdfOrganizer } from './pdf-organizer/definition';
 import { pdfRedact } from './pdf-redact/definition';
 import { qrCodes } from './qr-codes/definition';
 import { typeConverter } from './type-converter/definition';
+import { uniqueIds } from './unique-ids/definition';
 import { unitConverter } from './unit-converter/definition';
 
 /** Every tool of the site. A new tool is one more definition here. */
@@ -28,4 +31,7 @@ export const toolRegistry = new ToolRegistry([
   passwords,
   encoder,
   csvWorkshop,
+  uniqueIds,
+  jwt,
+  hashes,
 ]);

@@ -1,4 +1,5 @@
 import { repairJson } from './JsonRepair';
+import { timeLimit } from '../../test-timing';
 
 describe('repairJson', () => {
   it('replaces single quotes and lists the change with its line', () => {
@@ -77,7 +78,7 @@ describe('repairJson', () => {
     const result = repairJson(text);
 
     expect(result?.changes[0]?.count).toBe(80_000);
-    expect(performance.now() - start).toBeLessThan(1_500);
+    expect(performance.now() - start).toBeLessThan(timeLimit(1_500));
   });
 
   it('gives up instead of throwing when the repaired text is too deep', () => {

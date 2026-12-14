@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ObjectShape, TypeModel, TypeRef } from '../TypeModel';
 import { SOURCE_READ_DEFAULTS, SourceReadError } from './Declarations';
 import { JsonSchemaReader } from './JsonSchemaReader';
+import { timeLimit } from '../../../test-timing';
 
 const LIMITS = { maxDepth: 64, maxClasses: 500, maxFields: 2_000 };
 
@@ -462,7 +463,7 @@ describe('JsonSchemaReader: references', () => {
     const started = Date.now();
     const { model } = read({ $ref: '#/$defs/d0', $defs: defs });
     expect(model.shapes).toHaveLength(40);
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(timeLimit(2_000));
   });
 
   it('refuses references that unfold into types too large to write', () => {
@@ -482,7 +483,7 @@ describe('JsonSchemaReader: references', () => {
     expect(
       readError({ type: 'object', properties: { a: { $ref: '#/$defs/d0' } }, $defs: defs }).code,
     ).toBe('too-complex');
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(timeLimit(2_000));
   });
 });
 
@@ -720,7 +721,7 @@ describe('JsonSchemaReader: review fixes', () => {
     // Four times the references: about four times the time (a quadratic walk gives 16, and
     // took 15 s on the large one). About 0.4 s alone; the bound leaves room for coverage.
     expect(large / small).toBeLessThan(8);
-    expect(large).toBeLessThan(3_000);
+    expect(large).toBeLessThan(timeLimit(3_000));
   }, 30_000);
 
   it('follows a long chain of aliases: only real nesting counts as depth', () => {

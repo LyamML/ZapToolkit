@@ -1,5 +1,6 @@
 import { liberationSans, withFsType } from './testing';
 import { FontProgramError, TrueTypeFont, writeFont } from './TrueTypeFont';
+import { timeLimit } from '../../../test-timing';
 
 describe('TrueTypeFont', () => {
   const font = new TrueTypeFont(liberationSans());
@@ -79,6 +80,6 @@ describe('TrueTypeFont', () => {
     const map = crafted.unicodeCmap();
     expect(map.size).toBeLessThanOrEqual(0x110000);
     expect(map.get(0x41)).toBe(0x42);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(timeLimit(3000));
   });
 });
