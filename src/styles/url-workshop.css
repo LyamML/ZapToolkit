@@ -1,0 +1,577 @@
+/* URL workshop: one column of cards, the address on top, then what can be done with it. */
+
+.url-workshop {
+  display: flex;
+  flex-direction: column;
+}
+
+.url-work {
+  padding: 24px 32px 28px;
+}
+
+.url-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.url-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* The modes, as the kinds of the unique ID tool: a segmented control that wraps on a phone. */
+.url-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 13px;
+  background: var(--zap-surface);
+}
+
+.url-modes label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--zap-muted);
+  font: 600 14.5px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.url-modes label:hover {
+  color: var(--zap-ink);
+}
+
+.url-modes input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.url-modes label:has(input:checked) {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.url-modes label:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.url-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.url-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.url-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.url-card-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.url-head-action {
+  margin-left: auto;
+}
+
+.url-count {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.url-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px/1.5 var(--zap-font-mono);
+}
+
+.url-field[aria-invalid='true'] {
+  border-color: var(--zap-danger);
+}
+
+.url-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.url-address {
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.url-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.url-hint:empty {
+  display: none;
+}
+
+.url-hint span {
+  display: inline-block;
+  margin-right: 14px;
+}
+
+.url-hint code {
+  color: var(--zap-ink);
+  font: 500 13px var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.url-hint a,
+.url-card-foot a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.url-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.url-state:empty {
+  display: none;
+}
+
+.url-state svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.url-state.is-bad {
+  color: var(--zap-danger);
+  font-weight: 600;
+}
+
+.url-state.is-warn {
+  color: var(--zap-accent-text);
+  font-weight: 600;
+}
+
+.url-labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.url-labelled > label {
+  font: 700 14px/1.2 var(--zap-font-body);
+}
+
+.url-labelled > label small {
+  color: var(--zap-muted);
+  font-weight: 500;
+}
+
+.url-wide {
+  grid-column: span 2;
+  min-width: 0;
+}
+
+.url-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* A list of editable rows: parameters, path segments. */
+.url-params {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.url-params li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 10px;
+}
+
+.url-segments li {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+
+.url-params li.is-tracking {
+  background: color-mix(in srgb, var(--zap-accent-text) 8%, transparent);
+}
+
+.url-param-index {
+  color: var(--zap-muted);
+  font: 600 13px var(--zap-font-mono);
+  text-align: center;
+}
+
+.url-param-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 200px;
+}
+
+.url-segments .url-param-actions {
+  width: auto;
+}
+
+.url-icon-button {
+  min-width: 36px;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+.url-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zap-accent-text) 12%, transparent);
+  color: var(--zap-accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.url-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.url-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.url-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--zap-ink);
+}
+
+/* Results: one row per address, or per way to get a repository. */
+.url-summary {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.url-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.url-rows > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.url-rows > li:first-child {
+  border-top: 0;
+}
+
+.url-row-line,
+.url-row-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+.url-row-head {
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.url-row-head strong {
+  font: 700 14.5px/1.2 var(--zap-font-body);
+}
+
+.url-row-line .btn {
+  flex: none;
+  margin-left: auto;
+}
+
+.url-row-line svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--zap-danger);
+}
+
+.url-rows > li.is-invalid .url-row-line {
+  color: var(--zap-danger);
+  font-weight: 600;
+}
+
+.url-value {
+  min-width: 0;
+  color: var(--zap-ink);
+  font: 500 13.5px/1.5 var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.url-output {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line);
+  border-radius: 10px;
+  background: var(--zap-bg);
+}
+
+.url-removed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.url-removed li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zap-danger) 9%, transparent);
+  font-size: 13px;
+}
+
+.url-removed s {
+  color: var(--zap-danger);
+  font: 500 13px var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.url-removed small {
+  color: var(--zap-muted);
+  font-size: 12px;
+}
+
+.url-removed li.url-note {
+  background: none;
+  color: var(--zap-muted);
+}
+
+.url-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.url-notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--zap-muted);
+}
+
+.url-notes li.is-warn {
+  color: var(--zap-accent-text);
+  font-weight: 600;
+}
+
+.url-notes svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* GitHub: the facts as a list of terms. */
+.url-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+}
+
+.url-facts dt {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.url-facts dd {
+  margin: 2px 0 0;
+}
+
+.url-facts code {
+  font: 500 14px/1.4 var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.url-empty {
+  padding: 4px 2px;
+}
+
+/* What the cleaner removes: a folded list. */
+.url-list summary {
+  cursor: pointer;
+}
+
+.url-list summary h2 {
+  display: inline;
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.url-list dl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.url-list dt {
+  font: 700 14px/1.3 var(--zap-font-body);
+}
+
+.url-list dt small {
+  color: var(--zap-muted);
+  font-weight: 500;
+}
+
+.url-list dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 4px 0 0;
+}
+
+.url-list dd code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--zap-bg);
+  font: 500 13px var(--zap-font-mono);
+}
+
+.url-list .url-hint {
+  margin: 8px 0 12px;
+}
+
+.url-help {
+  width: 100%;
+  max-width: 1044px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 719px) {
+  .url-work {
+    padding: 14px 14px 24px;
+  }
+
+  .url-col {
+    gap: 12px;
+  }
+
+  .url-modes {
+    width: 100%;
+  }
+
+  .url-modes label {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+
+  .url-card {
+    padding: 14px;
+  }
+
+  .url-grid,
+  .url-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .url-wide {
+    grid-column: auto;
+  }
+
+  /* A row of parameters: name and value stacked, the actions under them. */
+  .url-params li,
+  .url-segments li {
+    grid-template-columns: 24px minmax(0, 1fr);
+    padding: 8px 0;
+    border-top: 1px solid var(--zap-line);
+    border-radius: 0;
+  }
+
+  .url-params li:first-child {
+    border-top: 0;
+  }
+
+  .url-params li > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+
+  .url-param-actions {
+    justify-content: flex-end;
+    width: auto;
+  }
+
+  .url-help {
+    padding: 0 14px 24px;
+  }
+}

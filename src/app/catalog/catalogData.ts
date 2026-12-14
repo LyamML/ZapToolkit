@@ -630,8 +630,9 @@ export const catalog = new Catalog([
           en: 'Read, build and clean up an address.',
           fr: 'Lire, construire et nettoyer une adresse.',
         }, // provisional
-        'code',
-        'url-parser query-string-builder query-string-parser url-cleaner utm-cleaner utm-builder github-url-parser',
+        'link',
+        'url-parser query-string-parser url-cleaner utm-builder github-url-parser',
+        '/developer/url',
       ),
       tool(
         'ip-calculator',

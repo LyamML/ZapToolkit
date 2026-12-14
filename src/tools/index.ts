@@ -15,6 +15,7 @@ import { qrCodes } from './qr-codes/definition';
 import { typeConverter } from './type-converter/definition';
 import { uniqueIds } from './unique-ids/definition';
 import { unitConverter } from './unit-converter/definition';
+import { urlWorkshop } from './url-workshop/definition';
 
 /** Every tool of the site. A new tool is one more definition here. */
 export const toolRegistry = new ToolRegistry([
@@ -34,4 +35,5 @@ export const toolRegistry = new ToolRegistry([
   uniqueIds,
   jwt,
   hashes,
+  urlWorkshop,
 ]);
