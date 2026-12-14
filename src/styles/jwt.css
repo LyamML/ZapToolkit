@@ -1,0 +1,393 @@
+/* JWT: one column, the token on top, then what it says, then its signature. */
+
+.jwt {
+  /* Colours of the JSON, as in the JSON workshop. */
+  --json-key: light-dark(#1d4f91, #a9cdff);
+  --json-string: light-dark(#1f6b3a, #8fe0b0);
+  --json-number: light-dark(#8a4b00, #ffd27a);
+  --json-literal: light-dark(#6b3fa0, #c9b8ff);
+  --json-punct: light-dark(#5e5a4e, #a0a3ad);
+  /* One colour per part of the token, kept for its dot in each card. */
+  --jwt-header: light-dark(#b4232a, #ff8f8f);
+  --jwt-payload: light-dark(#6b3fa0, #c9b8ff);
+  --jwt-signature: light-dark(#1d6fa5, #7fc4ff);
+
+  display: flex;
+  flex-direction: column;
+}
+
+.jwt-work {
+  padding: 24px 32px 28px;
+}
+
+.jwt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.jwt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.jwt-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.jwt-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.jwt-card-head h2 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.jwt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jwt-field {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px/1.5 var(--zap-font-mono);
+  word-break: break-all;
+  resize: vertical;
+}
+
+.jwt-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.jwt-field[aria-invalid='true'] {
+  border-color: var(--zap-danger);
+  box-shadow: inset 0 0 0 1px var(--zap-danger);
+}
+
+.jwt-secret {
+  height: 44px;
+  resize: none;
+}
+
+.jwt-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.jwt-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.jwt-error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.jwt-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.jwt-part {
+  font-weight: 700;
+}
+
+.jwt-part small {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.jwt-part-header {
+  color: var(--jwt-header);
+}
+
+.jwt-part-payload {
+  color: var(--jwt-payload);
+}
+
+.jwt-part-signature {
+  color: var(--jwt-signature);
+}
+
+.jwt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+/* Validity */
+.jwt-validity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.jwt-validity svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.jwt-validity p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.jwt-validity span {
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+.jwt-validity.is-ok,
+.jwt-verdict.is-ok {
+  color: var(--zap-ok);
+}
+
+.jwt-validity.is-bad,
+.jwt-verdict.is-bad {
+  color: var(--zap-danger);
+}
+
+.jwt-validity.is-warn,
+.jwt-verdict.is-warn {
+  color: var(--zap-accent-text);
+}
+
+.jwt-validity strong {
+  color: inherit;
+}
+
+.jwt-validity.is-ok {
+  border-color: color-mix(in srgb, var(--zap-ok) 45%, var(--zap-line));
+}
+
+.jwt-validity.is-bad {
+  border-color: color-mix(in srgb, var(--zap-danger) 45%, var(--zap-line));
+}
+
+/* Header and payload */
+.jwt-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.jwt-json {
+  max-height: 420px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 500 13.5px/1.55 var(--zap-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.jwt-json:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.jwt .json-k {
+  color: var(--json-key);
+  font-weight: 600;
+}
+
+.jwt .json-s {
+  color: var(--json-string);
+}
+
+.jwt .json-n {
+  color: var(--json-number);
+}
+
+.jwt .json-l {
+  color: var(--json-literal);
+  font-weight: 600;
+}
+
+.jwt .json-p {
+  color: var(--json-punct);
+}
+
+.jwt-note {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.jwt-claims {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.jwt-claims div {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2.4fr);
+  gap: 4px 12px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--zap-line);
+}
+
+.jwt-claims dt {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.jwt-claims dt code {
+  color: var(--zap-muted);
+  font: 500 12px var(--zap-font-mono);
+}
+
+.jwt-claims dd {
+  margin: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+/* Signature */
+.jwt-alg {
+  color: var(--zap-muted);
+  font: 600 13px var(--zap-font-mono);
+}
+
+.jwt-key {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jwt-key-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.jwt-key-head > label {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.jwt-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.jwt-select select {
+  height: 36px;
+  padding: 0 32px 0 10px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 9px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 13px var(--zap-font-body);
+  appearance: none;
+}
+
+.jwt-select svg {
+  position: absolute;
+  right: 10px;
+  color: var(--zap-muted);
+  pointer-events: none;
+}
+
+.jwt-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.jwt-verdict svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.jwt-verdict.is-idle {
+  color: var(--zap-muted);
+}
+
+.jwt-help {
+  width: 100%;
+  max-width: 1044px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 899px) {
+  .jwt-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 719px) {
+  .jwt-work {
+    padding: 14px 14px 24px;
+  }
+
+  .jwt-col {
+    gap: 12px;
+  }
+
+  .jwt-card {
+    padding: 14px;
+  }
+
+  .jwt-claims div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jwt-help {
+    padding: 0 14px 24px;
+  }
+}

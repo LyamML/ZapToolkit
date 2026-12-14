@@ -691,8 +691,9 @@ export const catalog = new Catalog([
           en: 'Read the content and expiry of a token.',
           fr: 'Lire le contenu et l’expiration d’un jeton.',
         }, // provisional
-        'code',
+        'lock',
         'jwt-decoder jwt-inspect',
+        '/developer/jwt',
       ),
       tool(
         'semver',
