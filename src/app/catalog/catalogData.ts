@@ -642,6 +642,7 @@ export const catalog = new Catalog([
         }, // provisional
         'code',
         'subnet-calculator cidr-splitter ip-range-to-cidr ip-converter ipv6-calculator',
+        '/developer/ip',
       ),
       tool(
         'hashes',
