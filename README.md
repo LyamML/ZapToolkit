@@ -28,7 +28,7 @@ Les moteurs ne dépendent jamais des couches d'interface (règle vérifiée par 
 
 ## Lancer le projet
 
-Prérequis : Node.js 22 ou plus récent.
+Prérequis : Node.js 26 ou plus récent.
 
 ```bash
 npm install
