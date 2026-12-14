@@ -8,6 +8,7 @@ import { jsonWorkshop } from './json-workshop/definition';
 import { jwt } from './jwt/definition';
 import { hashes } from './hashes/definition';
 import { passwords } from './passwords/definition';
+import { semver } from './semver/definition';
 import { pdfEditor } from './pdf-editor/definition';
 import { pdfOrganizer } from './pdf-organizer/definition';
 import { pdfRedact } from './pdf-redact/definition';
@@ -34,4 +35,5 @@ export const toolRegistry = new ToolRegistry([
   uniqueIds,
   jwt,
   hashes,
+  semver,
 ]);
