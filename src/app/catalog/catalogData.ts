@@ -622,6 +622,7 @@ export const catalog = new Catalog([
         }, // provisional
         'letters',
         'case-converter camel-case pascal-case snake-case kebab-case constant-case dot-case path-case lowercase uppercase title-case sentence-case',
+        '/developer/case',
       ),
       tool(
         'url-workshop',
