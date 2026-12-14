@@ -21,5 +21,8 @@ export default defineConfig({
     command: `npm run build && npm run preview -- --port ${String(port)} --strictPort`,
     url: baseURL,
     reuseExistingServer: !process.env['CI'],
+    // The build type-checks the whole project first: 80 s and more on a modest PC, where
+    // Playwright's default of 60 s gave up before the server was up.
+    timeout: 300_000,
   },
 });
