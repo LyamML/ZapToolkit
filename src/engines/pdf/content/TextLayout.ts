@@ -55,8 +55,10 @@ function glyphLength(glyph: PlacedGlyph): number {
 }
 
 /**
- * Groups the visible glyphs of a page into words and lines (spec, A1): a line is the words of
- * one `BT … ET` block on one baseline. Invisible text (an OCR layer) is left out.
+ * Groups the visible glyphs of a page into words and lines (spec, A1). A word never spans two
+ * `BT … ET` blocks; a line does: the words of one stream drawn one after the other on one
+ * baseline, whatever their blocks, since Word and browsers often write one block per word.
+ * Invisible text (an OCR layer) is left out.
  */
 export function layoutText(glyphs: readonly PlacedGlyph[]): TextLayout {
   const words: TextWord[] = [];
@@ -134,10 +136,16 @@ function groupLines(words: readonly TextWord[]): TextLayout {
       box = union(box, word.box);
       placed.push({ ...word, lineId: first.id });
     }
+    // Reading order: blocks of one line are not always drawn from its start.
+    const ordered = [...line].sort(
+      (a, b) =>
+        alongOffset(first.origin, a.origin, first.angle) -
+        alongOffset(first.origin, b.origin, first.angle),
+    );
     lines.push({
       id: first.id,
-      wordIds: line.map((word) => word.id),
-      text: line.map((word) => word.text).join(' '),
+      wordIds: ordered.map((word) => word.id),
+      text: ordered.map((word) => word.text).join(' '),
       box,
     });
     line = [];
@@ -148,7 +156,6 @@ function groupLines(words: readonly TextWord[]): TextLayout {
     if (
       first !== undefined &&
       (first.stream !== word.stream ||
-        first.block !== word.block ||
         baselineOffset(first.origin, word.origin, first.angle) > first.size * SAME_LINE)
     ) {
       close();

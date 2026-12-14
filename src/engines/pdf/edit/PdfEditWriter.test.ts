@@ -14,7 +14,14 @@ import { testFontSource } from '../fonts/testing';
 import { decodedBytes } from '../pdfObjects';
 import type { Edit, EditPlan, ReplaceEdit } from './EditPlan';
 import type { LineAnchor } from './LineAlignment';
-import { formPdf, incrementalPdf, quotePdf, scannedPdf, winAnsi } from './fixtures';
+import {
+  formPdf,
+  incrementalPdf,
+  quotePdf,
+  scannedPdf,
+  winAnsi,
+  wordPerBlockPdf,
+} from './fixtures';
 import { PdfEditError } from './PdfEditError';
 import { PdfEditWriter } from './PdfEditWriter';
 import { RemovalVerifier } from './RemovalVerifier';
@@ -115,6 +122,33 @@ describe('PdfEditWriter: replacing a text (spec § 6)', () => {
     expect(moved?.origin.x).toBeCloseTo(lyon?.origin.x ?? 0, 2);
     expect(after.words.some((word) => word.text === 'Bonjour')).toBe(false);
     expect((await wordsOf(output, 1)).words.some((word) => word.text === 'Lyon')).toBe(true);
+  });
+
+  it('replaces a line written one block per word, and leaves the column beside it', async () => {
+    const input = await wordPerBlockPdf();
+    const { words } = await wordsOf(input);
+    const jeanne = words.find((word) => word.text === 'Jeanne');
+    const dupont = words.find((word) => word.text === 'Dupont');
+    if (jeanne === undefined || dupont === undefined) {
+      throw new Error('Fixture words missing');
+    }
+    const edit: ReplaceEdit = {
+      kind: 'replace',
+      id: 'r-name',
+      page: 0,
+      glyphIds: [...jeanne.glyphIds, ...dupont.glyphIds],
+      text: 'Marie Durand',
+      origin: jeanne.origin,
+      angle: jeanne.angle,
+      style: { font: { kind: 'document', fontKey: jeanne.fontKey }, size: 12, colour: [0, 0, 0] },
+    };
+    const output = await writer.write(input, plan([edit]));
+    expect(await count(output, winAnsi('Jeanne'))).toBe(0);
+    expect(await count(output, winAnsi('Dupont'))).toBe(0);
+    const after = await wordsOf(output);
+    expect(after.lines.map((line) => line.text)).toContain('Marie Durand');
+    expect(after.words.find((word) => word.text === 'Marie')?.origin.x).toBeCloseTo(50, 2);
+    expect(after.words.find((word) => word.text === 'Total')?.origin.x).toBeCloseTo(400, 2);
   });
 
   it('copies a shared XObject before changing it: the other page keeps its text', async () => {

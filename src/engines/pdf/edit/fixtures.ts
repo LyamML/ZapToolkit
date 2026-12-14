@@ -155,6 +155,36 @@ export async function quotePdf(
   return document.save({ useObjectStreams: false });
 }
 
+/**
+ * One page written as Word and browsers often write it: every word in its own `BT … ET` block.
+ * Line 1: "Jeanne Dupont" at 50 and, far to the right on the same baseline, "Total" (a column).
+ * Line 2: "Lyon" below.
+ */
+export async function wordPerBlockPdf(): Promise<Uint8Array> {
+  const document = await PDFDocument.create();
+  const helvetica = document.context.register(
+    document.context.obj({
+      Type: 'Font',
+      Subtype: 'Type1',
+      BaseFont: 'Helvetica',
+      Encoding: 'WinAnsiEncoding',
+    }),
+  );
+  const page = document.addPage([595, 842]);
+  setContent(
+    page,
+    [
+      'BT /F1 12 Tf 50 750 Td (Jeanne) Tj ET',
+      'BT /F1 12 Tf 92 750 Td (Dupont) Tj ET',
+      'BT /F1 12 Tf 400 750 Td (Total) Tj ET',
+      'BT /F1 12 Tf 50 730 Td (Lyon) Tj ET',
+    ].join('\n'),
+    false,
+  );
+  setResources(page, { F1: helvetica }, {});
+  return document.save({ useObjectStreams: false });
+}
+
 /** One page that is only an image, as a scanner makes it. */
 export async function scannedPdf(): Promise<Uint8Array> {
   const document = await PDFDocument.create();
