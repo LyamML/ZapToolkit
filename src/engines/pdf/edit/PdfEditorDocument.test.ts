@@ -3,7 +3,7 @@ import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 
 import { PdfError } from '../PdfError';
 import { PdfContentLimitError } from '../pdfObjects';
-import { formPdf, quotePdf, scannedPdf } from './fixtures';
+import { formPdf, quotePdf, scannedPdf, wordPerBlockPdf } from './fixtures';
 import { EDITOR_LIMITS, PdfEditorDocument } from './PdfEditorDocument';
 
 const noneMissing = (): string[] => [];
@@ -98,6 +98,23 @@ describe('PdfEditorDocument: words and search', () => {
   it('gives the visible box of the page, to tell how a line is aligned', async () => {
     const document = await open(quotePdf());
     expect(document.text(0).pageBox).toEqual({ x0: 0, y0: 0, x1: 595, y1: 842 });
+  });
+
+  it('keeps the words of one baseline on one line when each sits in its own text block', async () => {
+    const { words } = (await open(wordPerBlockPdf())).text(0);
+    const lineOf = (text: string): string | undefined =>
+      words.find((word) => word.text === text)?.lineId;
+    expect(lineOf('Jeanne')).toBeDefined();
+    expect(lineOf('Dupont')).toBe(lineOf('Jeanne'));
+    expect(lineOf('Total')).toBe(lineOf('Jeanne'));
+    expect(lineOf('Lyon')).not.toBe(lineOf('Jeanne'));
+  });
+
+  it('finds a text written one block per word as one hit with one box', async () => {
+    const document = await open(wordPerBlockPdf());
+    const hits = document.search('jeanne dupont');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.wordIds).toHaveLength(2);
   });
 
   it('says a page with only an image is scanned (E5)', async () => {
