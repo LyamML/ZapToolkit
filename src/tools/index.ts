@@ -1,4 +1,5 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
+import { caseConverter } from './case-converter/definition';
 import { csvWorkshop } from './csv-workshop/definition';
 import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
@@ -34,4 +35,5 @@ export const toolRegistry = new ToolRegistry([
   uniqueIds,
   jwt,
   hashes,
+  caseConverter,
 ]);
