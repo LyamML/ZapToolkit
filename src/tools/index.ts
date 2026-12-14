@@ -11,6 +11,7 @@ import { pdfOrganizer } from './pdf-organizer/definition';
 import { pdfRedact } from './pdf-redact/definition';
 import { qrCodes } from './qr-codes/definition';
 import { typeConverter } from './type-converter/definition';
+import { uniqueIds } from './unique-ids/definition';
 import { unitConverter } from './unit-converter/definition';
 
 /** Every tool of the site. A new tool is one more definition here. */
@@ -28,4 +29,5 @@ export const toolRegistry = new ToolRegistry([
   passwords,
   encoder,
   csvWorkshop,
+  uniqueIds,
 ]);
