@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MAX_INPUT_LENGTH, NumberReader } from './NumberReader';
+import { timeLimit } from '../../test-timing';
 
 function valueOf(text: string): number | string {
   const read = NumberReader.read(text);
@@ -122,7 +123,7 @@ describe('NumberReader', () => {
     const tricky = '1,'.repeat(31) + 'e1';
     const start = performance.now();
     for (let round = 0; round < 100; round += 1) NumberReader.read(tricky);
-    expect((performance.now() - start) / 100).toBeLessThan(1);
+    expect((performance.now() - start) / 100).toBeLessThan(timeLimit(1));
 
     const alphabet = "0123456789,.-+\u2212eE ×x^⁻²³\u202f'’a";
     let seed = 42;

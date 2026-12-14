@@ -1,4 +1,5 @@
 import { SvgSignature } from './SvgSignature';
+import { timeLimit } from '../../test-timing';
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -106,7 +107,7 @@ describe('SvgSignature units and long attributes', () => {
       size: { width: 1024, height: 1024 },
       declared: undefined,
     });
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(timeLimit(200));
   });
 
   it('describes the drawn and the declared size in one reading', () => {

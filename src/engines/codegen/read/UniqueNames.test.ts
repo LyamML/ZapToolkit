@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { UniqueNames } from './UniqueNames';
+import { timeLimit } from '../../../test-timing';
 
 describe('UniqueNames', () => {
   it('numbers a name given again, and keeps apart names cut at 64 characters', () => {
@@ -25,6 +26,6 @@ describe('UniqueNames', () => {
     const started = performance.now();
     const given = new Set(Array.from({ length: 20_000 }, () => names.give('Item')));
     expect(given.size).toBe(20_000);
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(performance.now() - started).toBeLessThan(timeLimit(100));
   });
 });

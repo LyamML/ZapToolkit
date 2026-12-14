@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EXAMPLE_LIMITS, ExampleSampler, type ExampleOptions } from './ExampleSampler';
 import { sampleOf } from './testSample';
+import { timeLimit } from '../../test-timing';
 
 const OPTIONS: ExampleOptions = {
   properties: 'required',
@@ -125,7 +126,7 @@ describe('ExampleSampler', () => {
     );
     const start = performance.now();
     const cut = sampler.sample(wide);
-    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(1_000));
     expect(cut.truncated).toBe(true);
     expect(cut.text.length).toBeLessThan(3_000_000);
 
@@ -139,7 +140,7 @@ describe('ExampleSampler', () => {
     const start = performance.now();
     const text = example('{"type": "string", "minLength": 1000}') as string;
     expect(Array.from(text).length).toBe(1000);
-    expect(performance.now() - start).toBeLessThan(200);
+    expect(performance.now() - start).toBeLessThan(timeLimit(200));
   });
 
   it('treats a broken escape in a pointer as a missing target', () => {

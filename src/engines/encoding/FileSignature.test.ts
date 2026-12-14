@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { forgedGif, forgedPng, forgedWebp } from '../image/forgedFiles';
 import { jpegHeader } from '../image/testing';
 import { FileSignature } from './FileSignature';
+import { timeLimit } from '../../test-timing';
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -112,6 +113,6 @@ describe('FileSignature on a large file', () => {
     big.set(new TextEncoder().encode(`<svg width="1${' '.repeat(60_000)}x" height="2">`));
     const started = performance.now();
     expect(FileSignature.detect(big)?.kind).toBe('svg');
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(timeLimit(500));
   });
 });

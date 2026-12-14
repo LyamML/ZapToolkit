@@ -2,6 +2,7 @@ import { chooseFont, licenceAllowsEditing, refusalOf, zapStyleFor } from './Font
 import type { EncodeResult, FontFacts } from './PdfFont';
 import { SimpleEncoding, textOfGlyphName } from './SimpleEncoding';
 import { ToUnicodeMap, utf16 } from './ToUnicodeMap';
+import { timeLimit } from '../../../test-timing';
 
 const encoder = new TextEncoder();
 
@@ -58,7 +59,7 @@ describe('ToUnicodeMap', () => {
     const map = ToUnicodeMap.parse(encoder.encode(`40 beginbfrange ${ranges} endbfrange`));
     expect(map.size).toBe(0x10000);
     expect(map.textOf(0x0001)).toBe('B');
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(timeLimit(2000));
   });
 
   it('decodes UTF-16BE, surrogate pairs included', () => {

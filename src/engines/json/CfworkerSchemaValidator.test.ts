@@ -1,6 +1,7 @@
 import { CfworkerSchemaValidator, draftOf, externalRef } from './CfworkerSchemaValidator';
 import type { JsonNode } from './JsonNode';
 import { analyzeJson } from './JsonParser';
+import { timeLimit } from '../../test-timing';
 
 function parse(text: string): JsonNode {
   const analysis = analyzeJson(text);
@@ -124,7 +125,7 @@ describe('CfworkerSchemaValidator', () => {
 
     const report = validator.validate(many, choice);
 
-    expect(performance.now() - start).toBeLessThan(3_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(3_000));
     expect(report.total).toBe(50_000);
     expect(report.issues).toHaveLength(200);
     expect(report.issues.every((issue) => issue.keyword === 'anyOf')).toBe(true);

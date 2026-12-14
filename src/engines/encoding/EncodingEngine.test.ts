@@ -11,6 +11,7 @@ import {
   type CodecId,
   type CodecRequest,
 } from './EncodingTypes';
+import { timeLimit } from '../../test-timing';
 
 function request<C extends CodecId>(
   codec: C,
@@ -151,7 +152,7 @@ describe('EncodingEngine', () => {
     const start = performance.now();
     expect(engine.run(request('base64', 'encode', text)).kind).toBe('text');
     // Generous: the test machine may be slow; the spec asks for 100 ms on a laptop.
-    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(performance.now() - start).toBeLessThan(timeLimit(1_000));
   });
 
   it('keeps the bytes of every byte coding identical for every text', () => {
