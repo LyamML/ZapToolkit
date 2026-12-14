@@ -1,0 +1,518 @@
+/* Diff checker: the two texts side by side, the options, then what changed. */
+
+.diff {
+  --diff-removed: light-dark(#fbe3df, #3a1f1c);
+  --diff-removed-strong: light-dark(#f3b8ae, #6e2f27);
+  --diff-added: light-dark(#dcf3e4, #17301f);
+  --diff-added-strong: light-dark(#a7e2bd, #285c3a);
+
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-work {
+  padding: 24px 32px 28px;
+}
+
+.diff-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* Texts or JSON, and the actions on both texts. */
+.diff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.diff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Segmented choices: the mode, the marks, the view. */
+.diff-seg {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 13px;
+  background: var(--zap-surface);
+}
+
+.diff-seg label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--zap-muted);
+  font: 600 14px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.diff-modes label {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14.5px;
+}
+
+.diff-seg label:hover {
+  color: var(--zap-ink);
+}
+
+.diff-seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.diff-seg label:has(input:checked) {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.diff-seg label:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+/* The two texts. */
+.diff-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.diff-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.diff-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.diff-input.is-dragging {
+  border-color: var(--zap-ink);
+  border-style: dashed;
+  background: var(--zap-tint);
+}
+
+.diff-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 36px;
+}
+
+.diff-card-head h2 {
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.diff-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--zap-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-card-head .diff-open {
+  margin-left: auto;
+  cursor: pointer;
+}
+
+.diff-input:has(input[type='file']:focus-visible) .diff-open {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.diff-field {
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 13.5px/1.5 var(--zap-font-mono);
+  resize: vertical;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.diff-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.diff-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.diff-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.diff-error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Options of a comparison of texts. */
+.diff-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.diff-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.diff-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--zap-ink);
+}
+
+.diff-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.diff-choice legend {
+  float: left;
+  margin-right: 8px;
+  padding: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+/* What changed. */
+.diff-results .diff-card-head h2 {
+  margin-right: auto;
+}
+
+.diff-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff-stats li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.diff-stats .is-added {
+  background: var(--diff-added);
+  color: var(--zap-ok);
+}
+
+.diff-stats .is-removed {
+  background: var(--diff-removed);
+  color: var(--zap-danger);
+}
+
+.diff-stats .is-changed {
+  background: var(--zap-tint);
+  color: var(--zap-accent-text);
+}
+
+.diff-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 14.5px;
+}
+
+.diff-message.is-same {
+  color: var(--zap-ok);
+  font-weight: 600;
+}
+
+/* The rows. Long lines wrap: nothing scrolls sideways, on a phone neither. */
+.diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 500 13px/1.5 var(--zap-font-mono);
+}
+
+.diff-table td {
+  padding: 0 8px;
+  vertical-align: top;
+}
+
+.diff-num {
+  width: 4.5em;
+  color: var(--zap-muted);
+  text-align: right;
+  user-select: none;
+}
+
+.diff-table.is-unified .diff-num {
+  width: 3.8em;
+  padding: 0 4px;
+}
+
+.diff-sign {
+  width: 1.6em;
+  color: var(--zap-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.diff-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-table.is-split .diff-code + .diff-num {
+  border-left: 1px solid var(--zap-line);
+}
+
+.diff-table .is-removed {
+  background: var(--diff-removed);
+}
+
+.diff-table .is-added {
+  background: var(--diff-added);
+}
+
+.diff-table .is-blank {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--zap-line) 60%, transparent) 6px 7px
+  );
+}
+
+.diff-table del,
+.diff-table ins {
+  border-radius: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.diff-table del {
+  background: var(--diff-removed-strong);
+}
+
+.diff-table ins {
+  background: var(--diff-added-strong);
+}
+
+.diff-fold td {
+  padding: 2px 0;
+}
+
+.diff-fold button {
+  width: 100%;
+  min-height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--zap-line) 45%, transparent);
+  color: var(--zap-muted);
+  font: 600 12.5px var(--zap-font-body);
+  cursor: pointer;
+}
+
+.diff-fold button:hover {
+  color: var(--zap-ink);
+}
+
+.diff-fold button:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.diff-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+/* The values that changed between two JSON documents. */
+.diff-json {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff-json li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 8px 6px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.diff-json li:first-child {
+  border-top: 0;
+}
+
+.diff-json code {
+  font: 500 13px/1.45 var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.diff-json .diff-path {
+  font-weight: 700;
+}
+
+.diff-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.diff-kind.is-added {
+  background: var(--diff-added);
+  color: var(--zap-ok);
+}
+
+.diff-kind.is-removed {
+  background: var(--diff-removed);
+  color: var(--zap-danger);
+}
+
+.diff-kind.is-changed {
+  background: var(--zap-tint);
+  color: var(--zap-accent-text);
+}
+
+.diff-json .diff-old {
+  color: var(--zap-danger);
+}
+
+.diff-json .diff-new {
+  color: var(--zap-ok);
+}
+
+.diff-help {
+  width: 100%;
+  max-width: 1344px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 719px) {
+  .diff-work {
+    padding: 14px 14px 24px;
+  }
+
+  .diff-col {
+    gap: 12px;
+  }
+
+  .diff-bar,
+  .diff-modes {
+    width: 100%;
+  }
+
+  .diff-inputs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .diff-card {
+    padding: 12px;
+  }
+
+  .diff-field {
+    min-height: 140px;
+  }
+
+  .diff-table {
+    font-size: 12.5px;
+  }
+
+  .diff-table td {
+    padding: 0 4px;
+  }
+
+  .diff-table.is-unified .diff-num {
+    width: 2.8em;
+    padding: 0 2px;
+  }
+
+  .diff-sign {
+    width: 1.2em;
+  }
+
+  .diff-json li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .diff-json .diff-old,
+  .diff-json .diff-new {
+    grid-column: 1 / -1;
+  }
+
+  .diff-help {
+    padding: 0 14px 24px;
+  }
+}
