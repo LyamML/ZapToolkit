@@ -1,0 +1,379 @@
+/* Hashes: one column, the input on top, then every hash of it, then the comparison. */
+
+.hashes {
+  display: flex;
+  flex-direction: column;
+}
+
+.hashes-work {
+  padding: 24px 32px 28px;
+}
+
+.hashes-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+/* Text or file, as the kinds of the unique ID tool. */
+.hashes-modes {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  max-width: 420px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 13px;
+  background: var(--zap-surface);
+}
+
+.hashes-modes label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--zap-muted);
+  font: 600 14.5px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hashes-modes label:hover {
+  color: var(--zap-ink);
+}
+
+.hashes-modes input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hashes-modes label:has(input:checked) {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.hashes-modes label:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.hashes-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.hashes-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.hashes-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.hashes-card-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.hashes-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px/1.5 var(--zap-font-mono);
+  resize: vertical;
+}
+
+.hashes-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.hashes-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.hashes .drop-zone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hashes .drop-zone-text svg {
+  color: var(--zap-muted);
+}
+
+.hashes .drop-zone-text span {
+  color: var(--zap-muted);
+  font-size: 13.5px;
+}
+
+/* The chosen file, and the way to another one. */
+.hashes-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.hashes-file > svg {
+  flex: none;
+  color: var(--zap-muted);
+}
+
+.hashes-file p {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.hashes-file strong {
+  overflow-wrap: anywhere;
+}
+
+.hashes-file span {
+  color: var(--zap-muted);
+  font-size: 13.5px;
+}
+
+.hashes-file .drop-zone {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.hashes-file .drop-zone-text {
+  display: none;
+}
+
+.hashes-key {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.hashes-key label,
+.hashes-compare label {
+  font: 700 14px/1.2 var(--zap-font-body);
+}
+
+.hashes-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+.hashes-progress progress {
+  flex: 1;
+  height: 8px;
+  accent-color: var(--zap-ink);
+}
+
+.hashes-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hashes-error svg,
+.hashes-verdict svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.hashes-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.hashes-select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.hashes-select select {
+  height: 36px;
+  padding: 0 32px 0 10px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 9px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 13px var(--zap-font-body);
+  appearance: none;
+}
+
+.hashes-select-box svg {
+  position: absolute;
+  right: 10px;
+  color: var(--zap-muted);
+  pointer-events: none;
+}
+
+/* One row per hash: its name, then its value on a line of its own. */
+.hashes-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hashes-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--zap-line);
+  border-radius: 8px;
+}
+
+.hashes-list li:first-child {
+  border-top: 0;
+}
+
+.hashes-list li.is-match {
+  background: color-mix(in srgb, var(--zap-ok) 12%, transparent);
+}
+
+.hashes-list li.is-match .hashes-row-head > svg {
+  color: var(--zap-ok);
+}
+
+.hashes-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 36px;
+}
+
+.hashes-row-head strong {
+  font: 700 14.5px/1.2 var(--zap-font-body);
+}
+
+.hashes-row-head small {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+}
+
+.hashes-weak {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--zap-accent-text) 12%, transparent);
+  color: var(--zap-accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hashes-row-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.hashes-value {
+  color: var(--zap-ink);
+  font: 500 13.5px/1.5 var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.hashes-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.hashes-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.hashes-verdict.is-ok {
+  color: var(--zap-ok);
+}
+
+.hashes-verdict.is-bad {
+  color: var(--zap-danger);
+}
+
+.hashes-verdict.is-warn {
+  color: var(--zap-accent-text);
+}
+
+.hashes-help {
+  width: 100%;
+  max-width: 1044px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 719px) {
+  .hashes-work {
+    padding: 14px 14px 24px;
+  }
+
+  .hashes-col {
+    gap: 12px;
+  }
+
+  .hashes-modes {
+    max-width: none;
+  }
+
+  .hashes-card {
+    padding: 14px;
+  }
+
+  .hashes-list li {
+    padding: 10px 2px;
+  }
+
+  .hashes-help {
+    padding: 0 14px 24px;
+  }
+}

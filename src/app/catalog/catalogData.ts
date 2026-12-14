@@ -652,6 +652,7 @@ export const catalog = new Catalog([
         }, // provisional
         'code',
         'hash-generator file-hash',
+        '/developer/hashes',
       ),
       tool(
         'http-request-generator',
