@@ -1,6 +1,8 @@
 import {
   annotationAtCentre,
+  areaHighlight,
   centreOf,
+  HIGHLIGHT_BAND,
   imageAt,
   inkAnnotation,
   markAnnotation,
@@ -44,6 +46,28 @@ describe('editFactory', () => {
       rect: { x0: 10, y0: 30, x1: 30, y1: 50 },
       colour: [1, 213 / 255, 0],
     });
+  });
+
+  it('highlights the area dragged anywhere on the page, words or not', () => {
+    const edit = areaHighlight(SETTINGS, 0, { x: 100, y: 300 }, { x: 40, y: 260 });
+    expect(edit).toMatchObject({
+      type: 'highlight',
+      rect: { x0: 40, y0: 260, x1: 100, y1: 300 },
+      quads: [{ x0: 40, y0: 260, x1: 100, y1: 300 }],
+    });
+  });
+
+  it('turns a flat swipe into a band one line high, and a slip into nothing', () => {
+    expect(areaHighlight(SETTINGS, 0, { x: 40, y: 300 }, { x: 200, y: 301 })?.rect).toEqual({
+      x0: 40,
+      y0: 300.5 - HIGHLIGHT_BAND / 2,
+      x1: 200,
+      y1: 300.5 + HIGHLIGHT_BAND / 2,
+    });
+    expect(areaHighlight(SETTINGS, 0, { x: 40, y: 300 }, { x: 41, y: 340 })).toBeUndefined();
+    expect(
+      areaHighlight({ ...SETTINGS, tool: 'strike' }, 0, { x: 0, y: 0 }, { x: 50, y: 50 }),
+    ).toBeUndefined();
   });
 
   it('marks the boxes of words, and nothing without them', () => {
@@ -103,8 +127,13 @@ describe('editFactory', () => {
 
   it('places every annotation in the middle of the page from the keyboard', () => {
     const word = { x0: 10, y0: 10, x1: 40, y1: 20 };
-    expect(annotationAtCentre(SETTINGS, 0, FRAME, word)?.quads).toEqual([word]);
-    expect(annotationAtCentre(SETTINGS, 0, FRAME, undefined)).toBeUndefined();
+    const underline = { ...SETTINGS, tool: 'underline' } as const;
+    expect(annotationAtCentre(underline, 0, FRAME, word)?.quads).toEqual([word]);
+    expect(annotationAtCentre(underline, 0, FRAME, undefined)).toBeUndefined();
+    // The free highlighter takes no word: a band, ready to be moved with the arrows.
+    expect(annotationAtCentre(SETTINGS, 0, FRAME, undefined)?.quads).toEqual([
+      { x0: 240, y0: 400 - HIGHLIGHT_BAND / 2, x1: 360, y1: 400 + HIGHLIGHT_BAND / 2 },
+    ]);
     expect(annotationAtCentre({ ...SETTINGS, tool: 'note' }, 0, FRAME, undefined)?.rect).toEqual({
       x0: 290,
       y0: 390,

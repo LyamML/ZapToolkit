@@ -16,6 +16,8 @@ export const SIGNATURE_WIDTH = 140;
 export const KEY_WHITEOUT = { width: 160, height: 36 } as const;
 /** A shape placed with Enter, in points. */
 export const KEY_SHAPE = { width: 120, height: 60 } as const;
+/** Height of a highlight swiped flat along a line, in points (a line of 11 to 12 pt text). */
+export const HIGHLIGHT_BAND = 14;
 /** Below this, a drag is a slip of the hand, not a shape. */
 const MIN_DRAG = 3;
 
@@ -95,6 +97,30 @@ export function markAnnotation(
     opacity: settings.opacity,
     width: 1,
   };
+}
+
+/**
+ * The free highlighter: the area dragged, anywhere on the page, over text or not (a scan, a
+ * drawing). A flat swipe along a line gives a band one line high; a drag too short to mean
+ * anything gives nothing.
+ */
+export function areaHighlight(
+  settings: AnnotateSettings,
+  page: number,
+  from: Point,
+  to: Point,
+): AnnotationEdit | undefined {
+  if (settings.tool !== 'highlight' || Math.abs(to.x - from.x) < MIN_DRAG) {
+    return undefined;
+  }
+  const area = dragRect(from, to, 0);
+  if (area.y1 - area.y0 >= HIGHLIGHT_BAND / 2) {
+    return markAnnotation(settings, page, [area]);
+  }
+  const middle = (area.y0 + area.y1) / 2;
+  return markAnnotation(settings, page, [
+    { x0: area.x0, y0: middle - HIGHLIGHT_BAND / 2, x1: area.x1, y1: middle + HIGHLIGHT_BAND / 2 },
+  ]);
 }
 
 /** A shape drawn from one point to another; `undefined` for a drag too short to mean one. */
@@ -181,6 +207,12 @@ export function annotationAtCentre(
   const half = { x: KEY_SHAPE.width / 2, y: KEY_SHAPE.height / 2 };
   switch (settings.tool) {
     case 'highlight':
+      return areaHighlight(
+        settings,
+        page,
+        { x: centre.x - half.x, y: centre.y },
+        { x: centre.x + half.x, y: centre.y },
+      );
     case 'underline':
     case 'strike':
       return wordBox === undefined ? undefined : markAnnotation(settings, page, [wordBox]);
