@@ -474,12 +474,12 @@ test('a family page filters its tools by alias and opens "Coming soon" for a mat
   // The family's built tools are featured in one section.
   await expect(page.getByRole('heading', { name: 'Featured' })).toHaveCount(1);
 
-  await page.getByRole('searchbox', { name: 'Filter tools' }).fill('whitespace-visualizer');
+  await page.getByRole('searchbox', { name: 'Filter tools' }).fill('fetch-generator');
 
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const card = page.locator('#cat-soon-list li');
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText('Character inspector');
+  await expect(card).toContainText('HTTP request generator');
   // Found by an alias, which is never shown.
   await expect(card).not.toContainText('Also');
   await expect(page.getByRole('status')).toHaveText('1 of 32 tools');
