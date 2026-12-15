@@ -905,6 +905,7 @@ export const catalog = new Catalog([
         }, // provisional
         'eye',
         'contrast-checker',
+        '/design/color-contrast',
       ),
       tool(
         'gradients',

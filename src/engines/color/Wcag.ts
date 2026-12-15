@@ -28,3 +28,8 @@ export const WCAG_RATIOS: Readonly<Record<WcagLevel, number>> = {
   'aaa-large': 4.5,
   ui: 3,
 };
+
+/** A ratio cut to two decimals, never rounded up: 4.499 reads 4.49, and does not reach 4.5. */
+export function cutRatio(ratio: number): number {
+  return Math.floor(ratio * 100 + 1e-9) / 100;
+}

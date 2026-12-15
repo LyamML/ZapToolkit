@@ -131,7 +131,7 @@ describe('ContrastCheck suggestions', () => {
     const suggestion = pair.suggest('background', 'aa');
     const better = found(suggestion);
     expect(new ContrastCheck(colour('#fff'), better).ratio).toBeGreaterThanOrEqual(4.5);
-    expect(suggestion.status === 'found' && suggestion.ratio).toBeGreaterThanOrEqual(4.5);
+    expect(suggestion.status === 'found' && suggestion.shownRatio).toBeGreaterThanOrEqual(4.5);
   });
 
   it('finds nothing when no lightness can reach the level', () => {

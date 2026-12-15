@@ -1,7 +1,7 @@
 import { apcaContrast } from './Apca';
 import { Color } from './Color';
 import { nearestByLightness } from './LightnessSearch';
-import { contrastRatio, WCAG_LEVELS, WCAG_RATIOS, type WcagLevel } from './Wcag';
+import { contrastRatio, cutRatio, WCAG_LEVELS, WCAG_RATIOS, type WcagLevel } from './Wcag';
 
 /** What a translucent background is shown over: a white page. */
 export const WHITE = new Color(255, 255, 255);
@@ -19,7 +19,7 @@ export type SuggestionLevel = 'aa' | 'aaa';
 
 export type Suggestion =
   | { readonly status: 'met' }
-  | { readonly status: 'found'; readonly color: Color; readonly ratio: number }
+  | { readonly status: 'found'; readonly color: Color; readonly shownRatio: number }
   | { readonly status: 'none' };
 
 /**
@@ -49,7 +49,7 @@ export class ContrastCheck {
 
   /** The ratio cut to two decimals, never rounded up: 4.499 reads 4.49, and fails 4.5. */
   get shownRatio(): number {
-    return Math.floor(this.ratio * 100 + 1e-9) / 100;
+    return cutRatio(this.ratio);
   }
 
   get verdicts(): readonly WcagVerdict[] {
@@ -83,6 +83,6 @@ export class ContrastCheck {
     );
     return color === undefined
       ? { status: 'none' }
-      : { status: 'found', color, ratio: measure(color) };
+      : { status: 'found', color, shownRatio: cutRatio(measure(color)) };
   }
 }

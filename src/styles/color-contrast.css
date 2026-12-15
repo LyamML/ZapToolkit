@@ -1,0 +1,391 @@
+/* Color contrast: the two colours on top, then the preview and the verdicts, then the fixes. */
+
+.cc {
+  display: flex;
+  flex-direction: column;
+}
+
+.cc-work {
+  padding: 24px 32px 28px;
+}
+
+.cc-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.cc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.cc-card h2 {
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.cc-card h3 {
+  margin: 0;
+  font: 700 14px/1.2 var(--zap-font-body);
+}
+
+.cc-colors {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 12px 14px;
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.cc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cc-field label {
+  font: 700 14px/1.2 var(--zap-font-body);
+}
+
+.cc-field-row {
+  display: flex;
+  gap: 8px;
+}
+
+.cc-picker {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  cursor: pointer;
+}
+
+.cc-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 14px/1.5 var(--zap-font-mono);
+}
+
+.cc-input::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.cc-input[aria-invalid='true'] {
+  border-color: var(--zap-danger);
+}
+
+.cc-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cc-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.cc-swap {
+  min-height: 44px;
+}
+
+.cc-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 14.5px;
+}
+
+.cc-note {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The preview: the colours as typed, over the white page a translucent background lies on. */
+.cc-page {
+  overflow: hidden;
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.cc-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px 20px;
+}
+
+.cc-stage p {
+  margin: 0;
+}
+
+.cc-sample-label {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cc-sample-label:first-child {
+  margin-top: 0;
+}
+
+.cc-sample-large {
+  font: 700 24px/1.25 var(--zap-font-body);
+  overflow-wrap: anywhere;
+}
+
+.cc-sample-normal {
+  font: 400 16px/1.55 var(--zap-font-body);
+}
+
+.cc-sample-ui {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid currentcolor;
+  border-radius: 10px;
+  font: 600 15px/1 var(--zap-font-body);
+}
+
+/* The ratio and what it passes. */
+.cc-ratio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cc-ratio-value {
+  margin: 0;
+  font: 800 40px/1.1 var(--zap-font-display);
+}
+
+.cc-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cc-summary svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.cc-summary.is-all,
+.cc-summary.is-aa {
+  color: var(--zap-ok);
+}
+
+.cc-summary.is-large {
+  color: var(--zap-accent-text);
+}
+
+.cc-summary.is-none {
+  color: var(--zap-danger);
+}
+
+.cc-levels {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-levels li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.cc-level-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cc-level-name strong {
+  font: 700 14.5px/1.25 var(--zap-font-body);
+}
+
+.cc-level-name small {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+}
+
+.cc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.is-pass .cc-badge {
+  background: color-mix(in srgb, var(--zap-ok) 14%, transparent);
+  color: var(--zap-ok);
+}
+
+.is-fail .cc-badge {
+  background: color-mix(in srgb, var(--zap-danger) 12%, transparent);
+  color: var(--zap-danger);
+}
+
+.cc-blend,
+.cc-apca {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.cc-blend p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cc-apca-value {
+  margin: 0;
+  font: 700 18px/1.2 var(--zap-font-mono);
+}
+
+/* The closest colours that pass: a swatch, the hex, the ratio it reaches, and what to do. */
+.cc-suggestions {
+  grid-column: 1 / -1;
+}
+
+.cc-suggestion-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.cc-suggestion strong {
+  font: 700 14px/1.25 var(--zap-font-body);
+}
+
+.cc-suggestion code {
+  font: 600 14px/1 var(--zap-font-mono);
+}
+
+.cc-suggestion small,
+.cc-suggestion.is-quiet span {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.cc-suggestion-list + .cc-suggestion-list {
+  margin-top: 4px;
+}
+
+.cc-suggestion-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.cc-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 8px;
+}
+
+.cc-help {
+  width: 100%;
+  max-width: 1044px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 719px) {
+  .cc-work {
+    padding: 14px 14px 24px;
+  }
+
+  .cc-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .cc-colors {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .cc-swap {
+    justify-self: start;
+  }
+
+  .cc-card {
+    padding: 14px;
+  }
+
+  .cc-suggestion-actions {
+    margin-left: 0;
+  }
+
+  .cc-help {
+    padding: 0 14px 24px;
+  }
+}
