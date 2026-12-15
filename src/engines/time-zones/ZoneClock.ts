@@ -104,9 +104,22 @@ export class ZoneClock {
   }
 }
 
+/** One formatter per language and zone: building one costs more than using it. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterOf(locale: string, zone: string): Intl.DateTimeFormat {
+  const key = `${locale}|${zone}`;
+  let formatter = formatters.get(key);
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 function abbreviationAt(instant: Temporal.Instant, zone: string): string | undefined {
   for (const locale of ABBREVIATION_LOCALES) {
-    const name = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' })
+    const name = formatterOf(locale, zone)
       .formatToParts(instant.epochMilliseconds)
       .find((part) => part.type === 'timeZoneName')?.value;
     if (name !== undefined && !NUMERIC_NAME.test(name)) return name;

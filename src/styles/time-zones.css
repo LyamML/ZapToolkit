@@ -1,0 +1,636 @@
+/*
+ * The time zones tool: one column of cards under the tool band (the same layout as the
+ * date converter). Everything here starts with `tz-`.
+ */
+
+.tz {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--zap-bg);
+}
+
+.tz-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px 24px 28px;
+}
+
+.tz-col > * {
+  min-width: 0;
+}
+
+.tz-card {
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+}
+
+.tz-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 0 18px;
+}
+
+.tz-head {
+  margin: 0;
+  padding: 14px 18px 6px;
+  color: var(--zap-muted);
+  font: 700 12px var(--zap-font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tz-head-row .tz-head {
+  padding: 6px 0 0;
+}
+
+.tz-plain {
+  margin: 0;
+  padding: 4px 18px 10px;
+  font-size: 14px;
+}
+
+.tz-muted {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.tz-problem {
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Entry */
+.tz-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.tz-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.tz-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tz-field-zone {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.tz-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tz-input,
+.tz-select select {
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 12px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 16px var(--zap-font-body);
+}
+
+.tz-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.tz-select select {
+  width: 100%;
+  min-width: 0;
+  padding-right: 34px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.tz-select svg {
+  position: absolute;
+  right: 12px;
+  color: var(--zap-muted);
+  pointer-events: none;
+}
+
+.tz-input[aria-invalid='true'] {
+  border: 2px solid var(--zap-danger);
+}
+
+.tz-input:focus-visible,
+.tz-select select:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.tz-now {
+  min-height: 48px;
+}
+
+.tz-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--zap-ink);
+  border-radius: 4px 12px 12px 4px;
+  background: var(--zap-bg);
+  font-size: 14px;
+}
+
+.tz-note.is-error {
+  border-left-color: var(--zap-danger);
+}
+
+/* The list of zones */
+.tz-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  color: var(--zap-ink);
+  font: 600 13px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.tz-text-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.tz-zones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tz-zone {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 6px 8px 6px 18px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.tz-zone:first-child {
+  border-top: 0;
+}
+
+.tz-zone.is-reference {
+  background: var(--zap-tint);
+}
+
+.tz-where,
+.tz-when {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tz-where b {
+  font-size: 15px;
+}
+
+.tz-where small,
+.tz-when small {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.tz-clock {
+  font: 600 20px var(--zap-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tz-offset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--zap-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.tz-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+  color: var(--zap-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tz-offset .tz-badge {
+  margin-left: 0;
+}
+
+.tz-badge.is-shift {
+  background: var(--zap-tint-violet);
+  box-shadow: none;
+}
+
+.tz-badge.is-summer {
+  background: var(--zap-tint-yellow);
+  box-shadow: none;
+}
+
+.tz-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.tz-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.tz-icon[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+
+/* Adding a zone */
+.tz-add {
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.tz-add:not(.tz-add-form) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tz-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tz-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tz-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.tz-found {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--zap-line);
+  border-radius: 12px;
+  list-style: none;
+  overflow: hidden;
+}
+
+.tz-found li + li {
+  border-top: 1px solid var(--zap-line);
+}
+
+.tz-found-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14px var(--zap-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tz-found-item:hover {
+  background: var(--zap-bg);
+}
+
+.tz-found-item:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.tz-found-item small {
+  color: var(--zap-muted);
+  font: 500 12.5px var(--zap-font-mono);
+}
+
+/* The planner */
+.tz-scroll {
+  /* The hidden texts of the cells are placed inside the frame, not on the page. */
+  position: relative;
+  max-width: 100%;
+  margin: 0 12px;
+  overflow-x: auto;
+}
+
+.tz-plan {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 0 3px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tz-plan th,
+.tz-plan td {
+  padding: 0;
+  text-align: center;
+}
+
+.tz-plan-zone {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 96px;
+  min-width: 96px;
+  max-width: 96px;
+  padding: 0 8px 0 0;
+  background: var(--zap-surface);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tz-hour button {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--zap-muted);
+  font: 700 12px var(--zap-font-mono);
+  cursor: pointer;
+}
+
+.tz-hour button:hover {
+  background: var(--zap-bg);
+}
+
+.tz-hour button:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: -2px;
+}
+
+.tz-hour.is-picked button {
+  color: var(--zap-ink);
+}
+
+.tz-cell {
+  height: 34px;
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+  font: 500 12px var(--zap-font-mono);
+}
+
+.tz-cell.is-work {
+  background: var(--zap-tint-green);
+  color: var(--zap-ink);
+  font-weight: 700;
+}
+
+.tz-cell.is-all {
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font-weight: 700;
+}
+
+.tz-cell.is-picked {
+  box-shadow:
+    inset 2px 0 0 var(--zap-ink),
+    inset -2px 0 0 var(--zap-ink);
+}
+
+.tz-hour.is-picked button {
+  box-shadow: inset 0 -3px 0 var(--zap-ink);
+  border-radius: 6px 6px 0 0;
+}
+
+.tz-plan sup {
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.tz-shift {
+  margin-left: 1px;
+}
+
+.tz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 8px 18px 4px;
+  list-style: none;
+  font-size: 13px;
+}
+
+.tz-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tz-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line-strong);
+}
+
+.tz-swatch.is-work {
+  background: var(--zap-tint-green);
+}
+
+.tz-swatch.is-all {
+  background: var(--zap-accent);
+}
+
+.tz-swatch.is-picked {
+  background: var(--zap-surface);
+  box-shadow: inset 0 0 0 2px var(--zap-ink);
+}
+
+/* Clock changes */
+.tz-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 18px 14px;
+  list-style: none;
+}
+
+.tz-changes li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.tz-changes small {
+  color: var(--zap-muted);
+  font-size: 12.5px;
+}
+
+.tz-help {
+  padding: 8px 4px 0;
+}
+
+/* Phone: one column, 44 px targets. */
+@media (max-width: 719px) {
+  .tz-col {
+    gap: 12px;
+    padding: 12px 12px 24px;
+  }
+
+  .tz-entry {
+    padding: 12px;
+  }
+
+  .tz-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tz-field-zone,
+  .tz-now {
+    grid-column: 1 / -1;
+  }
+
+  .tz-input,
+  .tz-select select {
+    width: 100%;
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .tz-head {
+    padding: 12px 12px 4px;
+  }
+
+  .tz-head-row {
+    padding: 4px 8px 0 12px;
+  }
+
+  .tz-text-btn {
+    min-height: 44px;
+  }
+
+  .tz-zone {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 8px 4px 8px 12px;
+  }
+
+  .tz-zone .tz-where {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .tz-zone .tz-when {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .tz-zone .tz-offset {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .tz-zone .tz-actions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    flex-direction: column;
+  }
+
+  .tz-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .tz-add {
+    padding: 10px 12px 12px;
+  }
+
+  .tz-add .btn,
+  .tz-search {
+    min-height: 44px;
+  }
+
+  .tz-plain {
+    padding: 4px 12px 10px;
+  }
+
+  .tz-scroll {
+    margin: 0 4px;
+  }
+
+  .tz-plan-zone {
+    width: 72px;
+    min-width: 72px;
+    max-width: 72px;
+  }
+
+  .tz-hour button {
+    min-height: 44px;
+  }
+
+  .tz-legend {
+    padding: 8px 12px 4px;
+  }
+
+  .tz-changes {
+    padding: 4px 12px 12px;
+  }
+}
