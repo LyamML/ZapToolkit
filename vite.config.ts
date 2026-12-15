@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+import { TIME_FACTOR } from './src/test-timing';
+
 const caddyfile = readFileSync(new URL('./Caddyfile', import.meta.url), 'utf8');
 
 /** A header of the production Caddyfile. */
@@ -50,9 +52,9 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    // 5 s per test, with the margin of the timed tests (src/test-timing.ts): the whole suite
+    // 5 s per test, times the margin of the timed tests (src/test-timing.ts): the whole suite
     // in parallel, or a modest machine, takes up to twice as long for the same code.
-    testTimeout: 15_000,
+    testTimeout: 5_000 * TIME_FACTOR,
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
