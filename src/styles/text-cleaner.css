@@ -1,0 +1,282 @@
+/* Text cleaner: the text, the rules, the result, what changed, and the lines before and after. */
+
+.clean {
+  --clean-removed: light-dark(#fbe3df, #3a1f1c);
+  --clean-removed-strong: light-dark(#f3b8ae, #6e2f27);
+  --clean-added: light-dark(#dcf3e4, #17301f);
+  --clean-added-strong: light-dark(#a7e2bd, #285c3a);
+
+  display: flex;
+  flex-direction: column;
+}
+
+.clean-work {
+  padding: 24px 32px 28px;
+}
+
+.clean-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.clean-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.clean-card h2 {
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.clean-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.clean-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.clean-card-head h2 {
+  flex: 1;
+}
+
+.clean-card-head .button,
+.clean-shuffle {
+  gap: 6px;
+}
+
+.clean-field {
+  width: 100%;
+  min-height: 140px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 15px/1.5 var(--zap-font-body);
+  resize: vertical;
+}
+
+.clean-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.clean-field[readonly] {
+  background: var(--zap-bg);
+}
+
+.clean-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.clean-error,
+.clean-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.clean-error {
+  color: var(--zap-danger);
+  font-weight: 600;
+}
+
+.clean-busy {
+  color: var(--zap-muted);
+}
+
+.clean-busy progress {
+  width: 120px;
+  height: 8px;
+  accent-color: var(--zap-ink);
+}
+
+/* The rules, in groups side by side when there is room. */
+.clean-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.clean-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--zap-bg);
+}
+
+.clean-group h3 {
+  margin: 0 0 2px;
+  font: 700 14px/1.3 var(--zap-font-body);
+}
+
+.clean-check label,
+.clean-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.clean-check .clean-hint {
+  margin-left: 26px;
+}
+
+.clean-choice {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.clean-choice legend {
+  padding: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.clean-shuffle {
+  align-self: flex-start;
+}
+
+/* What each rule changed. */
+.clean-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clean-steps li {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--zap-bg);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.clean-steps li.is-idle {
+  color: var(--zap-muted);
+}
+
+/* The lines before and after. */
+.clean-table-wrap {
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid var(--zap-line);
+  border-radius: 10px;
+}
+
+.clean-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: 500 13px/1.5 var(--zap-font-mono);
+}
+
+.clean-table th {
+  position: sticky;
+  top: 0;
+  padding: 4px 8px;
+  background: var(--zap-bg);
+  color: var(--zap-muted);
+  font: 600 12px/1.4 var(--zap-font-body);
+  text-align: left;
+}
+
+.clean-table td {
+  padding: 0 8px;
+  vertical-align: top;
+}
+
+.clean-num {
+  width: 3.6em;
+  color: var(--zap-muted);
+  text-align: right;
+  user-select: none;
+}
+
+.clean-sign {
+  width: 1.6em;
+  color: var(--zap-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.clean-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.clean-table .is-removed {
+  background: var(--clean-removed);
+}
+
+.clean-table .is-added {
+  background: var(--clean-added);
+}
+
+.clean-table del,
+.clean-table ins {
+  border-radius: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.clean-table del {
+  background: var(--clean-removed-strong);
+}
+
+.clean-table ins {
+  background: var(--clean-added-strong);
+}
+
+.clean-fold td {
+  padding: 2px 8px;
+  color: var(--zap-muted);
+  font: 500 12px/1.5 var(--zap-font-body);
+  text-align: center;
+}
+
+.clean-table[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+@media (width <= 640px) {
+  .clean-work {
+    padding: 16px 14px 24px;
+  }
+
+  .clean-rules,
+  .clean-steps {
+    grid-template-columns: 1fr;
+  }
+}

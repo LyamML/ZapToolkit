@@ -39,6 +39,7 @@ import './styles/pdf-redact.css';
 import './styles/unit-converter.css';
 import './styles/url-workshop.css';
 import './styles/text-analysis.css';
+import './styles/text-cleaner.css';
 import './styles/color-contrast.css';
 
 import { StrictMode } from 'react';

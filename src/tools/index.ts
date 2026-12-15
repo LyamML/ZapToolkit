@@ -23,6 +23,7 @@ import { pdfRedact } from './pdf-redact/definition';
 import { qrCodes } from './qr-codes/definition';
 import { regexTester } from './regex-tester/definition';
 import { textAnalysis } from './text-analysis/definition';
+import { textCleaner } from './text-cleaner/definition';
 import { timeZones } from './time-zones/definition';
 import { typeConverter } from './type-converter/definition';
 import { uniqueIds } from './unique-ids/definition';
@@ -60,4 +61,5 @@ export const toolRegistry = new ToolRegistry([
   httpStatus,
   timeZones,
   textAnalysis,
+  textCleaner,
 ]);

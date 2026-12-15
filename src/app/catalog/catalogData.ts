@@ -485,7 +485,8 @@ export const catalog = new Catalog([
           fr: 'Trier les lignes, retirer doublons et espaces en trop.',
         }, // provisional
         'sparkle',
-        'text-cleaner remove-duplicate-lines sort-lines reverse-lines remove-empty-lines shuffle-lines trim-whitespace remove-extra-spaces line-numbers strip-html-tags smart-quotes',
+        'text-cleaner pdf-text-cleaner remove-line-breaks remove-duplicate-lines sort-lines reverse-lines remove-empty-lines shuffle-lines trim-whitespace remove-extra-spaces line-numbers strip-html-tags smart-quotes',
+        '/text/cleaner',
       ),
       tool(
         'find-replace',
