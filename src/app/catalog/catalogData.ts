@@ -817,6 +817,7 @@ export const catalog = new Catalog([
         { en: 'What 301, 404 or 503 means.', fr: 'Ce que veut dire 301, 404 ou 503.' }, // provisional
         'code',
         'http-status',
+        '/developer/http-status',
       ),
       tool(
         'keyboard-tester',

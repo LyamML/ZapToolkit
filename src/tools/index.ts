@@ -8,6 +8,7 @@ import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
 import { diff } from './diff/definition';
 import { encoder } from './encoder/definition';
+import { httpStatus } from './http-status/definition';
 import { imageOptimizer } from './image-optimizer/definition';
 import { ipCalculator } from './ip-calculator/definition';
 import { jsonWorkshop } from './json-workshop/definition';
@@ -54,4 +55,5 @@ export const toolRegistry = new ToolRegistry([
   characterInspector,
   colorContrast,
   cronHelper,
+  httpStatus,
 ]);
