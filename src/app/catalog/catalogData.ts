@@ -1141,7 +1141,8 @@ export const catalog = new Catalog([
           fr: 'L’heure qu’il est ailleurs, pour caler une réunion.',
         }, // provisional
         'globe',
-        'timezone-converter world-clock',
+        'timezone-converter world-clock meeting-planner',
+        '/dates-and-times/time-zones',
       ),
       tool(
         'timer',

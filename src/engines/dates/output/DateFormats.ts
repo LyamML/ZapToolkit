@@ -276,6 +276,20 @@ export const DateFormats = {
     });
   },
 
+  /** « 07:13 » or « 7:13 AM », seconds only when asked: the clock of a zone in a list. */
+  clock(instant: Temporal.Instant, zone: string, locale: DateLocale, seconds: boolean): string {
+    return format(instant, zone, locale, {
+      hour: hourStyle(locale),
+      minute: '2-digit',
+      ...(seconds ? { second: '2-digit' } : {}),
+    });
+  },
+
+  /** « mer. 15 nov. »: the day of a zone, without the year. */
+  day(instant: Temporal.Instant, zone: string, locale: DateLocale): string {
+    return format(instant, zone, locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  },
+
   /** `UTC+1`, `UTC−5`, `UTC+5:30`, with a true minus sign. */
   utcOffset(offset: string): string {
     const sign = offset.startsWith('-') ? '\u2212' : '+';

@@ -122,6 +122,26 @@ export const ZoneNames = {
     return last.replace(/_/g, ' ');
   },
 
+  /** Every name a town goes by: in English, in French, and the other towns on its clock. */
+  namesOf(zone: string): readonly string[] {
+    const named = ZoneNames.current(zone);
+    return [
+      ZoneNames.cityOf(named, 'en'),
+      ZoneNames.cityOf(named, 'fr'),
+      ...(own(ALSO, named) ?? []),
+    ];
+  },
+
+  /** Whether the zone is a large city the table knows: first among those of a country. */
+  isMajor(zone: string): boolean {
+    return own(NAMES, ZoneNames.current(zone)) !== undefined;
+  },
+
+  /** A name without accents, case, hyphens or a trailing « (…) »: what searches compare. */
+  fold(text: string): string {
+    return foldName(text);
+  },
+
   /** The zones a user can add: the browser's list under current names, UTC included. */
   all(): readonly string[] {
     const listed =
@@ -143,13 +163,7 @@ export const ZoneNames = {
     const byId = zones.find((zone) => ZoneNames.current(zone).toLowerCase() === id);
     if (byId !== undefined) return ZoneNames.current(byId);
     const byCity = zones.filter((zone) => {
-      const named = ZoneNames.current(zone);
-      const names = [
-        ZoneNames.cityOf(named, 'en'),
-        ZoneNames.cityOf(named, 'fr'),
-        ...(own(ALSO, named) ?? []),
-      ];
-      return names.some((name) => foldName(name) === wanted);
+      return ZoneNames.namesOf(zone).some((name) => foldName(name) === wanted);
     });
     return byCity.length === 1 ? ZoneNames.current(byCity[0] ?? '') : undefined;
   },

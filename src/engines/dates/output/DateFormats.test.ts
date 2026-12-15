@@ -132,6 +132,15 @@ describe.each(TEMPORAL_IMPLEMENTATIONS)('with the $name Temporal', ({ api: Tempo
       });
     });
 
+    it('gives the clock and the day of a zone, for a list of zones', () => {
+      expect(DateFormats.clock(PASTED, 'Asia/Tokyo', 'fr', false)).toBe('07:13');
+      expect(DateFormats.clock(PASTED, 'Asia/Tokyo', 'fr', true)).toBe('07:13:20');
+      expect(plain(DateFormats.clock(PASTED, PARIS, 'en', false))).toBe('11:13 PM');
+      expect(DateFormats.day(PASTED, 'Asia/Tokyo', 'fr')).toBe('mer. 15 nov.');
+      expect(DateFormats.day(PASTED, PARIS, 'en')).toBe('Tue, Nov 14');
+      expect(DateFormats.day(instant('2026-05-01T00:30:00Z'), PARIS, 'fr')).toBe('ven. 1er mai');
+    });
+
     it('gives the short line of another zone and its offset', () => {
       expect(DateFormats.short(PASTED, PARIS, 'fr')).toBe('mar. 14 nov. 2023, 23:13:20');
       expect(DateFormats.short(PASTED, 'Asia/Tokyo', 'fr')).toBe('mer. 15 nov. 2023, 07:13:20');
