@@ -90,4 +90,13 @@ describe('ZoneNames (spec 2.4)', () => {
   it('reads no key of Object.prototype as a town', () => {
     expect(ZoneNames.cityOf('constructor', 'fr')).toBe('constructor');
   });
+
+  it('lists every name of a town, and knows the large ones', () => {
+    expect(ZoneNames.namesOf('Europe/London')).toEqual(['London', 'Londres']);
+    expect(ZoneNames.namesOf('Asia/Calcutta')).toContain('Mumbai');
+    expect(ZoneNames.isMajor('Europe/Paris')).toBe(true);
+    expect(ZoneNames.isMajor('America/Adak')).toBe(false);
+    expect(ZoneNames.fold('  Montréal (QC) ')).toBe('montreal');
+    expect(ZoneNames.fold('Port-au-Prince')).toBe('port au prince');
+  });
 });
