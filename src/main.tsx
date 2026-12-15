@@ -35,6 +35,7 @@ import './styles/pdf-editor.css';
 import './styles/pdf-redact.css';
 import './styles/unit-converter.css';
 import './styles/url-workshop.css';
+import './styles/color-contrast.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
