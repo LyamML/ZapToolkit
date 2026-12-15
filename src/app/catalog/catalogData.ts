@@ -1170,7 +1170,8 @@ export const catalog = new Catalog([
           fr: 'Lire une ligne cron, voir ses prochains passages.',
         }, // provisional
         'calendar',
-        'cron-helper',
+        'cron-helper cron-generator',
+        '/dates-and-times/cron',
       ),
     ],
   },
