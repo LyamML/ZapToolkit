@@ -1,0 +1,322 @@
+/*
+ * Zap's date and time picker (D-072 § 2, src/ui/dateTimePicker): a window under its button
+ * on a computer, placed by the script (--dtp-top, --dtp-left), a sheet above
+ * the bottom bar on a phone. No padding on the <dialog>: a click outside its box is a
+ * backdrop click (useModalDialog).
+ */
+.dtp {
+  position: fixed;
+  /* A day cell and the space between cells: the grids are sized from them. */
+  --dtp-cell: 40px;
+  --dtp-gap: 4px;
+
+  inset: var(--dtp-top, 64px) auto auto var(--dtp-left, 8px);
+  width: 330px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: var(--zap-radius-md);
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  box-shadow: var(--zap-shadow-lift);
+}
+
+/* A menu on a computer: the page stays as it is behind it. */
+.dtp::backdrop {
+  background: transparent;
+}
+
+.dtp-body {
+  padding: 10px 12px 12px;
+}
+
+/* ---- Month and arrows ---- */
+.dtp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.dtp-step {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--zap-ink);
+}
+
+.dtp-step[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.dtp-step[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.dtp-title {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  margin: 0;
+  font: 700 15px/1.2 var(--zap-font-body);
+}
+
+.dtp-title-button,
+.dtp-title-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 10px;
+  font: inherit;
+}
+
+.dtp-title-button {
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--zap-ink);
+  cursor: pointer;
+}
+
+.dtp-title-button:hover {
+  background: var(--zap-bg);
+}
+
+.dtp-title-button svg {
+  color: var(--zap-muted);
+}
+
+/* ---- Grids of days, months and years ---- */
+.dtp-grid {
+  display: grid;
+  grid-template-rows: 30px repeat(6, minmax(0, 1fr));
+  gap: var(--dtp-gap);
+  /* Six weeks under the weekdays: the months and the years share that height, so the
+     window keeps its size from one grid to the other. */
+  height: calc(30px + 6 * var(--dtp-cell) + 6 * var(--dtp-gap));
+  font-variant-numeric: tabular-nums;
+}
+
+.dtp-grid-months {
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+
+.dtp-grid-years {
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+
+.dtp-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--dtp-gap);
+}
+
+.dtp-grid-months .dtp-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dtp-grid-years .dtp-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dtp-weekdays span {
+  display: grid;
+  place-items: center;
+  color: var(--zap-muted);
+  font: 600 12px/1 var(--zap-font-body);
+}
+
+.dtp-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border-radius: 10px;
+  color: var(--zap-ink);
+  font: 500 14px/1 var(--zap-font-body);
+  cursor: pointer;
+}
+
+.dtp-cell:hover {
+  background: var(--zap-bg);
+}
+
+/* The keyboard focus: a ring around the cell, apart from it, also around the yellow day. */
+.dtp-cell:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.dtp-cell.is-muted {
+  color: var(--zap-muted);
+}
+
+/* Today: a dot under the number, never a ring (the ring is the focus). */
+.dtp-cell.is-today::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--zap-accent-text);
+}
+
+/* The day chosen: a yellow surface, dark text on it (ux-ui.md § 8). */
+.dtp-cell.is-selected,
+.dtp-cell.is-selected:hover {
+  background: var(--zap-accent);
+  color: var(--zap-on-accent);
+  font-weight: 700;
+}
+
+.dtp-cell.is-selected.is-today::after {
+  background: var(--zap-on-accent);
+}
+
+.dtp-cell.is-disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.dtp-cell.is-disabled:hover {
+  background: transparent;
+}
+
+/* ---- Time: HH : MM : SS ---- */
+.dtp-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--zap-line);
+}
+
+.dtp-time-label {
+  color: var(--zap-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dtp-time-fields,
+.dtp-time-part {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dtp-time-sep {
+  padding: 0 4px;
+  color: var(--zap-muted);
+  font-weight: 700;
+}
+
+.dtp-time-field {
+  width: 46px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-bg);
+  color: var(--zap-ink);
+  font: 600 16px/1 var(--zap-font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.dtp-time-field:focus-visible {
+  border-color: var(--zap-ink);
+}
+
+/* ---- « Maintenant », « Valider » ---- */
+.dtp-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Phone: a sheet rising from the bottom, standing on the bottom bar (D-062 § 5). */
+@media (max-width: 899px) {
+  .dtp {
+    --dtp-cell: 44px;
+
+    inset: auto 0 var(--zap-mobile-nav);
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - var(--zap-mobile-nav) - 16px);
+    border: 0;
+    border-radius: var(--zap-radius-lg) var(--zap-radius-lg) 0 0;
+    box-shadow: var(--zap-shadow-dialog);
+  }
+
+  .dtp::backdrop {
+    background: var(--zap-backdrop);
+  }
+
+  .dtp-body {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 8px 16px 16px;
+  }
+
+  /* The handle of a sheet, as on the sheet of families. */
+  .dtp-body::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 6px;
+    border-radius: 2px;
+    background: var(--zap-line-strong);
+  }
+
+  .dtp-step,
+  .dtp-title-button,
+  .dtp-title-text {
+    min-height: 44px;
+  }
+
+  .dtp-step {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dtp-time-field {
+    width: 52px;
+    height: 44px;
+  }
+
+  .dtp-foot .btn {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+/* The narrowest phones: no space between the cells, so that a day keeps its 44 px. */
+@media (max-width: 359px) {
+  .dtp {
+    --dtp-gap: 0px;
+  }
+
+  .dtp-body {
+    padding: 8px 4px 12px;
+  }
+
+  .dtp-time,
+  .dtp-foot {
+    padding-inline: 4px;
+  }
+
+  .dtp-cell:focus-visible {
+    outline-offset: -2px;
+  }
+}

@@ -1,5 +1,5 @@
 import { NANOSECONDS } from '../input/TimestampReader';
-import type { DateLocale, DiscordStyle, RelativeUnit } from '../Reading';
+import type { DateLocale, RelativeUnit } from '../Reading';
 
 /**
  * The result lines of the converter (spec § 2.4), pure functions of an instant, a time
@@ -290,32 +290,20 @@ export const DateFormats = {
     return instant.toZonedDateTimeISO(zone).offset;
   },
 
-  /** `<t:1700000000:f>`: whole seconds, rounded down (D-069 § 2). */
-  discordTag(instant: Temporal.Instant, style: DiscordStyle): string {
+  /** Whole seconds, rounded down: `-1.5 s` is `-2` (D-069 § 2). */
+  wholeSeconds(instant: Temporal.Instant): bigint {
     const nanoseconds = instant.epochNanoseconds;
-    let seconds = nanoseconds / NANOSECONDS.s;
-    if (nanoseconds < 0n && nanoseconds % NANOSECONDS.s !== 0n) seconds -= 1n;
-    return `<t:${seconds.toString()}:${style}>`;
+    const seconds = nanoseconds / NANOSECONDS.s;
+    return nanoseconds < 0n && nanoseconds % NANOSECONDS.s !== 0n ? seconds - 1n : seconds;
   },
 
-  /** What Discord shows for the tag, in the page's language and zone (an approximation). */
-  discordPreview(
+  /** The instant written with `Intl` options, an era added before year 1. */
+  styled(
     instant: Temporal.Instant,
-    style: DiscordStyle,
-    now: Temporal.Instant,
     zone: string,
     locale: DateLocale,
+    options: Intl.DateTimeFormatOptions,
   ): string {
-    if (style === 'R') return DateFormats.relative(instant, now, zone, locale);
-    return format(instant, zone, locale, DISCORD_OPTIONS[style]);
+    return format(instant, zone, locale, options);
   },
-};
-
-const DISCORD_OPTIONS: Readonly<Record<Exclude<DiscordStyle, 'R'>, Intl.DateTimeFormatOptions>> = {
-  t: { timeStyle: 'short' },
-  T: { timeStyle: 'medium' },
-  d: { dateStyle: 'short' },
-  D: { dateStyle: 'long' },
-  f: { dateStyle: 'long', timeStyle: 'short' },
-  F: { dateStyle: 'full', timeStyle: 'short' },
 };

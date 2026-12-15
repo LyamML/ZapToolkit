@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { DATE_LIMITS } from '../../engines/dates/DateLimits';
 import type { DateLocale, ReadingNote, UnitChoice } from '../../engines/dates/Reading';
 import { DateFormats } from '../../engines/dates/output/DateFormats';
 import { ZoneNames } from '../../engines/dates/zones/ZoneNames';
+import { CivilDate, CivilDateTime } from '../../ui/dateTimePicker/CivilDate';
+import { DateTimePicker } from '../../ui/dateTimePicker/DateTimePicker';
 import { Icon } from '../../ui/icons';
 import type { DateConverterSession, DateState } from './DateConverterSession';
 import { EXAMPLES } from './locale';
@@ -28,12 +30,22 @@ interface EntryCardProps {
   readonly fieldRef: React.RefObject<HTMLInputElement | null>;
 }
 
-/** The value the calendar opens on: the date read, when `datetime-local` can hold it. */
-function pickerValue(state: DateState): string {
-  if (state.outcome.status !== 'ok') return '';
-  const wall = state.outcome.reading.instant.toZonedDateTimeISO(state.zone).toPlainDateTime();
-  if (wall.year < 1 || wall.year > 9999) return '';
-  return wall.toString({ smallestUnit: 'second' });
+/** The wall time of an instant in a zone, as the calendar holds it. */
+function wallTime(instant: Temporal.Instant, zone: string): CivilDateTime {
+  const wall = instant.toZonedDateTimeISO(zone).toPlainDateTime();
+  return CivilDateTime.of(
+    CivilDate.of(wall.year, wall.month, wall.day),
+    wall.hour,
+    wall.minute,
+    wall.second,
+  );
+}
+
+/** The value the calendar opens on: the date read, when it has a four-digit year; else now. */
+function pickerValue(state: DateState): string | undefined {
+  if (state.outcome.status !== 'ok') return undefined;
+  const wall = wallTime(state.outcome.reading.instant, state.zone);
+  return wall.date.year < 1 || wall.date.year > 9999 ? undefined : wall.toString();
 }
 
 /**
@@ -51,7 +63,8 @@ export function EntryCard({
   const fieldId = `${id}-field`;
   const errorId = `${id}-error`;
   const notesId = `${id}-notes`;
-  const picker = useRef<HTMLInputElement>(null);
+  const calendarButton = useRef<HTMLButtonElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const { outcome, locale } = state;
   const waiting = outcome.status === 'error' && !state.errorShown;
   const error = outcome.status === 'error' && state.errorShown ? outcome.error : undefined;
@@ -66,40 +79,42 @@ export function EntryCard({
     };
   }, [waiting, state.text, session]);
 
-  function openPicker(): void {
-    const input = picker.current;
-    if (input === null) return;
-    input.value = pickerValue(state);
-    try {
-      input.showPicker();
-    } catch {
-      input.focus();
-    }
+  /** Now in the reading zone: today in the calendar, and its « Maintenant ». */
+  function pickerNow(): CivilDateTime {
+    return wallTime(session.now(), state.zone);
   }
 
   const calendar = (
-    <span className="dates-cal-wrap">
+    <>
       <button
+        ref={calendarButton}
         type="button"
         className="icon-button icon-button-outlined dates-cal"
         aria-label={t.calendar}
         title={t.calendar}
-        onClick={openPicker}
+        aria-haspopup="dialog"
+        aria-expanded={pickerOpen}
+        onClick={(event) => {
+          // Safari does not focus a clicked button: the focus comes back to it on close.
+          event.currentTarget.focus();
+          setPickerOpen(true);
+        }}
       >
         <Icon name="calendar" size={20} />
       </button>
-      <input
-        ref={picker}
-        type="datetime-local"
-        step={1}
-        className="dates-picker"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(event) => {
-          if (event.target.value !== '') session.setText(event.target.value);
+      <DateTimePicker
+        open={pickerOpen}
+        value={pickerValue(state)}
+        anchor={calendarButton}
+        now={pickerNow}
+        onApply={(value) => {
+          session.setText(value);
+        }}
+        onClose={() => {
+          setPickerOpen(false);
         }}
       />
-    </span>
+    </>
   );
 
   const nowButton = (

@@ -1107,7 +1107,7 @@ export const catalog = new Catalog([
           fr: 'Timestamp Unix, ISO 8601, dates relatives.',
         }, // provisional
         'clock',
-        'timestamp-converter unix-timestamp iso-8601-formatter relative-time epoch posix iso-8601 rfc-2822 semaine-iso il-y-a dans-2-semaines discord',
+        'timestamp-converter unix-timestamp iso-8601-formatter relative-time epoch posix iso-8601 rfc-2822 semaine-iso il-y-a dans-2-semaines discord telegram slack html-time time-tag',
         '/dates-and-times/convert',
       ),
       tool(

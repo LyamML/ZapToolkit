@@ -238,20 +238,125 @@ describe('DateConverter', () => {
   it('writes a Discord tag in the chosen style and reads one back (D-069 § 2)', async () => {
     const { user, writeText } = setUp();
     await type(user, '1700000000');
-    expect(screen.getByText('<t:1700000000:f>')).toBeInTheDocument();
-    expect(screen.getByText('14 novembre 2023 à 23:13')).toBeInTheDocument();
+    const block = screen.getByRole('region', { name: 'Intégrations' });
+    expect(within(block).getByRole('radio', { name: 'Discord' })).toBeChecked();
+    expect(within(block).getByText('<t:1700000000:f>')).toBeInTheDocument();
+    expect(within(block).getByText('14 novembre 2023 à 23:13')).toBeInTheDocument();
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Style de la balise Discord' }),
+      within(block).getByRole('combobox', { name: 'Style de la balise Discord' }),
       'R',
     );
-    expect(screen.getByText('<t:1700000000:R>')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Copier.*Discord$/ }));
+    expect(within(block).getByText('<t:1700000000:R>')).toBeInTheDocument();
+    await user.click(within(block).getByRole('button', { name: 'Copier\u00a0: balise Discord' }));
     expect(writeText).toHaveBeenCalledWith('<t:1700000000:R>');
     await type(user, '<t:1765497600:R>');
     expect(screen.getByText('balise Discord, timestamp en secondes')).toBeInTheDocument();
     expect(screen.getByText('(style R)')).toBeInTheDocument();
     await type(user, '<t:1765497600>');
     expect(screen.queryByText(/\(style/)).toBeNull();
+  });
+
+  it('writes a date tag for Telegram, Slack and HTML (D-072 § 1)', async () => {
+    const { user, writeText } = setUp();
+    await type(user, '1700000000');
+    const block = screen.getByRole('region', { name: 'Intégrations' });
+    expect(within(block).getByRole('radiogroup', { name: 'Plateforme' })).toBeInTheDocument();
+
+    await user.click(within(block).getByRole('radio', { name: 'Telegram' }));
+    expect(
+      within(block).getByText(
+        '<tg-time unix="1700000000" format="Dt">14 novembre 2023 à 23:13 (UTC+1)</tg-time>',
+      ),
+    ).toBeInTheDocument();
+    expect(within(block).getByText('Pour les bots')).toBeInTheDocument();
+    expect(within(block).getByText(/^Telegram affichera\s:/)).toBeInTheDocument();
+    const telegramStyle = within(block).getByRole('combobox', {
+      name: 'Style de la balise Telegram',
+    });
+    expect(
+      within(telegramStyle).getByRole('option', { name: 'wDt · jour, date et heure' }),
+    ).toBeInTheDocument();
+    await user.selectOptions(telegramStyle, 'R');
+    expect(within(block).getByText(/^<tg-time unix="1700000000" format="r">/)).toBeInTheDocument();
+    expect(within(block).getByText('il y a 3 ans')).toBeInTheDocument();
+
+    await user.click(within(block).getByRole('radio', { name: 'Slack' }));
+    // Slack's tokens are in the tag: its options keep the words alone.
+    expect(
+      within(within(block).getByRole('combobox', { name: 'Style de la balise Slack' })).getByRole(
+        'option',
+        { name: 'date et heure (défaut)' },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(block).getByText(/^<!date\^1700000000\^\{date_short\} \{time\}\|/),
+    ).toBeInTheDocument();
+    expect(within(block).getByText('Pour les bots')).toBeInTheDocument();
+    await user.click(within(block).getByRole('button', { name: 'Copier\u00a0: balise Slack' }));
+    expect(writeText).toHaveBeenLastCalledWith(
+      '<!date^1700000000^{date_short} {time}|14 novembre 2023 à 23:13 (UTC+1)>',
+    );
+
+    await user.click(within(block).getByRole('radio', { name: 'HTML' }));
+    expect(within(block).queryByRole('combobox')).toBeNull();
+    expect(within(block).queryByText('Pour les bots')).toBeNull();
+    expect(within(block).getByText(/^Texte affiché\s:/)).toBeInTheDocument();
+    expect(
+      within(block).getByText(
+        '<time datetime="2023-11-14T22:13:20Z">mardi 14 novembre 2023 à 23:13:20</time>',
+      ),
+    ).toBeInTheDocument();
+
+    // Each platform keeps its own style.
+    await user.click(within(block).getByRole('radio', { name: 'Telegram' }));
+    expect(
+      within(block).getByRole('combobox', { name: 'Style de la balise Telegram' }),
+    ).toHaveValue('R');
+    await user.click(within(block).getByRole('radio', { name: 'Discord' }));
+    expect(within(block).getByRole('combobox', { name: 'Style de la balise Discord' })).toHaveValue(
+      'f',
+    );
+
+    // A pasted Discord tag shows the Discord tab again.
+    await user.click(within(block).getByRole('radio', { name: 'Slack' }));
+    await type(user, '<t:1765497600:D>');
+    const again = screen.getByRole('region', { name: 'Intégrations' });
+    expect(within(again).getByRole('radio', { name: 'Discord' })).toBeChecked();
+    expect(within(again).getByText('<t:1765497600:D>')).toBeInTheDocument();
+  });
+
+  it('says when a platform may not take the date (D-072 § 1, review)', async () => {
+    const { user } = setUp();
+    await type(user, '2147483648');
+    const block = screen.getByRole('region', { name: 'Intégrations' });
+    expect(within(block).queryByText(/1901–2038/)).toBeNull();
+    await user.click(within(block).getByRole('radio', { name: 'Telegram' }));
+    expect(
+      within(block).getByText('Telegram peut refuser une date hors de 1901–2038.'),
+    ).toBeInTheDocument();
+    await user.click(within(block).getByRole('radio', { name: 'Slack' }));
+    expect(within(block).getByText(/^Slack affichera à peu près\s:/)).toBeInTheDocument();
+    expect(
+      within(block).getByText('Slack peut refuser une date hors de 1901–2038.'),
+    ).toBeInTheDocument();
+    await user.click(within(block).getByRole('radio', { name: 'HTML' }));
+    expect(within(block).queryByText(/1901–2038/)).toBeNull();
+
+    await type(user, '-000044-03-15T12:00:00Z');
+    const again = screen.getByRole('region', { name: 'Intégrations' });
+    expect(within(again).getByText(/^Le HTML n’a pas de date avant l’an 1/)).toBeInTheDocument();
+    expect(within(again).getByText(/av\. J\.-C\./, { selector: 'code' }).textContent).not.toMatch(
+      /<time/,
+    );
+  });
+
+  it('moves between platforms with the arrow keys (D-072 § 1)', async () => {
+    const { user } = setUp();
+    const block = screen.getByRole('region', { name: 'Intégrations' });
+    within(block).getByRole('radio', { name: 'Discord' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(within(block).getByRole('radio', { name: 'Telegram' })).toBeChecked();
+    expect(within(block).getByRole('radio', { name: 'Telegram' })).toHaveFocus();
   });
 
   it('reads in another zone chosen next to « Lu comme »', async () => {
@@ -270,18 +375,39 @@ describe('DateConverter', () => {
 
   it('fills the field from the calendar', async () => {
     const { user } = setUp();
-    const picker = document.querySelector<HTMLInputElement>('input[type="datetime-local"]');
-    if (picker === null) throw new Error('No picker');
-    picker.showPicker = vi.fn(() => {
-      throw new Error('not allowed');
-    });
+    const button = screen.getByRole('button', { name: 'Choisir dans un calendrier' });
+    await user.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Choisir une date et une heure' });
+    // It opens on the date read, as a wall time in the reading zone (Paris).
+    const day = within(dialog).getByRole('gridcell', { name: 'vendredi 11 décembre 2026' });
+    expect(day).toHaveFocus();
+    expect(day).toHaveAttribute('aria-selected', 'true');
+    expect(day).toHaveAttribute('aria-current', 'date');
+    expect(within(dialog).getByRole('spinbutton', { name: 'Heures' })).toHaveValue('14');
+    await user.keyboard('{PageUp}{PageUp}{PageUp}{PageUp}{PageUp}{PageUp}{PageUp}{PageUp}');
+    await user.keyboard(
+      '{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{Enter}',
+    );
+    await user.click(within(dialog).getByRole('spinbutton', { name: 'Minutes' }));
+    await user.keyboard('30');
+    await user.click(within(dialog).getByRole('button', { name: 'Valider' }));
+    expect(field().value).toBe('2026-04-03T14:30:08');
+    expect(value('ISO 8601 avec décalage')).toBe('2026-04-03T14:30:08+02:00');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it('opens the calendar on now when the field reads nothing', async () => {
+    const { user } = setUp();
+    await typeAndLeave(user, 'pas une date');
     await user.click(screen.getByRole('button', { name: 'Choisir dans un calendrier' }));
-    expect(picker.value).toBe('2026-12-11T14:32:08');
-    act(() => {
-      picker.value = '2026-04-03T14:30:00';
-      picker.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(field().value).toMatch(/^2026-04-03T14:30/);
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('gridcell', { name: 'vendredi 11 décembre 2026' }),
+    ).toHaveFocus();
+    expect(within(dialog).getByRole('spinbutton', { name: 'Heures' })).toHaveValue('14');
+    await user.keyboard('{Escape}');
+    expect(field().value).toBe('pas une date');
   });
 
   it('adds a zone by town name, refuses an unknown one, and removes it', async () => {
@@ -400,6 +526,7 @@ describe('DateConverter', () => {
     it('marks the default Discord style, and keeps the one chosen while typing (13, 16)', async () => {
       const { user } = setUp();
       const style = screen.getByRole('combobox', { name: 'Style de la balise Discord' });
+      expect(within(style).getByRole('option', { name: 't · heure courte' })).toBeInTheDocument();
       expect(
         within(style).getByRole('option', { name: 'f · date et heure (défaut)' }),
       ).toBeInTheDocument();
