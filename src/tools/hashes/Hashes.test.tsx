@@ -56,7 +56,8 @@ describe('Hashes', () => {
 
   it('turns the hashes into HMACs with a key, without CRC-32', async () => {
     const { user } = setup();
-    await user.type(screen.getByRole('textbox', { name: 'Text' }), 'what do ya want for nothing?');
+    await user.click(screen.getByRole('textbox', { name: 'Text' }));
+    await user.paste('what do ya want for nothing?');
     await user.type(screen.getByRole('textbox', { name: 'HMAC key' }), 'Jefe');
     expect(await screen.findByText('750c783e6ab0b503eaa86e310a5db738')).toBeInTheDocument();
     expect(screen.getByText('HMAC-SHA-256')).toBeInTheDocument();
@@ -69,12 +70,14 @@ describe('Hashes', () => {
     await user.type(screen.getByRole('textbox', { name: 'Text' }), 'abc');
     await screen.findByText(SHA256_ABC);
     const expected = screen.getByRole('textbox', { name: 'Compare with' });
-    await user.type(expected, `${SHA256_ABC.toUpperCase()}  abc.txt`);
+    await user.click(expected);
+    await user.paste(`${SHA256_ABC.toUpperCase()}  abc.txt`);
     expect(screen.getByText(/^Same as the SHA-256/)).toBeInTheDocument();
     expect(value('SHA-256').closest('li')).toHaveClass('is-match');
 
     await user.clear(expected);
-    await user.type(expected, '0'.repeat(64));
+    await user.click(expected);
+    await user.paste('0'.repeat(64));
     expect(screen.getByText(/By its size, it is a SHA-256\./)).toBeInTheDocument();
 
     await user.clear(expected);

@@ -65,7 +65,8 @@ describe('RegexTester', () => {
     const { user } = setup();
     await typePattern(user, '\\d+');
     await user.clear(text());
-    await user.type(text(), 'a1 b22 c333');
+    await user.click(text());
+    await user.paste('a1 b22 c333');
     expect(await screen.findByText('3 matches')).toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveTextContent('333');
   });

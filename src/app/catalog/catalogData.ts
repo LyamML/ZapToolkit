@@ -646,6 +646,7 @@ export const catalog = new Catalog([
         }, // provisional
         'code',
         'subnet-calculator cidr-splitter ip-range-to-cidr ip-converter ipv6-calculator',
+        '/developer/ip',
       ),
       tool(
         'hashes',
@@ -688,6 +689,7 @@ export const catalog = new Catalog([
         }, // provisional
         'code',
         'unicode-inspector whitespace-visualizer',
+        '/developer/characters',
       ),
       tool(
         'jwt',
@@ -905,6 +907,7 @@ export const catalog = new Catalog([
         }, // provisional
         'eye',
         'contrast-checker',
+        '/design/color-contrast',
       ),
       tool(
         'gradients',
@@ -1167,7 +1170,8 @@ export const catalog = new Catalog([
           fr: 'Lire une ligne cron, voir ses prochains passages.',
         }, // provisional
         'calendar',
-        'cron-helper',
+        'cron-helper cron-generator',
+        '/dates-and-times/cron',
       ),
     ],
   },

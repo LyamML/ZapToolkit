@@ -1,11 +1,15 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
 import { caseConverter } from './case-converter/definition';
+import { characterInspector } from './character-inspector/definition';
+import { colorContrast } from './color-contrast/definition';
+import { cronHelper } from './cron-helper/definition';
 import { csvWorkshop } from './csv-workshop/definition';
 import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
 import { diff } from './diff/definition';
 import { encoder } from './encoder/definition';
 import { imageOptimizer } from './image-optimizer/definition';
+import { ipCalculator } from './ip-calculator/definition';
 import { jsonWorkshop } from './json-workshop/definition';
 import { jwt } from './jwt/definition';
 import { hashes } from './hashes/definition';
@@ -46,4 +50,8 @@ export const toolRegistry = new ToolRegistry([
   numberBases,
   regexTester,
   urlWorkshop,
+  ipCalculator,
+  characterInspector,
+  colorContrast,
+  cronHelper,
 ]);

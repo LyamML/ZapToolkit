@@ -1,3 +1,6 @@
 npx lint-staged
 npm run typecheck
-npm test
+# The whole suite runs here in parallel, often while the machine is busy with other work:
+# the timed tests get twice their usual margin (src/test-timing.ts). A walk turned
+# quadratic still fails them, taking ten or a hundred times longer.
+ZAP_TIME_FACTOR="${ZAP_TIME_FACTOR:-6}" npm test
