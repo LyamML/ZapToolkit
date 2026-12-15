@@ -19,6 +19,7 @@ import './styles/jwt.css';
 import './styles/hashes.css';
 import './styles/case-converter.css';
 import './styles/semver.css';
+import './styles/cron-helper.css';
 import './styles/diff.css';
 import './styles/number-bases.css';
 import './styles/regex-tester.css';

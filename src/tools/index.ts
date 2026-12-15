@@ -1,5 +1,6 @@
 import { ToolRegistry } from '../app/registry/ToolRegistry';
 import { caseConverter } from './case-converter/definition';
+import { cronHelper } from './cron-helper/definition';
 import { csvWorkshop } from './csv-workshop/definition';
 import { dataFormats } from './data-formats/definition';
 import { dateConverter } from './date-converter/definition';
@@ -46,4 +47,5 @@ export const toolRegistry = new ToolRegistry([
   numberBases,
   regexTester,
   urlWorkshop,
+  cronHelper,
 ]);
