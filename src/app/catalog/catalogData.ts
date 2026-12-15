@@ -475,6 +475,7 @@ export const catalog = new Catalog([
         }, // provisional
         'chart',
         'word-counter character-counter text-analyzer reading-time sentence-counter paragraph-counter line-counter duplicate-word-finder repeated-phrase-finder',
+        '/text/analysis',
       ),
       tool(
         'text-cleaner',

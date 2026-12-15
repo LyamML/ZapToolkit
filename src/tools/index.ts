@@ -22,6 +22,7 @@ import { pdfOrganizer } from './pdf-organizer/definition';
 import { pdfRedact } from './pdf-redact/definition';
 import { qrCodes } from './qr-codes/definition';
 import { regexTester } from './regex-tester/definition';
+import { textAnalysis } from './text-analysis/definition';
 import { timeZones } from './time-zones/definition';
 import { typeConverter } from './type-converter/definition';
 import { uniqueIds } from './unique-ids/definition';
@@ -58,4 +59,5 @@ export const toolRegistry = new ToolRegistry([
   cronHelper,
   httpStatus,
   timeZones,
+  textAnalysis,
 ]);

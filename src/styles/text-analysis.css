@@ -1,0 +1,310 @@
+/* Text analysis: the text on top, then its sections, the one of the alias first. */
+
+.textan {
+  display: flex;
+  flex-direction: column;
+}
+
+.textan-work {
+  padding: 24px 32px 28px;
+}
+
+.textan-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.textan-slot {
+  display: contents;
+}
+
+.textan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.textan-card h2 {
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+.textan-input {
+  box-shadow: 0 10px 26px rgb(28 26 20 / 6%);
+}
+
+.textan-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.textan-card-head h2 {
+  flex: 1;
+}
+
+.textan-card-head .button {
+  gap: 6px;
+}
+
+.textan-field {
+  width: 100%;
+  min-height: 140px;
+  padding: 10px 12px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 500 15px/1.5 var(--zap-font-body);
+  resize: vertical;
+}
+
+.textan-field::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.textan-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.textan-error,
+.textan-busy,
+.textan-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.textan-error,
+.textan-alert {
+  color: var(--zap-danger);
+  font-weight: 600;
+}
+
+.textan-busy {
+  color: var(--zap-muted);
+}
+
+.textan-busy progress {
+  width: 120px;
+  height: 8px;
+  accent-color: var(--zap-ink);
+}
+
+/* The six counts. */
+.textan-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.textan-figures div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--zap-bg);
+}
+
+.textan-figures dt {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.textan-figures dd {
+  margin: 0;
+  font: 700 24px/1.2 var(--zap-font-display);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.textan-figures[aria-busy='true'] dd {
+  opacity: 0.5;
+}
+
+/* Reading and speaking time. */
+.textan-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.textan-time {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--zap-bg);
+}
+
+.textan-time p {
+  margin: 0;
+}
+
+.textan-time-label {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.textan-time-value {
+  font: 700 24px/1.2 var(--zap-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.textan-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+  color: var(--zap-muted);
+}
+
+.textan-number input {
+  width: 92px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 8px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+  font: 600 14px/1 var(--zap-font-body);
+}
+
+/* The limit bar. */
+.textan-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.textan-choices label,
+.textan-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.textan-bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--zap-bg);
+  box-shadow: inset 0 0 0 1px var(--zap-line);
+}
+
+.textan-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--zap-ok);
+}
+
+.textan-bar-near span {
+  background: var(--zap-accent-text);
+}
+
+.textan-bar-over span {
+  background: var(--zap-danger);
+}
+
+.textan-limit-text {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.textan-limit-over {
+  color: var(--zap-danger);
+}
+
+/* Lists of words, phrases and doubles. */
+.textan-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.textan-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--zap-bg);
+  overflow-wrap: anywhere;
+}
+
+.textan-list strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.textan-duplicates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.textan-duplicates li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--zap-bg);
+  overflow-wrap: anywhere;
+}
+
+.textan-duplicates span {
+  color: var(--zap-muted);
+  font-size: 13.5px;
+}
+
+@media (width <= 640px) {
+  .textan-work {
+    padding: 16px 14px 24px;
+  }
+
+  .textan-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .textan-times {
+    grid-template-columns: 1fr;
+  }
+
+  .textan-list {
+    grid-template-columns: 1fr;
+  }
+}
