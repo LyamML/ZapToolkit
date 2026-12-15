@@ -1,0 +1,447 @@
+/* Number bases: one column of cards, in the layout of the unique ID tool. */
+
+.nb {
+  display: flex;
+  flex-direction: column;
+}
+
+.nb-work {
+  padding: 24px 32px 28px;
+}
+
+.nb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.nb-card {
+  border: 1px solid var(--zap-line);
+  border-radius: var(--zap-radius-lg);
+  background: var(--zap-surface);
+}
+
+.nb-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 10px 22px;
+}
+
+.nb-card-head h2 {
+  margin: 0;
+  font: 700 16px/1.2 var(--zap-font-body);
+}
+
+/* The five numbers */
+.nb-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+  padding: 6px 22px 18px;
+}
+
+.nb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nb-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.nb-field-head label {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.nb-field-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nb-input,
+.nb-select select,
+.nb-base {
+  height: 44px;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 10px;
+  background: var(--zap-surface);
+  color: var(--zap-ink);
+}
+
+.nb-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  font: 500 15px var(--zap-font-mono);
+}
+
+.nb-input::placeholder {
+  color: var(--zap-muted);
+  opacity: 1;
+}
+
+.nb-input[aria-invalid='true'] {
+  border-color: var(--zap-danger);
+  box-shadow: inset 0 0 0 1px var(--zap-danger);
+}
+
+.nb-base,
+.nb-select select {
+  padding: 0 10px;
+  font: 600 14px var(--zap-font-body);
+}
+
+.nb-base {
+  height: 34px;
+}
+
+.nb-hint {
+  margin: 0;
+  color: var(--zap-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.nb-error {
+  margin: 0;
+  color: var(--zap-danger);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.nb-facts {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--zap-line);
+  color: var(--zap-muted);
+  font-size: 14px;
+}
+
+/* Display options */
+.nb-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 12px 22px 16px;
+  border: 0;
+  border-top: 1px solid var(--zap-line);
+}
+
+.nb-display legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.nb-select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nb-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nb-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--zap-ink);
+}
+
+.nb-note {
+  margin: -4px 4px 0;
+  color: var(--zap-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.nb-note a {
+  color: var(--zap-ink);
+  font-weight: 600;
+}
+
+/* Bits */
+.nb-bits-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 0 22px 8px;
+}
+
+.nb-widths {
+  display: inline-grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--zap-line);
+  border-radius: 13px;
+  background: var(--zap-bg);
+}
+
+.nb-widths label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--zap-muted);
+  font: 600 14px/1 var(--zap-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nb-widths input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nb-widths label:has(input:checked) {
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.nb-widths label:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nb-widths label:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.nb-bits > .nb-hint {
+  padding: 0 22px 8px;
+}
+
+.nb-bytes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  padding: 6px 22px 22px;
+}
+
+.nb-byte {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  flex: 1 1 280px;
+  max-width: 340px;
+}
+
+/* A gap between the two nibbles of a byte. */
+.nb-byte > .nb-bit:nth-child(5) {
+  margin-left: 6px;
+}
+
+.nb-bit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--zap-line-strong);
+  border-radius: 9px;
+  background: var(--zap-surface);
+  color: var(--zap-muted);
+  cursor: pointer;
+}
+
+.nb-bit:hover {
+  border-color: var(--zap-ink);
+}
+
+.nb-bit:focus-visible {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.nb-bit.is-on {
+  border-color: var(--zap-ink);
+  background: var(--zap-ink);
+  color: var(--zap-bg);
+}
+
+.nb-bit-digit {
+  font: 700 18px/1 var(--zap-font-mono);
+}
+
+.nb-bit-index {
+  font: 500 11px/1 var(--zap-font-body);
+  opacity: 0.8;
+}
+
+.nb-bits-big {
+  padding: 4px 22px 20px;
+}
+
+.nb-bits-big p {
+  margin: 0 0 6px;
+  color: var(--zap-danger);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nb-bits-big .nb-hint {
+  color: var(--zap-muted);
+  font-weight: 400;
+}
+
+/* Two's complement */
+.nb-twos-note {
+  padding: 0 22px 8px;
+}
+
+.nb-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 14px 14px;
+  list-style: none;
+}
+
+.nb-row {
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+
+.nb-row:nth-child(odd) {
+  background: var(--zap-bg);
+}
+
+.nb-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 14px;
+}
+
+.nb-row-status {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.nb-row-overflow {
+  color: var(--zap-muted);
+}
+
+.nb-row dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 6px 0 0;
+}
+
+.nb-row dt {
+  color: var(--zap-muted);
+  font-size: 13px;
+}
+
+.nb-row dd {
+  margin: 0;
+  font: 500 14.5px/1.4 var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.nb-help {
+  width: 100%;
+  max-width: 824px;
+  margin: 0 auto;
+  padding: 0 32px 32px;
+}
+
+@media (max-width: 719px) {
+  .nb-work {
+    padding: 14px 14px 24px;
+  }
+
+  .nb-col {
+    gap: 12px;
+  }
+
+  .nb-card-head {
+    padding: 12px 10px 8px 16px;
+  }
+
+  .nb-fields {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 4px 16px 16px;
+  }
+
+  .nb-facts,
+  .nb-display {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .nb-bits-controls,
+  .nb-bits > .nb-hint,
+  .nb-twos-note,
+  .nb-bits-big {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .nb-bytes {
+    gap: 10px;
+    padding: 4px 12px 16px;
+  }
+
+  .nb-byte {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .nb-bit {
+    height: 48px;
+  }
+
+  .nb-widths label {
+    padding: 0 9px;
+  }
+
+  .nb-help {
+    padding: 0 14px 24px;
+  }
+}

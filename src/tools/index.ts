@@ -9,6 +9,7 @@ import { imageOptimizer } from './image-optimizer/definition';
 import { jsonWorkshop } from './json-workshop/definition';
 import { jwt } from './jwt/definition';
 import { hashes } from './hashes/definition';
+import { numberBases } from './number-bases/definition';
 import { passwords } from './passwords/definition';
 import { semver } from './semver/definition';
 import { pdfEditor } from './pdf-editor/definition';
@@ -40,4 +41,5 @@ export const toolRegistry = new ToolRegistry([
   caseConverter,
   semver,
   diff,
+  numberBases,
 ]);

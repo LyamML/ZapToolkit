@@ -20,6 +20,7 @@ import './styles/hashes.css';
 import './styles/case-converter.css';
 import './styles/semver.css';
 import './styles/diff.css';
+import './styles/number-bases.css';
 import './styles/image-optimizer.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';
