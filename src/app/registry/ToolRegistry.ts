@@ -17,6 +17,11 @@ export interface ToolAlias {
   readonly preset: string;
   /** Other words the search finds this page by (« kelvin », « psi »); none by default. */
   readonly keywords?: readonly string[];
+  /**
+   * True when the page also answers every address under its own (`/developer/http-status/404`):
+   * the page reads the rest of the address itself. An alias with its own path comes first.
+   */
+  readonly subPaths?: boolean;
 }
 
 export interface ToolPageProps {
@@ -64,7 +69,14 @@ export class ToolRegistry {
     this.tools.find((tool) => tool.id === toolId)?.aliases ?? [];
 
   resolve(pathname: string): ToolMatch | undefined {
-    return this.byPath.get(normalise(pathname));
+    const path = normalise(pathname);
+    const exact = this.byPath.get(path);
+    if (exact !== undefined) return exact;
+    for (let end = path.lastIndexOf('/'); end > 0; end = path.lastIndexOf('/', end - 1)) {
+      const parent = this.byPath.get(path.slice(0, end));
+      if (parent?.alias.subPaths === true) return parent;
+    }
+    return undefined;
   }
 }
 

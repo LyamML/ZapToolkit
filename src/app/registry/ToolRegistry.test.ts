@@ -62,3 +62,41 @@ describe('ToolRegistry', () => {
     expect(() => new ToolRegistry([{ ...organizer, aliases: [] }])).toThrow(/no alias/);
   });
 });
+
+describe('ToolRegistry sub-paths', () => {
+  const reference: ToolDefinition = {
+    id: 'reference',
+    aliases: [
+      {
+        slug: 'reference',
+        path: '/developer/reference',
+        title: { en: 'Reference', fr: 'Référence' },
+        description: { en: 'd', fr: 'd' },
+        preset: 'reference',
+        subPaths: true,
+      },
+    ],
+    keywords: [],
+    page,
+  };
+  const registry = new ToolRegistry([organizer, reference]);
+
+  it('gives an alias that asks for it the page of every address under its own', () => {
+    expect(registry.resolve('/developer/reference/404')?.tool.id).toBe('reference');
+    expect(registry.resolve('/Developer/Reference/a/b/')?.alias.slug).toBe('reference');
+  });
+
+  it('does not extend an alias that does not ask for it, nor mistake a longer name', () => {
+    expect(registry.resolve('/pdf/organize/extra')).toBeUndefined();
+    expect(registry.resolve('/developer/referenced')).toBeUndefined();
+  });
+
+  it('prefers an address of its own over the sub-paths of another alias', () => {
+    const special: ToolDefinition = {
+      ...organizer,
+      aliases: [{ ...reference.aliases[0], slug: 'special', path: '/developer/reference/special' }],
+    } as ToolDefinition;
+    const both = new ToolRegistry([reference, special]);
+    expect(both.resolve('/developer/reference/special')?.alias.slug).toBe('special');
+  });
+});

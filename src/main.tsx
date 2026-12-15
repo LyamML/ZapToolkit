@@ -17,6 +17,7 @@ import './styles/passwords.css';
 import './styles/unique-ids.css';
 import './styles/jwt.css';
 import './styles/hashes.css';
+import './styles/http-status.css';
 import './styles/case-converter.css';
 import './styles/semver.css';
 import './styles/cron-helper.css';
