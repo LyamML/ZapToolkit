@@ -689,6 +689,7 @@ export const catalog = new Catalog([
         }, // provisional
         'code',
         'unicode-inspector whitespace-visualizer',
+        '/developer/characters',
       ),
       tool(
         'jwt',

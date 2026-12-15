@@ -23,6 +23,7 @@ import './styles/diff.css';
 import './styles/number-bases.css';
 import './styles/regex-tester.css';
 import './styles/ip-calculator.css';
+import './styles/character-inspector.css';
 import './styles/image-optimizer.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';
