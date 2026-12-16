@@ -151,7 +151,7 @@ test('a family card opens the page of the family', async ({ page }) => {
   await page.goto('/');
 
   await page
-    .getByRole('region', { name: 'The 146 tools, by family' })
+    .getByRole('region', { name: 'The 147 tools, by family' })
     .getByRole('link', { name: /PDF/ })
     .click();
 
@@ -190,7 +190,7 @@ test('the sidebar leads to a family and unfolds its first tools', async ({ page,
     'aria-expanded',
     'true',
   );
-  await expect(reopened.getByRole('link', { name: 'All 22 Images tools →' })).toBeVisible();
+  await expect(reopened.getByRole('link', { name: 'All 23 Images tools →' })).toBeVisible();
 });
 
 test('the sidebar collapses into a rail that stays after a reload (D-049)', async ({

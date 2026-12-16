@@ -27,6 +27,7 @@ import './styles/regex-tester.css';
 import './styles/ip-calculator.css';
 import './styles/character-inspector.css';
 import './styles/image-optimizer.css';
+import './styles/image-symmetry.css';
 import './styles/json-workshop.css';
 import './styles/type-converter.css';
 import './styles/data-formats.css';

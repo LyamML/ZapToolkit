@@ -1,0 +1,108 @@
+/*
+ * The symmetry tool. Its frame, drop zone, divider and panel are those of the image tool
+ * (image-optimizer.css, `img-`); only what is its own starts with `sym-`.
+ */
+.sym-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sym-horizontal {
+  cursor: ns-resize;
+}
+
+.sym-both {
+  cursor: move;
+}
+
+.sym-line-row {
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 2px;
+  margin: -1px 0 0;
+}
+
+.sym-handle-row {
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.sym-handle-row svg {
+  transform: rotate(90deg);
+}
+
+/* With two lines, each handle leaves the crossing, where they would cover each other. */
+.sym-both .sym-handle-column {
+  top: 84%;
+}
+
+.sym-both .sym-handle-row {
+  left: 84%;
+}
+
+/* What the crop removes is darkened around the part kept. */
+.sym-crop {
+  position: absolute;
+  outline: 2px dashed #ffffff;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 100vmax rgb(22 20 15 / 68%);
+  pointer-events: none;
+}
+
+.sym-tag-bottom {
+  top: auto;
+  bottom: 12px;
+}
+
+.sym-change {
+  cursor: pointer;
+}
+
+.sym-change:has(input:focus-visible) {
+  outline: 2px solid var(--zap-focus);
+  outline-offset: 2px;
+}
+
+.sym-size {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.sym-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sym-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--zap-ink);
+}
+
+@media (max-width: 719px) {
+  .sym-change {
+    display: none;
+  }
+
+  .img-compare-area:has(.sym-frame) {
+    height: min(44dvh, 320px);
+  }
+
+  .img-side:has(.sym-check) {
+    border-top: 1px solid var(--zap-line);
+    border-left: 0;
+  }
+}
