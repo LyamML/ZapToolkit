@@ -1,5 +1,5 @@
 import { DateFormats } from '../../engines/dates/output/DateFormats';
-import type { DateLocale, DiscordStyle, Reading } from '../../engines/dates/Reading';
+import type { DateLocale, Reading } from '../../engines/dates/Reading';
 import type { DatePreset } from './aliases';
 import type { DateTexts } from './texts';
 
@@ -117,16 +117,4 @@ export function resultRows(
     }
   };
   return rowOrder(reading, preset).map(build);
-}
-
-/** The Discord line (D-069 § 2): the tag to copy and what Discord will show. */
-export function discordRow(
-  reading: Reading,
-  style: DiscordStyle,
-  { zone, locale, now }: Omit<RowContext, 't'>,
-): { readonly tag: string; readonly preview: string } {
-  return {
-    tag: DateFormats.discordTag(reading.instant, style),
-    preview: DateFormats.discordPreview(reading.instant, style, now, zone, locale),
-  };
 }

@@ -1,15 +1,11 @@
 import { useId } from 'react';
 
-import {
-  DISCORD_STYLES,
-  isDiscordStyle,
-  type DateLocale,
-  type Reading,
-} from '../../engines/dates/Reading';
-import { Icon } from '../../ui/icons';
+import type { DateLocale, Reading } from '../../engines/dates/Reading';
 import type { DatePreset } from './aliases';
 import type { DateConverterSession, DateState } from './DateConverterSession';
-import { discordRow, resultRows } from './rows';
+import { CopyButton } from './CopyButton';
+import { Integrations } from './Integrations';
+import { resultRows } from './rows';
 import type { DateTexts } from './texts';
 
 interface ResultsCardProps {
@@ -25,29 +21,7 @@ interface ResultsCardProps {
   readonly stale: boolean;
 }
 
-function CopyButton({
-  label,
-  done,
-  onClick,
-}: {
-  readonly label: string;
-  readonly done: boolean;
-  readonly onClick: () => void;
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      className="icon-button dates-copy"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      <Icon name={done ? 'check' : 'copy'} size={18} />
-    </button>
-  );
-}
-
-/** The result lines (spec 2.4), then the Discord line (D-069 § 2). */
+/** The result lines (spec 2.4), then « Intégrations » (D-072 § 1). */
 export function ResultsCard({
   reading,
   session,
@@ -59,17 +33,15 @@ export function ResultsCard({
   onCopy,
   stale,
 }: ResultsCardProps): React.JSX.Element {
-  const styleId = useId();
+  const titleId = useId();
   const context = { zone: state.zone, locale, now: state.tick };
   const rows = resultRows(reading, preset, { ...context, t });
-  const style = session.discordStyle();
-  const discord = discordRow(reading, style, context);
   return (
     <section
       className={stale ? 'dates-card is-stale' : 'dates-card'}
-      aria-labelledby={`${styleId}-title`}
+      aria-labelledby={`${titleId}-title`}
     >
-      <h2 className="dates-head" id={`${styleId}-title`}>
+      <h2 className="dates-head" id={`${titleId}-title`}>
         {t.results}
       </h2>
       <dl className="dates-list">
@@ -92,43 +64,16 @@ export function ResultsCard({
             />
           </div>
         ))}
-        <div className="dates-item dates-discord">
-          <dt>{t.rows.discord}</dt>
-          <dd>
-            <code>{discord.tag}</code>
-            <span className="dates-style">
-              <label htmlFor={styleId} className="visually-hidden">
-                {t.discordStyleLabel}
-              </label>
-              <select
-                id={styleId}
-                value={style}
-                onChange={(event) => {
-                  if (isDiscordStyle(event.target.value))
-                    session.setDiscordStyle(event.target.value);
-                }}
-              >
-                {DISCORD_STYLES.map((option) => (
-                  <option key={option} value={option}>
-                    {`${option} · ${t.discordStyles[option]}${option === 'f' ? ` ${t.discordDefault}` : ''}`}
-                  </option>
-                ))}
-              </select>
-              <Icon name="chevron-down" size={16} />
-            </span>
-            <span className="dates-preview">
-              {t.discordPreview} <b>{discord.preview}</b>
-            </span>
-          </dd>
-          <CopyButton
-            label={t.copy(t.rows.discord)}
-            done={copied === 'discord'}
-            onClick={() => {
-              onCopy('discord', discord.tag);
-            }}
-          />
-        </div>
       </dl>
+      <Integrations
+        reading={reading}
+        session={session}
+        state={state}
+        t={t}
+        locale={locale}
+        copied={copied}
+        onCopy={onCopy}
+      />
     </section>
   );
 }

@@ -32,6 +32,7 @@ import { PDF_EDITOR_ID, presetOf, type EditorToolName } from './aliases';
 import { DocBar } from './DocBar';
 import {
   annotationAtCentre,
+  areaHighlight,
   centreOf,
   imageAt,
   inkAnnotation,
@@ -141,12 +142,12 @@ const ARROW_STEPS: Readonly<Record<string, 1 | -1>> = {
   ArrowUp: -1,
 };
 
-/** Marks of text, walked word by word from the keyboard like "Replace text". */
+/**
+ * Marks of text, walked word by word from the keyboard like "Replace text". The highlighter
+ * is free (any area of the page): from the keyboard it places a band to move.
+ */
 function marksText(tool: EditorToolName, annotate: AnnotateSettings): boolean {
-  return (
-    tool === 'annotate' &&
-    (annotate.tool === 'highlight' || annotate.tool === 'underline' || annotate.tool === 'strike')
-  );
+  return tool === 'annotate' && (annotate.tool === 'underline' || annotate.tool === 'strike');
 }
 
 function toolLabel(t: EditorMessages, tool: EditorToolName, annotate: AnnotateSettings): string {
@@ -929,7 +930,9 @@ export function PdfEditor(props: PdfEditorProps): React.JSX.Element {
     const edit =
       annotate.tool === 'shape'
         ? shapeAnnotation(annotate, page, from, to)
-        : markAnnotation(annotate, page, quadsUnder(words, dragRect(from, to, 0)));
+        : annotate.tool === 'highlight'
+          ? areaHighlight(annotate, page, from, to)
+          : markAnnotation(annotate, page, quadsUnder(words, dragRect(from, to, 0)));
     if (edit !== undefined) {
       add(edit, false);
     }

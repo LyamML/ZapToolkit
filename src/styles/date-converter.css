@@ -68,27 +68,9 @@
   outline-offset: 2px;
 }
 
-/* The native picker sits under its button: only the button is seen and reached. */
-.dates-cal-wrap {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-
 .dates-cal {
   width: 48px;
   height: 48px;
-}
-
-.dates-picker {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 1px;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .dates-units {
@@ -335,16 +317,59 @@
   opacity: 0.35;
 }
 
-/* Discord (D-069 § 2) */
-.dates-discord dd {
+/* Intégrations (D-072 § 1): the platforms reuse the segments of the unit picker. */
+.dates-integrations {
+  border-top: 1px solid var(--zap-line);
+}
+
+.dates-tag {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: start;
+  gap: 10px 12px;
+  padding: 2px 8px 16px 18px;
+}
+
+.dates-platforms {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.dates-tag-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.dates-tag-code {
+  font: 500 15px var(--zap-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.dates-tag-options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+  max-width: 100%;
 }
 
-.dates-discord code {
-  font: 500 15px var(--zap-font-mono);
+.dates-tag-options .dates-style {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dates-tag-note {
+  color: var(--zap-muted);
+  font: 500 13px var(--zap-font-body);
+}
+
+.dates-tag .dates-preview,
+.dates-tag p.dates-tag-note {
+  margin: 0;
 }
 
 .dates-style select {
@@ -544,6 +569,21 @@
   .dates-copy {
     width: 44px;
     height: 44px;
+  }
+
+  .dates-tag {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 8px;
+    padding: 2px 4px 14px 12px;
+  }
+
+  .dates-tag-code {
+    font-size: 14px;
+  }
+
+  .dates-platforms label {
+    padding: 0 6px;
+    font-size: 13px;
   }
 
   .dates-zone-item {

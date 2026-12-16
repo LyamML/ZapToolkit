@@ -1,11 +1,16 @@
 import { DATE_LIMITS } from '../../engines/dates/DateLimits';
 import { DateReader } from '../../engines/dates/DateReader';
 import { DateFormats } from '../../engines/dates/output/DateFormats';
+import {
+  DEFAULT_TAG_STYLE,
+  type DateTagPlatform,
+  type StyledPlatform,
+  type TagStyle,
+} from '../../engines/dates/output/DateTags';
 import type {
   DateLocale,
   DayMonthOrder,
   Disambiguation,
-  DiscordStyle,
   ReadOutcome,
   Reading,
   UnitChoice,
@@ -32,8 +37,10 @@ export interface DateState {
   readonly deviceZone: string;
   /** The zones under the results: the device's and UTC, then those the user added. */
   readonly zones: readonly string[];
-  /** The Discord style the user picked, if any. */
-  readonly discordStyle: DiscordStyle | undefined;
+  /** The platform of « Intégrations » shown (D-072 § 1). */
+  readonly integration: DateTagPlatform;
+  /** The style picked for each platform, if any; kept for the page's life. */
+  readonly tagStyles: Readonly<Partial<Record<StyledPlatform, TagStyle>>>;
   readonly locale: DateLocale;
   readonly usRegion: boolean;
   /** "Now" when the text was last changed: « dans 2 semaines » does not move on its own. */
@@ -57,8 +64,6 @@ export interface Clock {
 }
 
 export type AddZoneResult = 'added' | 'unknown' | 'already' | 'full';
-
-const DEFAULT_STYLE: DiscordStyle = 'f';
 
 /**
  * The state of the converter page, outside React: what is typed, how it is read, the
@@ -91,7 +96,8 @@ export class DateConverterSession implements Store<DateState> {
       zone: deviceZone,
       deviceZone,
       zones: this.validZones(store.get()) ?? unique([deviceZone, 'UTC']),
-      discordStyle: undefined,
+      integration: 'discord',
+      tagStyles: {},
       locale: settings.locale,
       usRegion: settings.usRegion,
       readAt: now,
@@ -117,9 +123,9 @@ export class DateConverterSession implements Store<DateState> {
     };
   }
 
-  /** The Discord style shown: the last one chosen or pasted with a tag, else `f` (13). */
-  discordStyle(): DiscordStyle {
-    return this.state.discordStyle ?? DEFAULT_STYLE;
+  /** A platform's style: the last one chosen (or pasted with a Discord tag), else `f` (13). */
+  tagStyle(platform: StyledPlatform): TagStyle {
+    return this.state.tagStyles[platform] ?? DEFAULT_TAG_STYLE;
   }
 
   /** Shows the error of the field: after a pause in typing, or when the field is left. */
@@ -127,6 +133,11 @@ export class DateConverterSession implements Store<DateState> {
     if (this.state.errorShown || this.state.outcome.status !== 'error') return;
     this.state = { ...this.state, errorShown: true };
     this.notify();
+  }
+
+  /** Now, from the session's clock (the calendar's « Maintenant » and today). */
+  now(): Temporal.Instant {
+    return this.clock.instant();
   }
 
   /** The zones the reading zone can be: the device's, UTC and the list, once each. */
@@ -145,17 +156,17 @@ export class DateConverterSession implements Store<DateState> {
       );
       return;
     }
+    const before = discordTagOf(this.state.outcome);
     this.update({ text, readAt: now, tick: now }, 'typing');
-    // Only a pasted tag with its style changes the style (13).
-    const { outcome } = this.state;
-    const pasted =
-      outcome.status === 'ok' && outcome.reading.source.kind === 'timestamp'
-        ? outcome.reading.source.discord?.style
-        : undefined;
-    if (pasted !== undefined && pasted !== this.state.discordStyle) {
-      this.state = { ...this.state, discordStyle: pasted };
-      this.notify();
-    }
+    const tag = discordTagOf(this.state.outcome);
+    // Only a new tag (another instant or style) shows the Discord tab and its style (13);
+    // the same tag edited around it keeps the tab the user chose since.
+    if (tag === undefined || (before !== undefined && sameTag(before, tag))) return;
+    const { tagStyles } = this.state;
+    this.patch({
+      integration: 'discord',
+      tagStyles: tag.style === undefined ? tagStyles : { ...tagStyles, discord: tag.style },
+    });
   }
 
   /** « Maintenant » (A1): now in seconds, the unit back to Auto. */
@@ -193,8 +204,15 @@ export class DateConverterSession implements Store<DateState> {
     this.update({ zone });
   }
 
-  setDiscordStyle(style: DiscordStyle): void {
-    this.update({ discordStyle: style });
+  /** Shows another platform; the field is not read again. */
+  setIntegration(integration: DateTagPlatform): void {
+    if (integration === this.state.integration) return;
+    this.patch({ integration });
+  }
+
+  setTagStyle(platform: StyledPlatform, style: TagStyle): void {
+    if (this.state.tagStyles[platform] === style) return;
+    this.patch({ tagStyles: { ...this.state.tagStyles, [platform]: style } });
   }
 
   setLocale(locale: DateLocale, usRegion: boolean): void {
@@ -265,6 +283,12 @@ export class DateConverterSession implements Store<DateState> {
     this.notify();
   }
 
+  /** A change that does not touch the reading of the field. */
+  private patch(change: Partial<Pick<DateState, 'integration' | 'tagStyles'>>): void {
+    this.state = { ...this.state, ...change };
+    this.notify();
+  }
+
   private read(state: Omit<DateState, 'outcome' | 'errorShown' | 'lastReading'>): ReadOutcome {
     return this.reader.read(state.text, {
       locale: state.locale,
@@ -280,6 +304,25 @@ export class DateConverterSession implements Store<DateState> {
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
+}
+
+/** A Discord tag the field was read as: its instant and its style. */
+interface ReadTag {
+  readonly instant: Temporal.Instant;
+  readonly style: TagStyle | undefined;
+}
+
+/** The Discord tag the field was read as, if it was one. */
+function discordTagOf(outcome: ReadOutcome): ReadTag | undefined {
+  if (outcome.status !== 'ok' || outcome.reading.source.kind !== 'timestamp') return undefined;
+  const { discord } = outcome.reading.source;
+  return discord === undefined
+    ? undefined
+    : { instant: outcome.reading.instant, style: discord.style };
+}
+
+function sameTag(a: ReadTag, b: ReadTag): boolean {
+  return a.style === b.style && a.instant.equals(b.instant);
 }
 
 function unique(zones: readonly string[]): readonly string[] {

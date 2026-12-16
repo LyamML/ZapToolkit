@@ -176,6 +176,13 @@ describe('ToolSearch', () => {
       expect(site.find('json to java')[0]?.path).toBe('/developer/convert');
     });
 
+    it('finds the date converter by its date tags (D-072 § 1)', () => {
+      const paged = new ToolSearch(catalog, toolRegistry.pagesOf);
+      for (const query of ['discord', 'telegram', 'slack', 'html time']) {
+        expect(paged.find(query)[0]?.tool.id).toBe('date-converter');
+      }
+    });
+
     it('opens the page whose keywords the query names (kelvin → temperatures)', () => {
       const paged = new ToolSearch(catalog, toolRegistry.pagesOf);
       const path = (query: string): string | undefined =>
