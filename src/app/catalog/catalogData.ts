@@ -20,8 +20,8 @@ function tool(
 }
 
 /*
- * The 146 tools of phase 1 (backlog `phase-1-tools.md`, plus the type converter of D-054), in 14 families. The first
- * `shownOnHome` tools of each family are the tiles of the home page mock-up (D-031).
+ * The 147 tools of phase 1 (backlog `phase-1-tools.md`, plus the type converter of D-054 and
+ * the image symmetry the owner asked for), in 14 families. The first `shownOnHome` tools of each family are the tiles of the home page mock-up (D-031).
  * Names come in English and French (D-042). French names marked "provisional" translate a
  * Jellykit name still in English in the backlog; the English names are proposals too: both
  * to be confirmed by the owner. Each name is followed by a one-sentence summary (D-048);
@@ -211,6 +211,17 @@ export const catalog = new Catalog([
         { en: 'Write a caption on a photo.', fr: 'Écrire une légende sur une photo.' }, // provisional
         'type',
         'meme-generator add-caption add-text-to-image image-watermark',
+      ),
+      tool(
+        'image-symmetry',
+        { en: 'Symmetry', fr: 'Symétrie' },
+        {
+          en: 'One side of an image reflected on the other.',
+          fr: 'Un côté d’une image reflété sur l’autre.',
+        }, // provisional
+        'mirror',
+        'image-symmetry',
+        '/images/symmetry',
       ),
       tool(
         'gif-workshop',

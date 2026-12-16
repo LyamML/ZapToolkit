@@ -146,6 +146,7 @@ const ICONS = {
       <path d="M15 15l5 5M8 10.5h5" />
     </>
   ),
+  mirror: <path d="M12 3.5v17M9 7.5 3.5 17H9zM15 7.5l5.5 9.5H15z" />,
   shrink: <path d="M4 4l5 5M9 5v4H5M20 20l-5-5M15 19v-4h4M20 4l-5 5M15 5v4h4M4 20l5-5M5 15h4v4" />,
   crop: <path d="M7 3v14h14M3 7h14v14" />,
   circles: (

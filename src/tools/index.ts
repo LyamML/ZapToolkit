@@ -10,6 +10,7 @@ import { diff } from './diff/definition';
 import { encoder } from './encoder/definition';
 import { httpStatus } from './http-status/definition';
 import { imageOptimizer } from './image-optimizer/definition';
+import { imageSymmetry } from './image-symmetry/definition';
 import { ipCalculator } from './ip-calculator/definition';
 import { jsonWorkshop } from './json-workshop/definition';
 import { jwt } from './jwt/definition';
@@ -37,6 +38,7 @@ export const toolRegistry = new ToolRegistry([
   pdfRedact,
   qrCodes,
   imageOptimizer,
+  imageSymmetry,
   jsonWorkshop,
   typeConverter,
   dataFormats,

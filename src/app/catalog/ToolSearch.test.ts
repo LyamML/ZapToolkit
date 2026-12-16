@@ -201,9 +201,9 @@ describe('ToolSearch', () => {
       expect(names(site, 'pydantic')).toEqual(['Convertisseur de types']);
     });
 
-    it('finds the 22 image tools by their family name', () => {
+    it('finds the 23 image tools by their family name', () => {
       expect(site.find('images').filter(({ category }) => category.id === 'images')).toHaveLength(
-        22,
+        23,
       );
     });
   });

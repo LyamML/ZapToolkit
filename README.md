@@ -37,7 +37,8 @@ npm test             # tests unitaires
 npm run test:coverage
 npx playwright install   # une seule fois, télécharge les navigateurs de test
 npm run test:e2e     # tests de bout en bout
-npm run lint
+npm run lint         # rapide : ne relit que les fichiers modifiés (cache)
+npm run lint:full    # tout relire, avant une version ou après un changement de type partagé
 npm run build        # site statique dans dist/
 ```
 
